@@ -41,7 +41,9 @@ type ClientOptions struct {
 	Identity *Identity
 	// InviteCode admits the program on an invite_only hub.
 	InviteCode string
-	Retry      RetryOptions
+	// Certifications are presented at every login; see AuthOptions.
+	Certifications []json.RawMessage
+	Retry          RetryOptions
 	// HTTPClient defaults to http.DefaultClient.
 	HTTPClient *http.Client
 	// Store keeps DH pins, DM ratchet sessions and group sender chains. It
@@ -189,7 +191,7 @@ func (c *Client) relogin(ctx context.Context, stale string) (Session, error) {
 		return *s, nil
 	}
 	c.setState(StateAuthenticating)
-	sess, err := Authenticate(ctx, c.HubURL, c.Identity, AuthOptions{InviteCode: c.opts.InviteCode, Retry: c.opts.Retry, HTTPClient: c.http})
+	sess, err := Authenticate(ctx, c.HubURL, c.Identity, AuthOptions{InviteCode: c.opts.InviteCode, Certifications: c.opts.Certifications, Retry: c.opts.Retry, HTTPClient: c.http})
 	c.mu.Lock()
 	if err != nil {
 		c.session = nil

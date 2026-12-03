@@ -235,6 +235,12 @@ const (
 	NotGoing RsvpEventJSONBodyStatus = "not_going"
 )
 
+// Defines values for ListBanlistFlagsParamsStatus.
+const (
+	ListBanlistFlagsParamsStatusDismissed ListBanlistFlagsParamsStatus = "dismissed"
+	ListBanlistFlagsParamsStatusPending   ListBanlistFlagsParamsStatus = "pending"
+)
+
 // Defines values for PutPushSubscriptionJSONBodyNotifyChannels.
 const (
 	PutPushSubscriptionJSONBodyNotifyChannelsAll      PutPushSubscriptionJSONBodyNotifyChannels = "all"
@@ -244,9 +250,9 @@ const (
 
 // Defines values for PutPushSubscriptionJSONBodyNotifyHub.
 const (
-	All      PutPushSubscriptionJSONBodyNotifyHub = "all"
-	Mentions PutPushSubscriptionJSONBodyNotifyHub = "mentions"
-	Silent   PutPushSubscriptionJSONBodyNotifyHub = "silent"
+	PutPushSubscriptionJSONBodyNotifyHubAll      PutPushSubscriptionJSONBodyNotifyHub = "all"
+	PutPushSubscriptionJSONBodyNotifyHubMentions PutPushSubscriptionJSONBodyNotifyHub = "mentions"
+	PutPushSubscriptionJSONBodyNotifyHubSilent   PutPushSubscriptionJSONBodyNotifyHub = "silent"
 )
 
 // Defines values for GetWidgetPageParamsTheme.
@@ -394,7 +400,7 @@ type AttestationInput struct {
 
 // BadgeDef defines model for BadgeDef.
 type BadgeDef struct {
-	// DeclaredRule How to earn it
+	// DeclaredRule How to earn it, as the program declares; not checked by the hub.
 	DeclaredRule *string `json:"declared_rule"`
 	Description  *string `json:"description"`
 	Hidden       bool    `json:"hidden"`
@@ -433,11 +439,11 @@ type BadgeDefRequestRule string
 
 // BadgeLevel defines model for BadgeLevel.
 type BadgeLevel struct {
-	// Level 1-based
+	// Level 1-based, in threshold order.
 	Level int    `json:"level"`
 	Name  string `json:"name"`
 
-	// Threshold Seconds for member_age
+	// Threshold Seconds for member_age, online, voice and role_held; a count for messages and active_days.
 	Threshold int64 `json:"threshold"`
 }
 
@@ -709,13 +715,13 @@ type GroupEncryptedEnvelope struct {
 
 // HubEvent One envelope for live push, replay, polling and outgoing webhooks (docs/apps.md).
 type HubEvent struct {
-	// ActorPubkey Absent when empty. Live
+	// ActorPubkey Absent when empty. Live, replay and webhooks.
 	ActorPubkey *string `json:"actor_pubkey,omitempty"`
 
 	// At Unix seconds
 	At int64 `json:"at"`
 
-	// ChannelId Absent when empty. Live
+	// ChannelId Absent when empty. Live, replay and webhooks.
 	ChannelId *string                `json:"channel_id,omitempty"`
 	Event     string                 `json:"event"`
 	HubUrl    string                 `json:"hub_url"`
@@ -725,7 +731,7 @@ type HubEvent struct {
 	Replayed *bool `json:"replayed,omitempty"`
 	Seq      int64 `json:"seq"`
 
-	// TargetPubkey Absent when empty. Live
+	// TargetPubkey Absent when empty. Live, replay and webhooks.
 	TargetPubkey *string `json:"target_pubkey,omitempty"`
 
 	// Truncated Outgoing webhooks only, when the payload was cut to the size cap.
@@ -805,7 +811,6 @@ type HubInfo struct {
 	// Languages The hub's language packs and default language (`hub.languages`), the same value as `GET /hub/languages`. Absent while the hub has neither.
 	Languages          *HubLanguages `json:"languages,omitempty"`
 	MaxAttachmentBytes int64         `json:"max_attachment_bytes"`
-	MinPowLevel        int           `json:"min_pow_level"`
 	MinSecurityLevel   int           `json:"min_security_level"`
 	Name               string        `json:"name"`
 	Nsfw               bool          `json:"nsfw"`
@@ -864,7 +869,7 @@ type HubLanguagePack struct {
 
 // HubLanguages defines model for HubLanguages.
 type HubLanguages struct {
-	// Default The default language code
+	// Default The default language code, or null
 	Default *string           `json:"default"`
 	Packs   []HubLanguagePack `json:"packs"`
 }
@@ -1105,12 +1110,6 @@ type PostSummary struct {
 
 	// UnreadReplyCount Replies after the viewer's read cursor. Omitted when unauthenticated.
 	UnreadReplyCount *int64 `json:"unread_reply_count,omitempty"`
-}
-
-// PowProof defines model for PowProof.
-type PowProof struct {
-	Level int    `json:"level"`
-	Nonce string `json:"nonce"`
 }
 
 // PublicHubEntry defines model for PublicHubEntry.
@@ -1649,11 +1648,6 @@ type UpdateAdminSettingsModerationJSONBody struct {
 	WebhookUrl    *string `json:"webhook_url,omitempty"`
 }
 
-// UpdateAdminSettingsPowJSONBody defines parameters for UpdateAdminSettingsPow.
-type UpdateAdminSettingsPowJSONBody struct {
-	MinPowLevel int `json:"min_pow_level"`
-}
-
 // UpdateAdminSettingsTagsJSONBody defines parameters for UpdateAdminSettingsTags.
 type UpdateAdminSettingsTagsJSONBody struct {
 	Nsfw *bool    `json:"nsfw,omitempty"`
@@ -1878,9 +1872,8 @@ type VerifyAuthJSONBody struct {
 	InviteCode *string `json:"invite_code,omitempty"`
 
 	// IsHub Set by a hub authenticating to federate; yields a `peer` session unless the key is already a member
-	IsHub     *bool     `json:"is_hub,omitempty"`
-	PowProof  *PowProof `json:"pow_proof,omitempty"`
-	PublicKey string    `json:"public_key"`
+	IsHub     *bool  `json:"is_hub,omitempty"`
+	PublicKey string `json:"public_key"`
 
 	// SecurityLevel Claimed PoW level
 	SecurityLevel *int `json:"security_level,omitempty"`
@@ -1911,12 +1904,6 @@ type CreateProgramBadgeJSONBody struct {
 type GrantProgramBadgeJSONBody struct {
 	Level   *int   `json:"level,omitempty"`
 	Subject string `json:"subject"`
-}
-
-// ListCertsRevocationsParams defines parameters for ListCertsRevocations.
-type ListCertsRevocationsParams struct {
-	// Since Unix timestamp — only revocations at or after this time
-	Since *int64 `form:"since,omitempty" json:"since,omitempty"`
 }
 
 // GetNewChallengeParams defines parameters for GetNewChallenge.
@@ -2667,6 +2654,18 @@ type ReportMessageJSONBody struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
+// ListBanlistFlagsParams defines parameters for ListBanlistFlags.
+type ListBanlistFlagsParams struct {
+	Status *ListBanlistFlagsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *int                          `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `id` of the last item of the previous page
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListBanlistFlagsParamsStatus defines parameters for ListBanlistFlags.
+type ListBanlistFlagsParamsStatus string
+
 // ListModerationBansParams defines parameters for ListModerationBans.
 type ListModerationBansParams struct {
 	// Limit Page size, clamped to 1..500.
@@ -3052,9 +3051,6 @@ type PutLockdownSettingsJSONRequestBody = LockdownSettings
 
 // UpdateAdminSettingsModerationJSONRequestBody defines body for UpdateAdminSettingsModeration for application/json ContentType.
 type UpdateAdminSettingsModerationJSONRequestBody UpdateAdminSettingsModerationJSONBody
-
-// UpdateAdminSettingsPowJSONRequestBody defines body for UpdateAdminSettingsPow for application/json ContentType.
-type UpdateAdminSettingsPowJSONRequestBody UpdateAdminSettingsPowJSONBody
 
 // UpdateAdminSettingsTagsJSONRequestBody defines body for UpdateAdminSettingsTags for application/json ContentType.
 type UpdateAdminSettingsTagsJSONRequestBody UpdateAdminSettingsTagsJSONBody
@@ -3736,14 +3732,6 @@ type ClientInterface interface {
 
 	UpdateAdminSettingsModeration(ctx context.Context, body UpdateAdminSettingsModerationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetAdminSettingsPow request
-	GetAdminSettingsPow(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UpdateAdminSettingsPowWithBody request with any body
-	UpdateAdminSettingsPowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	UpdateAdminSettingsPow(ctx context.Context, body UpdateAdminSettingsPowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetAdminSettingsTags request
 	GetAdminSettingsTags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -3975,9 +3963,6 @@ type ClientInterface interface {
 	// DeleteBadge request
 	DeleteBadge(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListCertsRevocations request
-	ListCertsRevocations(ctx context.Context, params *ListCertsRevocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListCertTypes request
 	ListCertTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4185,6 +4170,9 @@ type ClientInterface interface {
 
 	// UploadChannelFileWithBody request with any body
 	UploadChannelFileWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// VoiceKick request
+	VoiceKick(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListChannelVoiceMutes request
 	ListChannelVoiceMutes(ctx context.Context, channelId string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4593,6 +4581,12 @@ type ClientInterface interface {
 
 	// GetMetrics request
 	GetMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBanlistFlags request
+	ListBanlistFlags(ctx context.Context, params *ListBanlistFlagsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DismissBanlistFlag request
+	DismissBanlistFlag(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListModerationBans request
 	ListModerationBans(ctx context.Context, params *ListModerationBansParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5870,42 +5864,6 @@ func (c *Client) UpdateAdminSettingsModeration(ctx context.Context, body UpdateA
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAdminSettingsPow(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAdminSettingsPowRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateAdminSettingsPowWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAdminSettingsPowRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateAdminSettingsPow(ctx context.Context, body UpdateAdminSettingsPowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAdminSettingsPowRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) GetAdminSettingsTags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAdminSettingsTagsRequest(c.Server)
 	if err != nil {
@@ -6914,18 +6872,6 @@ func (c *Client) DeleteBadge(ctx context.Context, id string, reqEditors ...Reque
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListCertsRevocations(ctx context.Context, params *ListCertsRevocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListCertsRevocationsRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) ListCertTypes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCertTypesRequest(c.Server)
 	if err != nil {
@@ -7828,6 +7774,18 @@ func (c *Client) SetChannelTalkPower(ctx context.Context, channelId string, body
 
 func (c *Client) UploadChannelFileWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUploadChannelFileRequestWithBody(c.Server, channelId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) VoiceKick(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVoiceKickRequest(c.Server, channelId, pubkey)
 	if err != nil {
 		return nil, err
 	}
@@ -9640,6 +9598,30 @@ func (c *Client) ReportMessage(ctx context.Context, id string, body ReportMessag
 
 func (c *Client) GetMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetMetricsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListBanlistFlags(ctx context.Context, params *ListBanlistFlagsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBanlistFlagsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DismissBanlistFlag(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDismissBanlistFlagRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -13237,73 +13219,6 @@ func NewUpdateAdminSettingsModerationRequestWithBody(server string, contentType 
 	return req, nil
 }
 
-// NewGetAdminSettingsPowRequest generates requests for GetAdminSettingsPow
-func NewGetAdminSettingsPowRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/admin/settings/pow")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewUpdateAdminSettingsPowRequest calls the generic UpdateAdminSettingsPow builder with application/json body
-func NewUpdateAdminSettingsPowRequest(server string, body UpdateAdminSettingsPowJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewUpdateAdminSettingsPowRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewUpdateAdminSettingsPowRequestWithBody generates requests for UpdateAdminSettingsPow with any type of body
-func NewUpdateAdminSettingsPowRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/admin/settings/pow")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("PATCH", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewGetAdminSettingsTagsRequest generates requests for GetAdminSettingsTags
 func NewGetAdminSettingsTagsRequest(server string) (*http.Request, error) {
 	var err error
@@ -16039,55 +15954,6 @@ func NewDeleteBadgeRequest(server string, id string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewListCertsRevocationsRequest generates requests for ListCertsRevocations
-func NewListCertsRevocationsRequest(server string, params *ListCertsRevocationsParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/certs/revocations")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		queryValues := queryURL.Query()
-
-		if params.Since != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "since", runtime.ParamLocationQuery, *params.Since); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		queryURL.RawQuery = queryValues.Encode()
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewListCertTypesRequest generates requests for ListCertTypes
 func NewListCertTypesRequest(server string) (*http.Request, error) {
 	var err error
@@ -18722,6 +18588,47 @@ func NewUploadChannelFileRequestWithBody(server string, channelId string, conten
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewVoiceKickRequest generates requests for VoiceKick
+func NewVoiceKickRequest(server string, channelId string, pubkey string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/channels/%s/voice-kick/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -22966,6 +22873,121 @@ func NewGetMetricsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListBanlistFlagsRequest generates requests for ListBanlistFlags
+func NewListBanlistFlagsRequest(server string, params *ListBanlistFlagsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/moderation/banlist-flags")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "status", runtime.ParamLocationQuery, *params.Status); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDismissBanlistFlagRequest generates requests for DismissBanlistFlag
+func NewDismissBanlistFlagRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/moderation/banlist-flags/%s/dismiss", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListModerationBansRequest generates requests for ListModerationBans
 func NewListModerationBansRequest(server string, params *ListModerationBansParams) (*http.Request, error) {
 	var err error
@@ -26204,14 +26226,6 @@ type ClientWithResponsesInterface interface {
 
 	UpdateAdminSettingsModerationWithResponse(ctx context.Context, body UpdateAdminSettingsModerationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsModerationResponse, error)
 
-	// GetAdminSettingsPowWithResponse request
-	GetAdminSettingsPowWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdminSettingsPowResponse, error)
-
-	// UpdateAdminSettingsPowWithBodyWithResponse request with any body
-	UpdateAdminSettingsPowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsPowResponse, error)
-
-	UpdateAdminSettingsPowWithResponse(ctx context.Context, body UpdateAdminSettingsPowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsPowResponse, error)
-
 	// GetAdminSettingsTagsWithResponse request
 	GetAdminSettingsTagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdminSettingsTagsResponse, error)
 
@@ -26443,9 +26457,6 @@ type ClientWithResponsesInterface interface {
 	// DeleteBadgeWithResponse request
 	DeleteBadgeWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteBadgeResponse, error)
 
-	// ListCertsRevocationsWithResponse request
-	ListCertsRevocationsWithResponse(ctx context.Context, params *ListCertsRevocationsParams, reqEditors ...RequestEditorFn) (*ListCertsRevocationsResponse, error)
-
 	// ListCertTypesWithResponse request
 	ListCertTypesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCertTypesResponse, error)
 
@@ -26653,6 +26664,9 @@ type ClientWithResponsesInterface interface {
 
 	// UploadChannelFileWithBodyWithResponse request with any body
 	UploadChannelFileWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadChannelFileResponse, error)
+
+	// VoiceKickWithResponse request
+	VoiceKickWithResponse(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*VoiceKickResponse, error)
 
 	// ListChannelVoiceMutesWithResponse request
 	ListChannelVoiceMutesWithResponse(ctx context.Context, channelId string, reqEditors ...RequestEditorFn) (*ListChannelVoiceMutesResponse, error)
@@ -27061,6 +27075,12 @@ type ClientWithResponsesInterface interface {
 
 	// GetMetricsWithResponse request
 	GetMetricsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMetricsResponse, error)
+
+	// ListBanlistFlagsWithResponse request
+	ListBanlistFlagsWithResponse(ctx context.Context, params *ListBanlistFlagsParams, reqEditors ...RequestEditorFn) (*ListBanlistFlagsResponse, error)
+
+	// DismissBanlistFlagWithResponse request
+	DismissBanlistFlagWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DismissBanlistFlagResponse, error)
 
 	// ListModerationBansWithResponse request
 	ListModerationBansWithResponse(ctx context.Context, params *ListModerationBansParams, reqEditors ...RequestEditorFn) (*ListModerationBansResponse, error)
@@ -28713,51 +28733,6 @@ func (r UpdateAdminSettingsModerationResponse) StatusCode() int {
 	return 0
 }
 
-type GetAdminSettingsPowResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *struct {
-		MinPowLevel *int `json:"min_pow_level,omitempty"`
-	}
-}
-
-// Status returns HTTPResponse.Status
-func (r GetAdminSettingsPowResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetAdminSettingsPowResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type UpdateAdminSettingsPowResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r UpdateAdminSettingsPowResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r UpdateAdminSettingsPowResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type GetAdminSettingsTagsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30245,32 +30220,6 @@ func (r DeleteBadgeResponse) StatusCode() int {
 	return 0
 }
 
-type ListCertsRevocationsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		Id            *string `json:"id,omitempty"`
-		RevokedAt     *int64  `json:"revoked_at,omitempty"`
-		SubjectPubkey *string `json:"subject_pubkey,omitempty"`
-	}
-}
-
-// Status returns HTTPResponse.Status
-func (r ListCertsRevocationsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListCertsRevocationsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type ListCertTypesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31533,6 +31482,27 @@ func (r UploadChannelFileResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r UploadChannelFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type VoiceKickResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r VoiceKickResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r VoiceKickResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -33942,6 +33912,60 @@ func (r GetMetricsResponse) StatusCode() int {
 	return 0
 }
 
+type ListBanlistFlagsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]struct {
+		Id *string `json:"id,omitempty"`
+
+		// ListedAt When the source listed them
+		ListedAt        *int64                     `json:"listed_at,omitempty"`
+		RaisedAt        *int64                     `json:"raised_at,omitempty"`
+		Reason          *string                    `json:"reason"`
+		SourceHubPubkey *string                    `json:"source_hub_pubkey,omitempty"`
+		Status          *ListBanlistFlags200Status `json:"status,omitempty"`
+		SubjectPubkey   *string                    `json:"subject_pubkey,omitempty"`
+	}
+}
+type ListBanlistFlags200Status string
+
+// Status returns HTTPResponse.Status
+func (r ListBanlistFlagsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBanlistFlagsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DismissBanlistFlagResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DismissBanlistFlagResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DismissBanlistFlagResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListModerationBansResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35482,15 +35506,29 @@ type GetUserProfileResponse struct {
 			Label *string `json:"label,omitempty"`
 		} `json:"badges,omitempty"`
 		DisplayName *string `json:"display_name"`
-		JoinedAt    *int64  `json:"joined_at,omitempty"`
-		PublicKey   *string `json:"public_key,omitempty"`
-		Roles       *[]struct {
+
+		// Exit How the membership ended. Present only for a former member, and only to a caller who may kick or ban.
+		Exit *struct {
+			At   *int64                     `json:"at,omitempty"`
+			By   *string                    `json:"by"`
+			Kind *GetUserProfile200ExitKind `json:"kind,omitempty"`
+
+			// Reason The ban reason
+			Reason *string `json:"reason"`
+		} `json:"exit,omitempty"`
+
+		// FormerMember Left, kicked or banned. Every field but the name is then empty. Behind the `members.former` capability.
+		FormerMember *bool   `json:"former_member,omitempty"`
+		JoinedAt     *int64  `json:"joined_at,omitempty"`
+		PublicKey    *string `json:"public_key,omitempty"`
+		Roles        *[]struct {
 			Color *string `json:"color"`
 			Id    *string `json:"id,omitempty"`
 			Name  *string `json:"name,omitempty"`
 		} `json:"roles,omitempty"`
 	}
 }
+type GetUserProfile200ExitKind string
 
 // Status returns HTTPResponse.Status
 func (r GetUserProfileResponse) Status() string {
@@ -36427,32 +36465,6 @@ func (c *ClientWithResponses) UpdateAdminSettingsModerationWithResponse(ctx cont
 	return ParseUpdateAdminSettingsModerationResponse(rsp)
 }
 
-// GetAdminSettingsPowWithResponse request returning *GetAdminSettingsPowResponse
-func (c *ClientWithResponses) GetAdminSettingsPowWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdminSettingsPowResponse, error) {
-	rsp, err := c.GetAdminSettingsPow(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetAdminSettingsPowResponse(rsp)
-}
-
-// UpdateAdminSettingsPowWithBodyWithResponse request with arbitrary body returning *UpdateAdminSettingsPowResponse
-func (c *ClientWithResponses) UpdateAdminSettingsPowWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsPowResponse, error) {
-	rsp, err := c.UpdateAdminSettingsPowWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateAdminSettingsPowResponse(rsp)
-}
-
-func (c *ClientWithResponses) UpdateAdminSettingsPowWithResponse(ctx context.Context, body UpdateAdminSettingsPowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsPowResponse, error) {
-	rsp, err := c.UpdateAdminSettingsPow(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateAdminSettingsPowResponse(rsp)
-}
-
 // GetAdminSettingsTagsWithResponse request returning *GetAdminSettingsTagsResponse
 func (c *ClientWithResponses) GetAdminSettingsTagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdminSettingsTagsResponse, error) {
 	rsp, err := c.GetAdminSettingsTags(ctx, reqEditors...)
@@ -37188,15 +37200,6 @@ func (c *ClientWithResponses) DeleteBadgeWithResponse(ctx context.Context, id st
 	return ParseDeleteBadgeResponse(rsp)
 }
 
-// ListCertsRevocationsWithResponse request returning *ListCertsRevocationsResponse
-func (c *ClientWithResponses) ListCertsRevocationsWithResponse(ctx context.Context, params *ListCertsRevocationsParams, reqEditors ...RequestEditorFn) (*ListCertsRevocationsResponse, error) {
-	rsp, err := c.ListCertsRevocations(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListCertsRevocationsResponse(rsp)
-}
-
 // ListCertTypesWithResponse request returning *ListCertTypesResponse
 func (c *ClientWithResponses) ListCertTypesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCertTypesResponse, error) {
 	rsp, err := c.ListCertTypes(ctx, reqEditors...)
@@ -37859,6 +37862,15 @@ func (c *ClientWithResponses) UploadChannelFileWithBodyWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseUploadChannelFileResponse(rsp)
+}
+
+// VoiceKickWithResponse request returning *VoiceKickResponse
+func (c *ClientWithResponses) VoiceKickWithResponse(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*VoiceKickResponse, error) {
+	rsp, err := c.VoiceKick(ctx, channelId, pubkey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseVoiceKickResponse(rsp)
 }
 
 // ListChannelVoiceMutesWithResponse request returning *ListChannelVoiceMutesResponse
@@ -39173,6 +39185,24 @@ func (c *ClientWithResponses) GetMetricsWithResponse(ctx context.Context, reqEdi
 		return nil, err
 	}
 	return ParseGetMetricsResponse(rsp)
+}
+
+// ListBanlistFlagsWithResponse request returning *ListBanlistFlagsResponse
+func (c *ClientWithResponses) ListBanlistFlagsWithResponse(ctx context.Context, params *ListBanlistFlagsParams, reqEditors ...RequestEditorFn) (*ListBanlistFlagsResponse, error) {
+	rsp, err := c.ListBanlistFlags(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBanlistFlagsResponse(rsp)
+}
+
+// DismissBanlistFlagWithResponse request returning *DismissBanlistFlagResponse
+func (c *ClientWithResponses) DismissBanlistFlagWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DismissBanlistFlagResponse, error) {
+	rsp, err := c.DismissBanlistFlag(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDismissBanlistFlagResponse(rsp)
 }
 
 // ListModerationBansWithResponse request returning *ListModerationBansResponse
@@ -41399,50 +41429,6 @@ func ParseUpdateAdminSettingsModerationResponse(rsp *http.Response) (*UpdateAdmi
 	return response, nil
 }
 
-// ParseGetAdminSettingsPowResponse parses an HTTP response from a GetAdminSettingsPowWithResponse call
-func ParseGetAdminSettingsPowResponse(rsp *http.Response) (*GetAdminSettingsPowResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetAdminSettingsPowResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			MinPowLevel *int `json:"min_pow_level,omitempty"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseUpdateAdminSettingsPowResponse parses an HTTP response from a UpdateAdminSettingsPowWithResponse call
-func ParseUpdateAdminSettingsPowResponse(rsp *http.Response) (*UpdateAdminSettingsPowResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &UpdateAdminSettingsPowResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
 // ParseGetAdminSettingsTagsResponse parses an HTTP response from a GetAdminSettingsTagsWithResponse call
 func ParseGetAdminSettingsTagsResponse(rsp *http.Response) (*GetAdminSettingsTagsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42873,36 +42859,6 @@ func ParseDeleteBadgeResponse(rsp *http.Response) (*DeleteBadgeResponse, error) 
 	return response, nil
 }
 
-// ParseListCertsRevocationsResponse parses an HTTP response from a ListCertsRevocationsWithResponse call
-func ParseListCertsRevocationsResponse(rsp *http.Response) (*ListCertsRevocationsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListCertsRevocationsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			Id            *string `json:"id,omitempty"`
-			RevokedAt     *int64  `json:"revoked_at,omitempty"`
-			SubjectPubkey *string `json:"subject_pubkey,omitempty"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseListCertTypesResponse parses an HTTP response from a ListCertTypesWithResponse call
 func ParseListCertTypesResponse(rsp *http.Response) (*ListCertTypesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44132,6 +44088,22 @@ func ParseUploadChannelFileResponse(rsp *http.Response) (*UploadChannelFileRespo
 		}
 		response.JSON201 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseVoiceKickResponse parses an HTTP response from a VoiceKickWithResponse call
+func ParseVoiceKickResponse(rsp *http.Response) (*VoiceKickResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &VoiceKickResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
 	}
 
 	return response, nil
@@ -46380,6 +46352,58 @@ func ParseGetMetricsResponse(rsp *http.Response) (*GetMetricsResponse, error) {
 	return response, nil
 }
 
+// ParseListBanlistFlagsResponse parses an HTTP response from a ListBanlistFlagsWithResponse call
+func ParseListBanlistFlagsResponse(rsp *http.Response) (*ListBanlistFlagsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBanlistFlagsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []struct {
+			Id *string `json:"id,omitempty"`
+
+			// ListedAt When the source listed them
+			ListedAt        *int64                     `json:"listed_at,omitempty"`
+			RaisedAt        *int64                     `json:"raised_at,omitempty"`
+			Reason          *string                    `json:"reason"`
+			SourceHubPubkey *string                    `json:"source_hub_pubkey,omitempty"`
+			Status          *ListBanlistFlags200Status `json:"status,omitempty"`
+			SubjectPubkey   *string                    `json:"subject_pubkey,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDismissBanlistFlagResponse parses an HTTP response from a DismissBanlistFlagWithResponse call
+func ParseDismissBanlistFlagResponse(rsp *http.Response) (*DismissBanlistFlagResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DismissBanlistFlagResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseListModerationBansResponse parses an HTTP response from a ListModerationBansWithResponse call
 func ParseListModerationBansResponse(rsp *http.Response) (*ListModerationBansResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47872,9 +47896,22 @@ func ParseGetUserProfileResponse(rsp *http.Response) (*GetUserProfileResponse, e
 				Label *string `json:"label,omitempty"`
 			} `json:"badges,omitempty"`
 			DisplayName *string `json:"display_name"`
-			JoinedAt    *int64  `json:"joined_at,omitempty"`
-			PublicKey   *string `json:"public_key,omitempty"`
-			Roles       *[]struct {
+
+			// Exit How the membership ended. Present only for a former member, and only to a caller who may kick or ban.
+			Exit *struct {
+				At   *int64                     `json:"at,omitempty"`
+				By   *string                    `json:"by"`
+				Kind *GetUserProfile200ExitKind `json:"kind,omitempty"`
+
+				// Reason The ban reason
+				Reason *string `json:"reason"`
+			} `json:"exit,omitempty"`
+
+			// FormerMember Left, kicked or banned. Every field but the name is then empty. Behind the `members.former` capability.
+			FormerMember *bool   `json:"former_member,omitempty"`
+			JoinedAt     *int64  `json:"joined_at,omitempty"`
+			PublicKey    *string `json:"public_key,omitempty"`
+			Roles        *[]struct {
 				Color *string `json:"color"`
 				Id    *string `json:"id,omitempty"`
 				Name  *string `json:"name,omitempty"`

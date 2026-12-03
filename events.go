@@ -3,6 +3,7 @@ package wavvon
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -259,6 +260,7 @@ type EventStream struct {
 	conn     *websocket.Conn
 	state    ConnectionState
 	lastSeq  *int64
+	endedBy  *HubError
 	handlers map[int]func(ConnectionState)
 	nextID   int
 }
@@ -348,6 +350,15 @@ func (s *EventStream) LastSeq() (seq int64, ok bool) {
 		return 0, false
 	}
 	return *s.lastSeq, true
+}
+
+// EndedBy is why the stream closed on its own: the hub refused a fresh login
+// (401/403), which is what a kick, a ban or leaving the hub looks like. Nil
+// while running and after Close.
+func (s *EventStream) EndedBy() *HubError {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.endedBy
 }
 
 // OnStateChange calls fn on every state change and returns a function that
@@ -451,7 +462,16 @@ func (s *EventStream) run() {
 		if !greeted {
 			// A refused upgrade and a dropped one look alike; a fresh
 			// session costs one login and rules out a dead token.
-			_ = s.deps.reauth(s.ctx)
+			var he *HubError
+			if err := s.deps.reauth(s.ctx); errors.As(err, &he) && (he.Status == http.StatusUnauthorized || he.Status == http.StatusForbidden) {
+				// Membership ended: reconnecting would only knock on a closed door.
+				s.mu.Lock()
+				s.endedBy = he
+				s.mu.Unlock()
+				s.setState(ConnClosed)
+				s.cancel()
+				return
+			}
 		}
 	}
 }

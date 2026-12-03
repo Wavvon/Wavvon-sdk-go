@@ -212,3 +212,27 @@ func TestReauthenticatesWhenAConnectionDiesBeforeHello(t *testing.T) {
 	}
 	t.Fatal("Next after Close must fail once drained")
 }
+
+func TestStopsForGoodWhenTheHubRefusesAFreshLogin(t *testing.T) {
+	hub := newScriptedHub(t)
+	s := newEventStream(streamDeps{
+		url:    func(context.Context) (string, error) { return hub.url(), nil },
+		reauth: func(context.Context) error { return &HubError{Status: 403, Body: "banned"} },
+		retry:  fast,
+	}, EventStreamOptions{})
+	defer s.Close()
+	hub.next(t).Close(websocket.StatusGoingAway, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if _, err := s.Next(ctx); err != ErrStreamClosed {
+		t.Fatalf("got %v", err)
+	}
+	if s.State() != ConnClosed || s.EndedBy() == nil || s.EndedBy().Status != 403 {
+		t.Fatalf("state %s, ended by %v", s.State(), s.EndedBy())
+	}
+	select {
+	case <-hub.conns:
+		t.Fatal("reconnected after the refusal")
+	default:
+	}
+}
