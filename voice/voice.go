@@ -124,6 +124,10 @@ type MoveRequested struct {
 	Auto              bool
 }
 
+// Kicked says a moderator removed this program from the room. The room is
+// closed and not rejoined; joining again is allowed at once.
+type Kicked struct{}
+
 // Rejoining says the socket dropped, which ended the room on the hub; the SDK
 // is joining again with a fresh key.
 type Rejoining struct{}
@@ -152,6 +156,7 @@ func (Position) voiceEvent()        {}
 func (PositionRefused) voiceEvent() {}
 func (TalkGranted) voiceEvent()     {}
 func (MoveRequested) voiceEvent()   {}
+func (Kicked) voiceEvent()          {}
 func (Rejoining) voiceEvent()       {}
 func (KeySkipped) voiceEvent()      {}
 func (Unknown) voiceEvent()         {}
@@ -669,6 +674,7 @@ func (v *Voice) unwrap(m map[string]any) {
 
 func (v *Voice) run() {
 	defer v.q.close()
+	defer v.stream.Close()
 	for {
 		ev, err := v.stream.Next(v.ctx)
 		if err != nil {
@@ -828,6 +834,24 @@ func (v *Voice) handleVoice(e *wavvon.UnknownEvent, m map[string]any, me string)
 			v.mu.Unlock()
 			v.emit(TalkGranted{})
 		}
+	case "voice_kicked":
+		// The hub already dropped us: no voice_leave, and no rejoin.
+		v.mu.Lock()
+		ours := str(m, "channel_id") == v.channelID
+		sess := v.sess
+		if ours {
+			v.inRoom = false
+			v.sess = nil
+		}
+		v.mu.Unlock()
+		if !ours {
+			return
+		}
+		if sess != nil {
+			sess.close("kicked")
+		}
+		v.emit(Kicked{})
+		v.cancel()
 	case "voice_move":
 		auto, _ := m["auto"].(bool)
 		v.emit(MoveRequested{
@@ -1224,6 +1248,9 @@ func (v *Voice) DestroyZone(ctx context.Context, zoneID string) error {
 // Leave sends voice_leave, then closes the audio session and the room's
 // socket. Closing the audio session alone would not leave the roster.
 func (v *Voice) Leave(ctx context.Context) error {
+	if v.ctx.Err() != nil {
+		return nil
+	}
 	v.mu.Lock()
 	v.inRoom = false
 	channel, wasSpeaking := v.channelID, v.speaking

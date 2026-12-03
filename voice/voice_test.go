@@ -2,6 +2,7 @@ package voice
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 	"time"
@@ -156,6 +157,29 @@ func TestPositionRefusedIsAnEventNotAFailure(t *testing.T) {
 	var refused *RefusedError
 	if f, ok := evs[1].(Failure); !ok || !errors.As(f.Err, &refused) {
 		t.Fatalf("second: %#v", evs[1])
+	}
+}
+
+func TestKickedClosesTheRoomWithoutLeaving(t *testing.T) {
+	v := &Voice{q: newQueue(), channelID: "c", inRoom: true}
+	v.ctx, v.cancel = context.WithCancel(context.Background())
+	kicked := func(channel string) {
+		raw, _ := json.Marshal(map[string]string{"type": "voice_kicked", "channel_id": channel})
+		v.handleVoice(&wavvon.UnknownEvent{RawType: "voice_kicked", Raw: raw}, map[string]any{"channel_id": channel}, "me")
+	}
+	kicked("other")
+	if len(drain(v)) != 0 || v.ctx.Err() != nil {
+		t.Fatal("a kick from another room closed this one")
+	}
+	kicked("c")
+	if evs := drain(v); len(evs) != 1 || evs[0] != (Kicked{}) {
+		t.Fatalf("got %#v", evs)
+	}
+	if v.ctx.Err() == nil || v.inRoom {
+		t.Fatal("the room is still running")
+	}
+	if err := v.Leave(context.Background()); err != nil {
+		t.Fatalf("Leave after a kick: %v", err)
 	}
 }
 
