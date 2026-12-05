@@ -36,8 +36,8 @@ const (
 
 // Defines values for AttachmentRefKind.
 const (
-	File  AttachmentRefKind = "file"
-	Image AttachmentRefKind = "image"
+	AttachmentRefKindFile  AttachmentRefKind = "file"
+	AttachmentRefKindImage AttachmentRefKind = "image"
 )
 
 // Defines values for AttachmentRefState.
@@ -74,6 +74,19 @@ const (
 // Defines values for ComponentRowType.
 const (
 	Row ComponentRowType = "row"
+)
+
+// Defines values for CrestLevelKind.
+const (
+	CrestLevelKindEditor CrestLevelKind = "editor"
+	CrestLevelKindImage  CrestLevelKind = "image"
+)
+
+// Defines values for CrestPolicyPolicy.
+const (
+	CrestPolicyPolicyAll    CrestPolicyPolicy = "all"
+	CrestPolicyPolicyAllies CrestPolicyPolicy = "allies"
+	CrestPolicyPolicyNone   CrestPolicyPolicy = "none"
 )
 
 // Defines values for HubEventType.
@@ -144,6 +157,12 @@ const (
 	WidgetSettingsModeVoice  WidgetSettingsMode = "voice"
 )
 
+// Defines values for WornCrestKind.
+const (
+	WornCrestKindEditor WornCrestKind = "editor"
+	WornCrestKindImage  WornCrestKind = "image"
+)
+
 // Defines values for CreateAdminBanlistOverrideJSONBodyOverrideType.
 const (
 	Blacklist CreateAdminBanlistOverrideJSONBodyOverrideType = "blacklist"
@@ -160,6 +179,12 @@ const (
 const (
 	CreateAdminBanlistSourceJSONBodyPolicyHardReject CreateAdminBanlistSourceJSONBodyPolicy = "hard-reject"
 	CreateAdminBanlistSourceJSONBodyPolicySoftFlag   CreateAdminBanlistSourceJSONBodyPolicy = "soft-flag"
+)
+
+// Defines values for PutCrestJSONBodyLevelsKind.
+const (
+	PutCrestJSONBodyLevelsKindEditor PutCrestJSONBodyLevelsKind = "editor"
+	PutCrestJSONBodyLevelsKindImage  PutCrestJSONBodyLevelsKind = "image"
 )
 
 // Defines values for ListAdminReportsParamsStatus.
@@ -209,19 +234,6 @@ const (
 	ListAdminSurveyResponsesParamsStatusPending ListAdminSurveyResponsesParamsStatus = "pending"
 )
 
-// Defines values for CreateAllianceChannelJSONBodyForumRemoteWrite.
-const (
-	CreateAllianceChannelJSONBodyForumRemoteWriteNone            CreateAllianceChannelJSONBodyForumRemoteWrite = "none"
-	CreateAllianceChannelJSONBodyForumRemoteWritePostsAndReplies CreateAllianceChannelJSONBodyForumRemoteWrite = "posts_and_replies"
-	CreateAllianceChannelJSONBodyForumRemoteWriteRepliesOnly     CreateAllianceChannelJSONBodyForumRemoteWrite = "replies_only"
-)
-
-// Defines values for CreateAllianceChannelJSONBodyVoiceRemoteJoin.
-const (
-	CreateAllianceChannelJSONBodyVoiceRemoteJoinAllowed CreateAllianceChannelJSONBodyVoiceRemoteJoin = "allowed"
-	CreateAllianceChannelJSONBodyVoiceRemoteJoinNone    CreateAllianceChannelJSONBodyVoiceRemoteJoin = "none"
-)
-
 // Defines values for UpdateChannelJSONBodyChannelType.
 const (
 	UpdateChannelJSONBodyChannelTypeText  UpdateChannelJSONBodyChannelType = "text"
@@ -237,8 +249,8 @@ const (
 
 // Defines values for ListBanlistFlagsParamsStatus.
 const (
-	ListBanlistFlagsParamsStatusDismissed ListBanlistFlagsParamsStatus = "dismissed"
-	ListBanlistFlagsParamsStatusPending   ListBanlistFlagsParamsStatus = "pending"
+	Dismissed ListBanlistFlagsParamsStatus = "dismissed"
+	Pending   ListBanlistFlagsParamsStatus = "pending"
 )
 
 // Defines values for PutPushSubscriptionJSONBodyNotifyChannels.
@@ -260,6 +272,39 @@ const (
 	Dark  GetWidgetPageParamsTheme = "dark"
 	Light GetWidgetPageParamsTheme = "light"
 )
+
+// AdminApp One program as the admin page shows it (GET /admin/apps).
+type AdminApp struct {
+	// AddedAt When the program first appeared on the hub.
+	AddedAt int64 `json:"added_at"`
+
+	// AddedBy The identity that made the invite bound to this program's key, when there is one.
+	AddedBy *struct {
+		DisplayName *string `json:"display_name,omitempty"`
+		Pubkey      string  `json:"pubkey"`
+	} `json:"added_by,omitempty"`
+	AvatarUrl *string `json:"avatar_url,omitempty"`
+	Commands  []struct {
+		Description string `json:"description"`
+		Name        string `json:"name"`
+	} `json:"commands"`
+	Description *string         `json:"description,omitempty"`
+	Name        string          `json:"name"`
+	Needs       []AppNeedStatus `json:"needs"`
+	Pubkey      string          `json:"pubkey"`
+
+	// Role The role the grant action made for this program; absent until the first grant.
+	Role *struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"role,omitempty"`
+
+	// Roles Every role the program holds, its own included.
+	Roles []struct {
+		Id   string `json:"id"`
+		Name string `json:"name"`
+	} `json:"roles"`
+}
 
 // AdminSticker defines model for AdminSticker.
 type AdminSticker struct {
@@ -290,6 +335,30 @@ type AllianceInfo struct {
 	CreatedBy *string `json:"created_by,omitempty"`
 	Id        *string `json:"id,omitempty"`
 	Name      *string `json:"name,omitempty"`
+}
+
+// AllianceRole defines model for AllianceRole.
+type AllianceRole struct {
+	// Builtin True for "Alleati" only
+	Builtin      bool    `json:"builtin"`
+	Colour       *string `json:"colour"`
+	HoldersHere  int64   `json:"holders_here"`
+	HoldersTotal int64   `json:"holders_total"`
+	Id           string  `json:"id"`
+	Name         string  `json:"name"`
+}
+
+// AllianceRoleEntry An alliance role as replicated between member hubs.
+type AllianceRoleEntry struct {
+	Colour *string `json:"colour"`
+
+	// Deleted A removal
+	Deleted *bool  `json:"deleted,omitempty"`
+	Id      string `json:"id"`
+	Name    string `json:"name"`
+
+	// UpdatedAt Milliseconds; last write wins
+	UpdatedAt int64 `json:"updated_at"`
 }
 
 // AllianceVoiceGrant defines model for AllianceVoiceGrant.
@@ -336,6 +405,25 @@ type AppCommandDef struct {
 // AppCommandDefScope defines model for AppCommandDef.Scope.
 type AppCommandDefScope string
 
+// AppNeed One permission a program says it needs. A declaration only: it grants nothing. `channel_id` is allowed only on a permission with a channel dimension (`scope: hub_and_channel` in GET /permissions).
+type AppNeed struct {
+	// ChannelId Optional; the need is in that channel only.
+	ChannelId *string `json:"channel_id,omitempty"`
+
+	// Permission An id from GET /permissions.
+	Permission string `json:"permission"`
+}
+
+// AppNeedStatus defines model for AppNeedStatus.
+type AppNeedStatus struct {
+	ChannelId   *string `json:"channel_id,omitempty"`
+	ChannelName *string `json:"channel_name,omitempty"`
+
+	// Held True when the program's roles already give it this permission (in that channel
+	Held       bool   `json:"held"`
+	Permission string `json:"permission"`
+}
+
 // AppRegistration The caller's own app profile and slash commands (GET /me/app, PUT /me/app/profile). Optional fields are omitted when unset, never null.
 type AppRegistration struct {
 	AvatarUrl *string `json:"avatar_url,omitempty"`
@@ -350,8 +438,11 @@ type AppRegistration struct {
 	Description *string `json:"description,omitempty"`
 	HomepageUrl *string `json:"homepage_url,omitempty"`
 	Name        string  `json:"name"`
-	Pubkey      string  `json:"pubkey"`
-	WebhookUrl  *string `json:"webhook_url,omitempty"`
+
+	// Needs The permissions the program declared, in declaration order, each with whether its roles already give it that.
+	Needs      []AppNeedStatus `json:"needs"`
+	Pubkey     string          `json:"pubkey"`
+	WebhookUrl *string         `json:"webhook_url,omitempty"`
 }
 
 // AppSubscription defines model for AppSubscription.
@@ -591,6 +682,56 @@ type CreateSlotRequest struct {
 	Name     string `json:"name"`
 }
 
+// Crest defines model for Crest.
+type Crest struct {
+	BadgeId      *string      `json:"badge_id"`
+	Enabled      bool         `json:"enabled"`
+	HubName      string       `json:"hub_name"`
+	HubPublicKey string       `json:"hub_public_key"`
+	Levels       []CrestLevel `json:"levels"`
+
+	// MemberCountApprox On GET /crest of a hub giving a crest: members, rounded down to ten. For the hub card.
+	MemberCountApprox *int64 `json:"member_count_approx,omitempty"`
+
+	// OnlineCount On GET /crest of a hub giving a crest: connected members, not counting invisible ones.
+	OnlineCount *int64 `json:"online_count,omitempty"`
+
+	// ShowJoinButton Whether the hub card opened from a crest invites to join.
+	ShowJoinButton bool `json:"show_join_button"`
+}
+
+// CrestLevel One level's look (hub-crest.md). Level 0 is every member's; levels 1..n follow the linked badge.
+type CrestLevel struct {
+	Alt *string `json:"alt"`
+
+	// Colors #rrggbb: a fill, or a gradient.
+	Colors []string `json:"colors"`
+
+	// Icon One emoji.
+	Icon *string `json:"icon"`
+
+	// ImageUrl Path relative to the hub's URL.
+	ImageUrl *string        `json:"image_url"`
+	Kind     CrestLevelKind `json:"kind"`
+	Level    int            `json:"level"`
+
+	// Name The badge level's name; empty for level 0.
+	Name string  `json:"name"`
+	Text *string `json:"text"`
+}
+
+// CrestLevelKind defines model for CrestLevel.Kind.
+type CrestLevelKind string
+
+// CrestPolicy defines model for CrestPolicy.
+type CrestPolicy struct {
+	Blocklist *[]string         `json:"blocklist,omitempty"`
+	Policy    CrestPolicyPolicy `json:"policy"`
+}
+
+// CrestPolicyPolicy defines model for CrestPolicy.Policy.
+type CrestPolicyPolicy string
+
 // DmMessage defines model for DmMessage.
 type DmMessage struct {
 	Attachments    []Attachment `json:"attachments"`
@@ -811,9 +952,25 @@ type HubInfo struct {
 	// Languages The hub's language packs and default language (`hub.languages`), the same value as `GET /hub/languages`. Absent while the hub has neither.
 	Languages          *HubLanguages `json:"languages,omitempty"`
 	MaxAttachmentBytes int64         `json:"max_attachment_bytes"`
-	MinSecurityLevel   int           `json:"min_security_level"`
-	Name               string        `json:"name"`
-	Nsfw               bool          `json:"nsfw"`
+
+	// MessageDisclosures Capability `webhooks.disclosure`. One entry per active outgoing webhook subscribed to a `message.*` event: where message content leaves the hub. Derived from the subscriptions, never a setting, so an admin cannot switch it off. Webhooks that receive no message content are not listed. Omitted while the list is empty.
+	MessageDisclosures *[]struct {
+		// AllChannels True when a message subscription is hub-scope, so no channel list narrows it.
+		AllChannels *bool `json:"all_channels,omitempty"`
+		Channels    []struct {
+			Id   string `json:"id"`
+			Name string `json:"name"`
+		} `json:"channels"`
+
+		// Host Host of the webhook URL only; never the path or query, which may carry a token.
+		Host string `json:"host"`
+
+		// PrivateChannels Covered channels `@everyone` cannot view. Counted, never named, because this endpoint is unauthenticated. Omitted when zero.
+		PrivateChannels *int `json:"private_channels,omitempty"`
+	} `json:"message_disclosures,omitempty"`
+	MinSecurityLevel int    `json:"min_security_level"`
+	Name             string `json:"name"`
+	Nsfw             bool   `json:"nsfw"`
 
 	// PublicKey The hub's Ed25519 identity, hex. This is the hub's ID.
 	PublicKey string `json:"public_key"`
@@ -824,6 +981,9 @@ type HubInfo struct {
 
 	// SfuUrl Omitted unless the hub runs an SFU.
 	SfuUrl *string `json:"sfu_url,omitempty"`
+
+	// SpokenLanguages Language codes spoken on the hub.
+	SpokenLanguages *[]string `json:"spoken_languages,omitempty"`
 
 	// StreamLimits The most a screen share or camera may declare in `screen_share_start` (hubs advertising `screenshare.limits`). Each field is omitted when uncapped. Read-only on `/info` and `GET /hub/settings`; in `PATCH /hub` the object replaces all four, and a field left out or 0 clears it.
 	StreamLimits *StreamLimits `json:"stream_limits,omitempty"`
@@ -843,12 +1003,6 @@ type HubInfo struct {
 	// decide whether a feature exists by comparing this — use
 	// `capabilities`.
 	Version string `json:"version"`
-
-	// WelcomeInviteUrl Omitted unless set.
-	WelcomeInviteUrl *string `json:"welcome_invite_url,omitempty"`
-
-	// WelcomeLabel Omitted unless set.
-	WelcomeLabel *string `json:"welcome_label,omitempty"`
 }
 
 // HubInfoCertRequirementOthers What happens without a trusted certificate.
@@ -1313,10 +1467,13 @@ type TrustedCertType struct {
 // UserInfo A member as listed by `GET /users`.
 type UserInfo struct {
 	// Avatar Base64-encoded image
-	Avatar      *string `json:"avatar"`
-	Birthday    *string `json:"birthday"`
-	DisplayName *string `json:"display_name"`
-	GroupRole   *string `json:"group_role"`
+	Avatar   *string `json:"avatar"`
+	Birthday *string `json:"birthday"`
+
+	// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
+	Crest       *WornCrest `json:"crest,omitempty"`
+	DisplayName *string    `json:"display_name"`
+	GroupRole   *string    `json:"group_role"`
 
 	// GroupRolePriority Priority of group_role; omitted when there is none.
 	GroupRolePriority *int64  `json:"group_role_priority,omitempty"`
@@ -1368,6 +1525,28 @@ type WidgetSettings struct {
 
 // WidgetSettingsMode off (default), the online count, names too, or names plus who is in which voice room
 type WidgetSettingsMode string
+
+// WornCrest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
+type WornCrest struct {
+	Alt     *string  `json:"alt,omitempty"`
+	Colors  []string `json:"colors"`
+	HubName string   `json:"hub_name"`
+	HubUrl  string   `json:"hub_url"`
+	Icon    *string  `json:"icon,omitempty"`
+
+	// ImageUrl This hub's cached copy, /crests/image/{hash}.
+	ImageUrl  *string       `json:"image_url,omitempty"`
+	Kind      WornCrestKind `json:"kind"`
+	Level     int           `json:"level"`
+	LevelName string        `json:"level_name"`
+	Text      *string       `json:"text,omitempty"`
+
+	// Verified False while the crest's hub could not be asked.
+	Verified bool `json:"verified"`
+}
+
+// WornCrestKind defines model for WornCrest.Kind.
+type WornCrestKind string
 
 // SetAdminApplicationJSONBody defines parameters for SetAdminApplication.
 type SetAdminApplicationJSONBody struct {
@@ -1487,6 +1666,27 @@ type CreateAdminCertBadgeJSONBody struct {
 	// Label 1–64 chars
 	Label string `json:"label"`
 }
+
+// PutCrestJSONBody defines parameters for PutCrest.
+type PutCrestJSONBody struct {
+	BadgeId *string `json:"badge_id"`
+	Enabled bool    `json:"enabled"`
+	Levels  []struct {
+		Alt    *string   `json:"alt,omitempty"`
+		Colors *[]string `json:"colors,omitempty"`
+		Icon   *string   `json:"icon,omitempty"`
+
+		// Image base64 data: URL; 72 px high, at most 288 px wide, 64 KB
+		Image *string                    `json:"image,omitempty"`
+		Kind  PutCrestJSONBodyLevelsKind `json:"kind"`
+		Level int                        `json:"level"`
+		Text  *string                    `json:"text,omitempty"`
+	} `json:"levels"`
+	ShowJoinButton *bool `json:"show_join_button,omitempty"`
+}
+
+// PutCrestJSONBodyLevelsKind defines parameters for PutCrest.
+type PutCrestJSONBodyLevelsKind string
 
 // SignAdminDirectoryListingJSONBody defines parameters for SignAdminDirectoryListing.
 type SignAdminDirectoryListingJSONBody struct {
@@ -1642,12 +1842,6 @@ type PatchAdminSettingsLobbyJSONBody struct {
 	WelcomeMd    *string `json:"welcome_md"`
 }
 
-// UpdateAdminSettingsModerationJSONBody defines parameters for UpdateAdminSettingsModeration.
-type UpdateAdminSettingsModerationJSONBody struct {
-	WebhookSecret *string `json:"webhook_secret,omitempty"`
-	WebhookUrl    *string `json:"webhook_url,omitempty"`
-}
-
 // UpdateAdminSettingsTagsJSONBody defines parameters for UpdateAdminSettingsTags.
 type UpdateAdminSettingsTagsJSONBody struct {
 	Nsfw *bool    `json:"nsfw,omitempty"`
@@ -1736,21 +1930,9 @@ type AcceptPendingAllianceInviteJSONBody struct {
 type CreateAllianceChannelJSONBody struct {
 	ChannelId string `json:"channel_id"`
 
-	// ForumRemoteWrite Federated forum writes into this channel (forum.md §9). Default replies_only.
-	ForumRemoteWrite *CreateAllianceChannelJSONBodyForumRemoteWrite `json:"forum_remote_write,omitempty"`
-
 	// IncludeDescendants Share the whole subtree beneath this channel, resolved live at read time rather than snapshotted.
 	IncludeDescendants *bool `json:"include_descendants,omitempty"`
-
-	// VoiceRemoteJoin Whether members of allied hubs may join voice here (alliances.md). Default allowed; `none` refuses the grant at redemption with `voice_remote_join_disabled`.
-	VoiceRemoteJoin *CreateAllianceChannelJSONBodyVoiceRemoteJoin `json:"voice_remote_join,omitempty"`
 }
-
-// CreateAllianceChannelJSONBodyForumRemoteWrite defines parameters for CreateAllianceChannel.
-type CreateAllianceChannelJSONBodyForumRemoteWrite string
-
-// CreateAllianceChannelJSONBodyVoiceRemoteJoin defines parameters for CreateAllianceChannel.
-type CreateAllianceChannelJSONBodyVoiceRemoteJoin string
 
 // ListAllianceChannelMessagesParams defines parameters for ListAllianceChannelMessages.
 type ListAllianceChannelMessagesParams struct {
@@ -1830,6 +2012,25 @@ type CreateAlliancePushInviteJSONBody struct {
 	Message      *string `json:"message"`
 	OwnHubUrl    string  `json:"own_hub_url"`
 	TargetHubUrl string  `json:"target_hub_url"`
+}
+
+// ListAllianceRolesParams defines parameters for ListAllianceRoles.
+type ListAllianceRolesParams struct {
+	// LocalOnly Set by a hub asking a partner for just its own counts.
+	LocalOnly *bool `form:"local_only,omitempty" json:"local_only,omitempty"`
+}
+
+// CreateAllianceRoleJSONBody defines parameters for CreateAllianceRole.
+type CreateAllianceRoleJSONBody struct {
+	// Colour #rrggbb
+	Colour *string `json:"colour,omitempty"`
+	Name   string  `json:"name"`
+}
+
+// UpdateAllianceRoleJSONBody defines parameters for UpdateAllianceRole.
+type UpdateAllianceRoleJSONBody struct {
+	Colour *string `json:"colour,omitempty"`
+	Name   *string `json:"name,omitempty"`
 }
 
 // CreateAllianceVoiceGrantJSONBody defines parameters for CreateAllianceVoiceGrant.
@@ -2291,6 +2492,17 @@ type CreateFederationAllianceMemberJSONBody struct {
 	Voucher          string `json:"voucher"`
 }
 
+// GetFederationAllianceRolesParams defines parameters for GetFederationAllianceRoles.
+type GetFederationAllianceRolesParams struct {
+	AllianceId string `form:"alliance_id" json:"alliance_id"`
+}
+
+// PushFederationAllianceRolesJSONBody defines parameters for PushFederationAllianceRoles.
+type PushFederationAllianceRolesJSONBody struct {
+	AllianceId string              `json:"alliance_id"`
+	Roles      []AllianceRoleEntry `json:"roles"`
+}
+
 // CreateFederationBadgeOfferJSONBody defines parameters for CreateFederationBadgeOffer.
 type CreateFederationBadgeOfferJSONBody struct {
 	FromHubPubkey string  `json:"from_hub_pubkey"`
@@ -2417,12 +2629,13 @@ type UpdateHubJSONBody struct {
 	MaxChannelDepth          *int `json:"max_channel_depth,omitempty"`
 
 	// MaxPreviewImageBytes Largest link-preview image in bytes, 262144 to 16777216, default 4194304. Also returned by GET /hub/settings.
-	MaxPreviewImageBytes *int64  `json:"max_preview_image_bytes,omitempty"`
-	MaxUploadBytes       *int64  `json:"max_upload_bytes,omitempty"`
-	MinSecurityLevel     *int    `json:"min_security_level,omitempty"`
-	Name                 *string `json:"name,omitempty"`
-	NameColorMode        *string `json:"name_color_mode,omitempty"`
-	RequireApproval      *bool   `json:"require_approval,omitempty"`
+	MaxPreviewImageBytes *int64    `json:"max_preview_image_bytes,omitempty"`
+	MaxUploadBytes       *int64    `json:"max_upload_bytes,omitempty"`
+	MinSecurityLevel     *int      `json:"min_security_level,omitempty"`
+	Name                 *string   `json:"name,omitempty"`
+	NameColorMode        *string   `json:"name_color_mode,omitempty"`
+	RequireApproval      *bool     `json:"require_approval,omitempty"`
+	SpokenLanguages      *[]string `json:"spoken_languages,omitempty"`
 
 	// StickerPacksPerHub 1 to 200, default 20
 	StickerPacksPerHub *int `json:"sticker_packs_per_hub,omitempty"`
@@ -2449,10 +2662,8 @@ type UpdateHubJSONBody struct {
 	StickersPerPack *int `json:"stickers_per_pack,omitempty"`
 
 	// StreamLimits The most a screen share or camera may declare in `screen_share_start` (hubs advertising `screenshare.limits`). Each field is omitted when uncapped. Read-only on `/info` and `GET /hub/settings`; in `PATCH /hub` the object replaces all four, and a field left out or 0 clears it.
-	StreamLimits     *StreamLimits `json:"stream_limits,omitempty"`
-	Timezone         *string       `json:"timezone,omitempty"`
-	WelcomeInviteUrl *string       `json:"welcome_invite_url,omitempty"`
-	WelcomeLabel     *string       `json:"welcome_label,omitempty"`
+	StreamLimits *StreamLimits `json:"stream_limits,omitempty"`
+	Timezone     *string       `json:"timezone,omitempty"`
 }
 
 // CreateHubIconJSONBody defines parameters for CreateHubIcon.
@@ -2593,12 +2804,15 @@ type SubmitLobbyPowJSONBody struct {
 
 // UpdateMeJSONBody defines parameters for UpdateMe.
 type UpdateMeJSONBody struct {
-	AccentColor  *string        `json:"accent_color,omitempty"`
-	Activities   *string        `json:"activities,omitempty"`
-	Avatar       *string        `json:"avatar"`
-	Bio          *string        `json:"bio,omitempty"`
-	Birthday     *string        `json:"birthday,omitempty"`
-	Cover        *string        `json:"cover,omitempty"`
+	AccentColor *string `json:"accent_color,omitempty"`
+	Activities  *string `json:"activities,omitempty"`
+	Avatar      *string `json:"avatar"`
+	Bio         *string `json:"bio,omitempty"`
+	Birthday    *string `json:"birthday,omitempty"`
+	Cover       *string `json:"cover,omitempty"`
+
+	// CrestHubUrl The hub whose crest to wear here; empty for none. Refused (400) when that hub says the caller holds none.
+	CrestHubUrl  *string        `json:"crest_hub_url,omitempty"`
 	DisplayName  *string        `json:"display_name,omitempty"`
 	FavoriteHubs *[]FavoriteHub `json:"favorite_hubs,omitempty"`
 
@@ -2628,10 +2842,13 @@ type SetMeAppProfileJSONBody struct {
 	HomepageUrl  *string          `json:"homepage_url,omitempty"`
 
 	// Masquerade Needs `messages.masquerade` in the channel (403 without it, 400 when malformed).
-	Masquerade     *Masquerade `json:"masquerade,omitempty"`
-	MiniAppUrl     *string     `json:"mini_app_url,omitempty"`
-	Name           string      `json:"name"`
-	RequiresCamera *bool       `json:"requires_camera,omitempty"`
+	Masquerade *Masquerade `json:"masquerade,omitempty"`
+	MiniAppUrl *string     `json:"mini_app_url,omitempty"`
+	Name       string      `json:"name"`
+
+	// Needs The permissions the program needs; replaces the stored list. Omitted leaves it as it is, an empty list clears it. At most 64 entries; duplicates collapse. Grants nothing.
+	Needs          *[]AppNeed `json:"needs,omitempty"`
+	RequiresCamera *bool      `json:"requires_camera,omitempty"`
 
 	// WebhookUrl https only; receives slash invocations
 	WebhookUrl *string `json:"webhook_url,omitempty"`
@@ -2881,6 +3098,11 @@ type CreateSoundboardSoundMultipartBody struct {
 	Name  string             `json:"name"`
 }
 
+// UpdateSoundboardSettingsJSONBody defines parameters for UpdateSoundboardSettings.
+type UpdateSoundboardSettingsJSONBody struct {
+	MaxClipSecs int64 `json:"max_clip_secs"`
+}
+
 // MarkSoundboardSoundPlayedJSONBody defines parameters for MarkSoundboardSoundPlayed.
 type MarkSoundboardSoundPlayedJSONBody struct {
 	ChannelId string `json:"channel_id"`
@@ -2977,6 +3199,9 @@ type ConnectWebSocketParams struct {
 // SetAdminApplicationJSONRequestBody defines body for SetAdminApplication for application/json ContentType.
 type SetAdminApplicationJSONRequestBody SetAdminApplicationJSONBody
 
+// AdminGrantAppNeedJSONRequestBody defines body for AdminGrantAppNeed for application/json ContentType.
+type AdminGrantAppNeedJSONRequestBody = AppNeed
+
 // CreateBadgeDefJSONRequestBody defines body for CreateBadgeDef for application/json ContentType.
 type CreateBadgeDefJSONRequestBody = BadgeDefRequest
 
@@ -3013,6 +3238,12 @@ type IssueAdminCertJSONRequestBody IssueAdminCertJSONBody
 // CreateAdminCertBadgeJSONRequestBody defines body for CreateAdminCertBadge for application/json ContentType.
 type CreateAdminCertBadgeJSONRequestBody CreateAdminCertBadgeJSONBody
 
+// PutCrestJSONRequestBody defines body for PutCrest for application/json ContentType.
+type PutCrestJSONRequestBody PutCrestJSONBody
+
+// PutCrestPolicyJSONRequestBody defines body for PutCrestPolicy for application/json ContentType.
+type PutCrestPolicyJSONRequestBody = CrestPolicy
+
 // SignAdminDirectoryListingJSONRequestBody defines body for SignAdminDirectoryListing for application/json ContentType.
 type SignAdminDirectoryListingJSONRequestBody SignAdminDirectoryListingJSONBody
 
@@ -3048,9 +3279,6 @@ type PatchAdminSettingsLobbyJSONRequestBody PatchAdminSettingsLobbyJSONBody
 
 // PutLockdownSettingsJSONRequestBody defines body for PutLockdownSettings for application/json ContentType.
 type PutLockdownSettingsJSONRequestBody = LockdownSettings
-
-// UpdateAdminSettingsModerationJSONRequestBody defines body for UpdateAdminSettingsModeration for application/json ContentType.
-type UpdateAdminSettingsModerationJSONRequestBody UpdateAdminSettingsModerationJSONBody
 
 // UpdateAdminSettingsTagsJSONRequestBody defines body for UpdateAdminSettingsTags for application/json ContentType.
 type UpdateAdminSettingsTagsJSONRequestBody UpdateAdminSettingsTagsJSONBody
@@ -3096,6 +3324,12 @@ type SetAlliancePeopleVisibilityJSONRequestBody SetAlliancePeopleVisibilityJSONB
 
 // CreateAlliancePushInviteJSONRequestBody defines body for CreateAlliancePushInvite for application/json ContentType.
 type CreateAlliancePushInviteJSONRequestBody CreateAlliancePushInviteJSONBody
+
+// CreateAllianceRoleJSONRequestBody defines body for CreateAllianceRole for application/json ContentType.
+type CreateAllianceRoleJSONRequestBody CreateAllianceRoleJSONBody
+
+// UpdateAllianceRoleJSONRequestBody defines body for UpdateAllianceRole for application/json ContentType.
+type UpdateAllianceRoleJSONRequestBody UpdateAllianceRoleJSONBody
 
 // CreateAllianceVoiceGrantJSONRequestBody defines body for CreateAllianceVoiceGrant for application/json ContentType.
 type CreateAllianceVoiceGrantJSONRequestBody CreateAllianceVoiceGrantJSONBody
@@ -3222,6 +3456,9 @@ type DeleteFederationAllianceMemberJSONRequestBody DeleteFederationAllianceMembe
 
 // CreateFederationAllianceMemberJSONRequestBody defines body for CreateFederationAllianceMember for application/json ContentType.
 type CreateFederationAllianceMemberJSONRequestBody CreateFederationAllianceMemberJSONBody
+
+// PushFederationAllianceRolesJSONRequestBody defines body for PushFederationAllianceRoles for application/json ContentType.
+type PushFederationAllianceRolesJSONRequestBody PushFederationAllianceRolesJSONBody
 
 // CreateFederationBadgeOfferJSONRequestBody defines body for CreateFederationBadgeOffer for application/json ContentType.
 type CreateFederationBadgeOfferJSONRequestBody CreateFederationBadgeOfferJSONBody
@@ -3373,6 +3610,9 @@ type StopScreenshareJSONRequestBody StopScreenshareJSONBody
 // CreateSoundboardSoundMultipartRequestBody defines body for CreateSoundboardSound for multipart/form-data ContentType.
 type CreateSoundboardSoundMultipartRequestBody CreateSoundboardSoundMultipartBody
 
+// UpdateSoundboardSettingsJSONRequestBody defines body for UpdateSoundboardSettings for application/json ContentType.
+type UpdateSoundboardSettingsJSONRequestBody UpdateSoundboardSettingsJSONBody
+
 // MarkSoundboardSoundPlayedJSONRequestBody defines body for MarkSoundboardSoundPlayed for application/json ContentType.
 type MarkSoundboardSoundPlayedJSONRequestBody MarkSoundboardSoundPlayedJSONBody
 
@@ -3520,6 +3760,17 @@ type ClientInterface interface {
 	// GetAdminApplicationResponse request
 	GetAdminApplicationResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AdminListApps request
+	AdminListApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AdminGrantAppNeedWithBody request with any body
+	AdminGrantAppNeedWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	AdminGrantAppNeed(ctx context.Context, pubkey string, body AdminGrantAppNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AdminGrantAllAppNeeds request
+	AdminGrantAllAppNeeds(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAdminAuditLog request
 	ListAdminAuditLog(ctx context.Context, params *ListAdminAuditLogParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -3618,6 +3869,19 @@ type ClientInterface interface {
 	CreateAdminCertBadgeWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateAdminCertBadge(ctx context.Context, pubkey string, body CreateAdminCertBadgeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutCrestWithBody request with any body
+	PutCrestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PutCrest(ctx context.Context, body PutCrestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCrestPolicy request
+	GetCrestPolicy(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutCrestPolicyWithBody request with any body
+	PutCrestPolicyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PutCrestPolicy(ctx context.Context, body PutCrestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SignAdminDirectoryListingWithBody request with any body
 	SignAdminDirectoryListingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -3724,14 +3988,6 @@ type ClientInterface interface {
 
 	PutLockdownSettings(ctx context.Context, body PutLockdownSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetAdminSettingsModeration request
-	GetAdminSettingsModeration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UpdateAdminSettingsModerationWithBody request with any body
-	UpdateAdminSettingsModerationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	UpdateAdminSettingsModeration(ctx context.Context, body UpdateAdminSettingsModerationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetAdminSettingsTags request
 	GetAdminSettingsTags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -3837,6 +4093,9 @@ type ClientInterface interface {
 
 	CreateAllianceChannelMessage(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DeleteAllianceChannelMessage request
+	DeleteAllianceChannelMessage(ctx context.Context, allianceId string, channelId string, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAllianceChannelPosts request
 	ListAllianceChannelPosts(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPostsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -3896,6 +4155,31 @@ type ClientInterface interface {
 	CreateAlliancePushInviteWithBody(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateAlliancePushInvite(ctx context.Context, allianceId string, body CreateAlliancePushInviteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAllianceRoles request
+	ListAllianceRoles(ctx context.Context, allianceId string, params *ListAllianceRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAllianceRoleWithBody request with any body
+	CreateAllianceRoleWithBody(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateAllianceRole(ctx context.Context, allianceId string, body CreateAllianceRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteAllianceRole request
+	DeleteAllianceRole(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateAllianceRoleWithBody request with any body
+	UpdateAllianceRoleWithBody(ctx context.Context, allianceId string, roleId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateAllianceRole(ctx context.Context, allianceId string, roleId string, body UpdateAllianceRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAllianceRoleHolders request
+	ListAllianceRoleHolders(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RemoveAllianceRoleHolder request
+	RemoveAllianceRoleHolder(ctx context.Context, allianceId string, roleId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AddAllianceRoleHolder request
+	AddAllianceRoleHolder(ctx context.Context, allianceId string, roleId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAllianceUpload request
 	GetAllianceUpload(ctx context.Context, allianceId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4231,6 +4515,18 @@ type ClientInterface interface {
 
 	SetConversationSenderKeys(ctx context.Context, conversationId string, body SetConversationSenderKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetCrest request
+	GetCrest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCrestImage request
+	GetCrestImage(ctx context.Context, level int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHeldCrest request
+	GetHeldCrest(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetCachedCrestImage request
+	GetCachedCrestImage(ctx context.Context, hash string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListEmojis request
 	ListEmojis(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4299,6 +4595,14 @@ type ClientInterface interface {
 	CreateFederationAllianceMemberWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateFederationAllianceMember(ctx context.Context, body CreateFederationAllianceMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFederationAllianceRoles request
+	GetFederationAllianceRoles(ctx context.Context, params *GetFederationAllianceRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PushFederationAllianceRolesWithBody request with any body
+	PushFederationAllianceRolesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PushFederationAllianceRoles(ctx context.Context, body PushFederationAllianceRolesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateFederationBadgeOfferWithBody request with any body
 	CreateFederationBadgeOfferWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4767,6 +5071,14 @@ type ClientInterface interface {
 	// CreateSoundboardSoundWithBody request with any body
 	CreateSoundboardSoundWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetSoundboardSettings request
+	GetSoundboardSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateSoundboardSettingsWithBody request with any body
+	UpdateSoundboardSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateSoundboardSettings(ctx context.Context, body UpdateSoundboardSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteSoundboardSound request
 	DeleteSoundboardSound(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4906,6 +5218,54 @@ func (c *Client) SetAdminApplication(ctx context.Context, body SetAdminApplicati
 
 func (c *Client) GetAdminApplicationResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAdminApplicationResponseRequest(c.Server, pubkey)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) AdminListApps(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAdminListAppsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) AdminGrantAppNeedWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAdminGrantAppNeedRequestWithBody(c.Server, pubkey, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) AdminGrantAppNeed(ctx context.Context, pubkey string, body AdminGrantAppNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAdminGrantAppNeedRequest(c.Server, pubkey, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) AdminGrantAllAppNeeds(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAdminGrantAllAppNeedsRequest(c.Server, pubkey)
 	if err != nil {
 		return nil, err
 	}
@@ -5350,6 +5710,66 @@ func (c *Client) CreateAdminCertBadgeWithBody(ctx context.Context, pubkey string
 
 func (c *Client) CreateAdminCertBadge(ctx context.Context, pubkey string, body CreateAdminCertBadgeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateAdminCertBadgeRequest(c.Server, pubkey, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutCrestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCrestRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutCrest(ctx context.Context, body PutCrestJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCrestRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetCrestPolicy(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCrestPolicyRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutCrestPolicyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCrestPolicyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PutCrestPolicy(ctx context.Context, body PutCrestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutCrestPolicyRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5828,42 +6248,6 @@ func (c *Client) PutLockdownSettings(ctx context.Context, body PutLockdownSettin
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAdminSettingsModeration(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAdminSettingsModerationRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateAdminSettingsModerationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAdminSettingsModerationRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateAdminSettingsModeration(ctx context.Context, body UpdateAdminSettingsModerationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAdminSettingsModerationRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) GetAdminSettingsTags(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAdminSettingsTagsRequest(c.Server)
 	if err != nil {
@@ -6320,6 +6704,18 @@ func (c *Client) CreateAllianceChannelMessage(ctx context.Context, allianceId st
 	return c.Client.Do(req)
 }
 
+func (c *Client) DeleteAllianceChannelMessage(ctx context.Context, allianceId string, channelId string, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAllianceChannelMessageRequest(c.Server, allianceId, channelId, messageId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListAllianceChannelPosts(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPostsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAllianceChannelPostsRequest(c.Server, allianceId, channelId, params)
 	if err != nil {
@@ -6574,6 +6970,114 @@ func (c *Client) CreateAlliancePushInviteWithBody(ctx context.Context, allianceI
 
 func (c *Client) CreateAlliancePushInvite(ctx context.Context, allianceId string, body CreateAlliancePushInviteJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateAlliancePushInviteRequest(c.Server, allianceId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListAllianceRoles(ctx context.Context, allianceId string, params *ListAllianceRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAllianceRolesRequest(c.Server, allianceId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateAllianceRoleWithBody(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAllianceRoleRequestWithBody(c.Server, allianceId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateAllianceRole(ctx context.Context, allianceId string, body CreateAllianceRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAllianceRoleRequest(c.Server, allianceId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteAllianceRole(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAllianceRoleRequest(c.Server, allianceId, roleId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateAllianceRoleWithBody(ctx context.Context, allianceId string, roleId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAllianceRoleRequestWithBody(c.Server, allianceId, roleId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateAllianceRole(ctx context.Context, allianceId string, roleId string, body UpdateAllianceRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAllianceRoleRequest(c.Server, allianceId, roleId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListAllianceRoleHolders(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAllianceRoleHoldersRequest(c.Server, allianceId, roleId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RemoveAllianceRoleHolder(ctx context.Context, allianceId string, roleId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRemoveAllianceRoleHolderRequest(c.Server, allianceId, roleId, pubkey)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) AddAllianceRoleHolder(ctx context.Context, allianceId string, roleId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAddAllianceRoleHolderRequest(c.Server, allianceId, roleId, pubkey)
 	if err != nil {
 		return nil, err
 	}
@@ -8048,6 +8552,54 @@ func (c *Client) SetConversationSenderKeys(ctx context.Context, conversationId s
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetCrest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCrestRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetCrestImage(ctx context.Context, level int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCrestImageRequest(c.Server, level)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetHeldCrest(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHeldCrestRequest(c.Server, pubkey)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetCachedCrestImage(ctx context.Context, hash string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCachedCrestImageRequest(c.Server, hash)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListEmojis(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListEmojisRequest(c.Server)
 	if err != nil {
@@ -8350,6 +8902,42 @@ func (c *Client) CreateFederationAllianceMemberWithBody(ctx context.Context, con
 
 func (c *Client) CreateFederationAllianceMember(ctx context.Context, body CreateFederationAllianceMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateFederationAllianceMemberRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetFederationAllianceRoles(ctx context.Context, params *GetFederationAllianceRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFederationAllianceRolesRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PushFederationAllianceRolesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPushFederationAllianceRolesRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PushFederationAllianceRoles(ctx context.Context, body PushFederationAllianceRolesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPushFederationAllianceRolesRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10424,6 +11012,42 @@ func (c *Client) CreateSoundboardSoundWithBody(ctx context.Context, contentType 
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetSoundboardSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSoundboardSettingsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateSoundboardSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSoundboardSettingsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateSoundboardSettings(ctx context.Context, body UpdateSoundboardSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSoundboardSettingsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) DeleteSoundboardSound(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteSoundboardSoundRequest(c.Server, id)
 	if err != nil {
@@ -10950,6 +11574,114 @@ func NewGetAdminApplicationResponseRequest(server string, pubkey string) (*http.
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAdminListAppsRequest generates requests for AdminListApps
+func NewAdminListAppsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/apps")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAdminGrantAppNeedRequest calls the generic AdminGrantAppNeed builder with application/json body
+func NewAdminGrantAppNeedRequest(server string, pubkey string, body AdminGrantAppNeedJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAdminGrantAppNeedRequestWithBody(server, pubkey, "application/json", bodyReader)
+}
+
+// NewAdminGrantAppNeedRequestWithBody generates requests for AdminGrantAppNeed with any type of body
+func NewAdminGrantAppNeedRequestWithBody(server string, pubkey string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/apps/%s/needs/grant", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAdminGrantAllAppNeedsRequest generates requests for AdminGrantAllAppNeeds
+func NewAdminGrantAllAppNeedsRequest(server string, pubkey string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/apps/%s/needs/grant-all", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -12066,6 +12798,113 @@ func NewCreateAdminCertBadgeRequestWithBody(server string, pubkey string, conten
 	return req, nil
 }
 
+// NewPutCrestRequest calls the generic PutCrest builder with application/json body
+func NewPutCrestRequest(server string, body PutCrestJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutCrestRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutCrestRequestWithBody generates requests for PutCrest with any type of body
+func NewPutCrestRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/crest")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetCrestPolicyRequest generates requests for GetCrestPolicy
+func NewGetCrestPolicyRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/crest/policy")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutCrestPolicyRequest calls the generic PutCrestPolicy builder with application/json body
+func NewPutCrestPolicyRequest(server string, body PutCrestPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutCrestPolicyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPutCrestPolicyRequestWithBody generates requests for PutCrestPolicy with any type of body
+func NewPutCrestPolicyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/crest/policy")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewSignAdminDirectoryListingRequest calls the generic SignAdminDirectoryListing builder with application/json body
 func NewSignAdminDirectoryListingRequest(server string, body SignAdminDirectoryListingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -13143,73 +13982,6 @@ func NewPutLockdownSettingsRequestWithBody(server string, contentType string, bo
 	}
 
 	req, err := http.NewRequest("PUT", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewGetAdminSettingsModerationRequest generates requests for GetAdminSettingsModeration
-func NewGetAdminSettingsModerationRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/admin/settings/moderation")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewUpdateAdminSettingsModerationRequest calls the generic UpdateAdminSettingsModeration builder with application/json body
-func NewUpdateAdminSettingsModerationRequest(server string, body UpdateAdminSettingsModerationJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewUpdateAdminSettingsModerationRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewUpdateAdminSettingsModerationRequestWithBody generates requests for UpdateAdminSettingsModeration with any type of body
-func NewUpdateAdminSettingsModerationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/admin/settings/moderation")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("PATCH", queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -14485,6 +15257,54 @@ func NewCreateAllianceChannelMessageRequestWithBody(server string, allianceId st
 	return req, nil
 }
 
+// NewDeleteAllianceChannelMessageRequest generates requests for DeleteAllianceChannelMessage
+func NewDeleteAllianceChannelMessageRequest(server string, allianceId string, channelId string, messageId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "message_id", runtime.ParamLocationPath, messageId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/messages/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListAllianceChannelPostsRequest generates requests for ListAllianceChannelPosts
 func NewListAllianceChannelPostsRequest(server string, allianceId string, channelId string, params *ListAllianceChannelPostsParams) (*http.Request, error) {
 	var err error
@@ -15316,6 +16136,341 @@ func NewCreateAlliancePushInviteRequestWithBody(server string, allianceId string
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAllianceRolesRequest generates requests for ListAllianceRoles
+func NewListAllianceRolesRequest(server string, allianceId string, params *ListAllianceRolesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/alliances/%s/roles", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.LocalOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "local_only", runtime.ParamLocationQuery, *params.LocalOnly); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateAllianceRoleRequest calls the generic CreateAllianceRole builder with application/json body
+func NewCreateAllianceRoleRequest(server string, allianceId string, body CreateAllianceRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAllianceRoleRequestWithBody(server, allianceId, "application/json", bodyReader)
+}
+
+// NewCreateAllianceRoleRequestWithBody generates requests for CreateAllianceRole with any type of body
+func NewCreateAllianceRoleRequestWithBody(server string, allianceId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/alliances/%s/roles", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteAllianceRoleRequest generates requests for DeleteAllianceRole
+func NewDeleteAllianceRoleRequest(server string, allianceId string, roleId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "role_id", runtime.ParamLocationPath, roleId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/alliances/%s/roles/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateAllianceRoleRequest calls the generic UpdateAllianceRole builder with application/json body
+func NewUpdateAllianceRoleRequest(server string, allianceId string, roleId string, body UpdateAllianceRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateAllianceRoleRequestWithBody(server, allianceId, roleId, "application/json", bodyReader)
+}
+
+// NewUpdateAllianceRoleRequestWithBody generates requests for UpdateAllianceRole with any type of body
+func NewUpdateAllianceRoleRequestWithBody(server string, allianceId string, roleId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "role_id", runtime.ParamLocationPath, roleId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/alliances/%s/roles/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListAllianceRoleHoldersRequest generates requests for ListAllianceRoleHolders
+func NewListAllianceRoleHoldersRequest(server string, allianceId string, roleId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "role_id", runtime.ParamLocationPath, roleId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/alliances/%s/roles/%s/holders", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRemoveAllianceRoleHolderRequest generates requests for RemoveAllianceRoleHolder
+func NewRemoveAllianceRoleHolderRequest(server string, allianceId string, roleId string, pubkey string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "role_id", runtime.ParamLocationPath, roleId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/alliances/%s/roles/%s/holders/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAddAllianceRoleHolderRequest generates requests for AddAllianceRoleHolder
+func NewAddAllianceRoleHolderRequest(server string, allianceId string, roleId string, pubkey string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "role_id", runtime.ParamLocationPath, roleId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/alliances/%s/roles/%s/holders/%s", pathParam0, pathParam1, pathParam2)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -19311,6 +20466,135 @@ func NewSetConversationSenderKeysRequestWithBody(server string, conversationId s
 	return req, nil
 }
 
+// NewGetCrestRequest generates requests for GetCrest
+func NewGetCrestRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crest")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCrestImageRequest generates requests for GetCrestImage
+func NewGetCrestImageRequest(server string, level int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "level", runtime.ParamLocationPath, level)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crest/image/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetHeldCrestRequest generates requests for GetHeldCrest
+func NewGetHeldCrestRequest(server string, pubkey string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crest/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetCachedCrestImageRequest generates requests for GetCachedCrestImage
+func NewGetCachedCrestImageRequest(server string, hash string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "hash", runtime.ParamLocationPath, hash)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/crests/image/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListEmojisRequest generates requests for ListEmojis
 func NewListEmojisRequest(server string) (*http.Request, error) {
 	var err error
@@ -20013,6 +21297,91 @@ func NewCreateFederationAllianceMemberRequestWithBody(server string, contentType
 	}
 
 	operationPath := fmt.Sprintf("/federation/alliance-member")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFederationAllianceRolesRequest generates requests for GetFederationAllianceRoles
+func NewGetFederationAllianceRolesRequest(server string, params *GetFederationAllianceRolesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/federation/alliance-roles")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if queryFrag, err := runtime.StyleParamWithLocation("form", true, "alliance_id", runtime.ParamLocationQuery, params.AllianceId); err != nil {
+			return nil, err
+		} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+			return nil, err
+		} else {
+			for k, v := range parsed {
+				for _, v2 := range v {
+					queryValues.Add(k, v2)
+				}
+			}
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPushFederationAllianceRolesRequest calls the generic PushFederationAllianceRoles builder with application/json body
+func NewPushFederationAllianceRolesRequest(server string, body PushFederationAllianceRolesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPushFederationAllianceRolesRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPushFederationAllianceRolesRequestWithBody generates requests for PushFederationAllianceRoles with any type of body
+func NewPushFederationAllianceRolesRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/federation/alliance-roles")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -24798,6 +26167,73 @@ func NewCreateSoundboardSoundRequestWithBody(server string, contentType string, 
 	return req, nil
 }
 
+// NewGetSoundboardSettingsRequest generates requests for GetSoundboardSettings
+func NewGetSoundboardSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/soundboard/settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateSoundboardSettingsRequest calls the generic UpdateSoundboardSettings builder with application/json body
+func NewUpdateSoundboardSettingsRequest(server string, body UpdateSoundboardSettingsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateSoundboardSettingsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewUpdateSoundboardSettingsRequestWithBody generates requests for UpdateSoundboardSettings with any type of body
+func NewUpdateSoundboardSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/soundboard/settings")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteSoundboardSoundRequest generates requests for DeleteSoundboardSound
 func NewDeleteSoundboardSoundRequest(server string, id string) (*http.Request, error) {
 	var err error
@@ -26014,6 +27450,17 @@ type ClientWithResponsesInterface interface {
 	// GetAdminApplicationResponseWithResponse request
 	GetAdminApplicationResponseWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetAdminApplicationResponseResponse, error)
 
+	// AdminListAppsWithResponse request
+	AdminListAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AdminListAppsResponse, error)
+
+	// AdminGrantAppNeedWithBodyWithResponse request with any body
+	AdminGrantAppNeedWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AdminGrantAppNeedResponse, error)
+
+	AdminGrantAppNeedWithResponse(ctx context.Context, pubkey string, body AdminGrantAppNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*AdminGrantAppNeedResponse, error)
+
+	// AdminGrantAllAppNeedsWithResponse request
+	AdminGrantAllAppNeedsWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*AdminGrantAllAppNeedsResponse, error)
+
 	// ListAdminAuditLogWithResponse request
 	ListAdminAuditLogWithResponse(ctx context.Context, params *ListAdminAuditLogParams, reqEditors ...RequestEditorFn) (*ListAdminAuditLogResponse, error)
 
@@ -26112,6 +27559,19 @@ type ClientWithResponsesInterface interface {
 	CreateAdminCertBadgeWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAdminCertBadgeResponse, error)
 
 	CreateAdminCertBadgeWithResponse(ctx context.Context, pubkey string, body CreateAdminCertBadgeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAdminCertBadgeResponse, error)
+
+	// PutCrestWithBodyWithResponse request with any body
+	PutCrestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCrestResponse, error)
+
+	PutCrestWithResponse(ctx context.Context, body PutCrestJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCrestResponse, error)
+
+	// GetCrestPolicyWithResponse request
+	GetCrestPolicyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCrestPolicyResponse, error)
+
+	// PutCrestPolicyWithBodyWithResponse request with any body
+	PutCrestPolicyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCrestPolicyResponse, error)
+
+	PutCrestPolicyWithResponse(ctx context.Context, body PutCrestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCrestPolicyResponse, error)
 
 	// SignAdminDirectoryListingWithBodyWithResponse request with any body
 	SignAdminDirectoryListingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SignAdminDirectoryListingResponse, error)
@@ -26218,14 +27678,6 @@ type ClientWithResponsesInterface interface {
 
 	PutLockdownSettingsWithResponse(ctx context.Context, body PutLockdownSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutLockdownSettingsResponse, error)
 
-	// GetAdminSettingsModerationWithResponse request
-	GetAdminSettingsModerationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdminSettingsModerationResponse, error)
-
-	// UpdateAdminSettingsModerationWithBodyWithResponse request with any body
-	UpdateAdminSettingsModerationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsModerationResponse, error)
-
-	UpdateAdminSettingsModerationWithResponse(ctx context.Context, body UpdateAdminSettingsModerationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsModerationResponse, error)
-
 	// GetAdminSettingsTagsWithResponse request
 	GetAdminSettingsTagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdminSettingsTagsResponse, error)
 
@@ -26331,6 +27783,9 @@ type ClientWithResponsesInterface interface {
 
 	CreateAllianceChannelMessageWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelMessageResponse, error)
 
+	// DeleteAllianceChannelMessageWithResponse request
+	DeleteAllianceChannelMessageWithResponse(ctx context.Context, allianceId string, channelId string, messageId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelMessageResponse, error)
+
 	// ListAllianceChannelPostsWithResponse request
 	ListAllianceChannelPostsWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPostsParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelPostsResponse, error)
 
@@ -26390,6 +27845,31 @@ type ClientWithResponsesInterface interface {
 	CreateAlliancePushInviteWithBodyWithResponse(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAlliancePushInviteResponse, error)
 
 	CreateAlliancePushInviteWithResponse(ctx context.Context, allianceId string, body CreateAlliancePushInviteJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAlliancePushInviteResponse, error)
+
+	// ListAllianceRolesWithResponse request
+	ListAllianceRolesWithResponse(ctx context.Context, allianceId string, params *ListAllianceRolesParams, reqEditors ...RequestEditorFn) (*ListAllianceRolesResponse, error)
+
+	// CreateAllianceRoleWithBodyWithResponse request with any body
+	CreateAllianceRoleWithBodyWithResponse(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceRoleResponse, error)
+
+	CreateAllianceRoleWithResponse(ctx context.Context, allianceId string, body CreateAllianceRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceRoleResponse, error)
+
+	// DeleteAllianceRoleWithResponse request
+	DeleteAllianceRoleWithResponse(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*DeleteAllianceRoleResponse, error)
+
+	// UpdateAllianceRoleWithBodyWithResponse request with any body
+	UpdateAllianceRoleWithBodyWithResponse(ctx context.Context, allianceId string, roleId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAllianceRoleResponse, error)
+
+	UpdateAllianceRoleWithResponse(ctx context.Context, allianceId string, roleId string, body UpdateAllianceRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAllianceRoleResponse, error)
+
+	// ListAllianceRoleHoldersWithResponse request
+	ListAllianceRoleHoldersWithResponse(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*ListAllianceRoleHoldersResponse, error)
+
+	// RemoveAllianceRoleHolderWithResponse request
+	RemoveAllianceRoleHolderWithResponse(ctx context.Context, allianceId string, roleId string, pubkey string, reqEditors ...RequestEditorFn) (*RemoveAllianceRoleHolderResponse, error)
+
+	// AddAllianceRoleHolderWithResponse request
+	AddAllianceRoleHolderWithResponse(ctx context.Context, allianceId string, roleId string, pubkey string, reqEditors ...RequestEditorFn) (*AddAllianceRoleHolderResponse, error)
 
 	// GetAllianceUploadWithResponse request
 	GetAllianceUploadWithResponse(ctx context.Context, allianceId string, id string, reqEditors ...RequestEditorFn) (*GetAllianceUploadResponse, error)
@@ -26725,6 +28205,18 @@ type ClientWithResponsesInterface interface {
 
 	SetConversationSenderKeysWithResponse(ctx context.Context, conversationId string, body SetConversationSenderKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*SetConversationSenderKeysResponse, error)
 
+	// GetCrestWithResponse request
+	GetCrestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCrestResponse, error)
+
+	// GetCrestImageWithResponse request
+	GetCrestImageWithResponse(ctx context.Context, level int, reqEditors ...RequestEditorFn) (*GetCrestImageResponse, error)
+
+	// GetHeldCrestWithResponse request
+	GetHeldCrestWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetHeldCrestResponse, error)
+
+	// GetCachedCrestImageWithResponse request
+	GetCachedCrestImageWithResponse(ctx context.Context, hash string, reqEditors ...RequestEditorFn) (*GetCachedCrestImageResponse, error)
+
 	// ListEmojisWithResponse request
 	ListEmojisWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListEmojisResponse, error)
 
@@ -26793,6 +28285,14 @@ type ClientWithResponsesInterface interface {
 	CreateFederationAllianceMemberWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationAllianceMemberResponse, error)
 
 	CreateFederationAllianceMemberWithResponse(ctx context.Context, body CreateFederationAllianceMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationAllianceMemberResponse, error)
+
+	// GetFederationAllianceRolesWithResponse request
+	GetFederationAllianceRolesWithResponse(ctx context.Context, params *GetFederationAllianceRolesParams, reqEditors ...RequestEditorFn) (*GetFederationAllianceRolesResponse, error)
+
+	// PushFederationAllianceRolesWithBodyWithResponse request with any body
+	PushFederationAllianceRolesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PushFederationAllianceRolesResponse, error)
+
+	PushFederationAllianceRolesWithResponse(ctx context.Context, body PushFederationAllianceRolesJSONRequestBody, reqEditors ...RequestEditorFn) (*PushFederationAllianceRolesResponse, error)
 
 	// CreateFederationBadgeOfferWithBodyWithResponse request with any body
 	CreateFederationBadgeOfferWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationBadgeOfferResponse, error)
@@ -27261,6 +28761,14 @@ type ClientWithResponsesInterface interface {
 	// CreateSoundboardSoundWithBodyWithResponse request with any body
 	CreateSoundboardSoundWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSoundboardSoundResponse, error)
 
+	// GetSoundboardSettingsWithResponse request
+	GetSoundboardSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSoundboardSettingsResponse, error)
+
+	// UpdateSoundboardSettingsWithBodyWithResponse request with any body
+	UpdateSoundboardSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSoundboardSettingsResponse, error)
+
+	UpdateSoundboardSettingsWithResponse(ctx context.Context, body UpdateSoundboardSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSoundboardSettingsResponse, error)
+
 	// DeleteSoundboardSoundWithResponse request
 	DeleteSoundboardSoundWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteSoundboardSoundResponse, error)
 
@@ -27425,17 +28933,86 @@ func (r GetAdminApplicationResponseResponse) StatusCode() int {
 	return 0
 }
 
+type AdminListAppsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]AdminApp
+}
+
+// Status returns HTTPResponse.Status
+func (r AdminListAppsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AdminListAppsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type AdminGrantAppNeedResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AdminApp
+}
+
+// Status returns HTTPResponse.Status
+func (r AdminGrantAppNeedResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AdminGrantAppNeedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type AdminGrantAllAppNeedsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AdminApp
+}
+
+// Status returns HTTPResponse.Status
+func (r AdminGrantAllAppNeedsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AdminGrantAllAppNeedsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListAdminAuditLogResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *[]struct {
-		ActorPubkey  *string                 `json:"actor_pubkey"`
-		At           *int64                  `json:"at,omitempty"`
-		ChannelId    *string                 `json:"channel_id"`
-		EventType    *string                 `json:"event_type,omitempty"`
-		Payload      *map[string]interface{} `json:"payload,omitempty"`
-		Seq          *int64                  `json:"seq,omitempty"`
-		TargetPubkey *string                 `json:"target_pubkey"`
+		ActorPubkey *string `json:"actor_pubkey"`
+		At          *int64  `json:"at,omitempty"`
+		ChannelId   *string `json:"channel_id"`
+		EventType   *string `json:"event_type,omitempty"`
+
+		// OriginHubPubkey Present on an entry by a visitor from an allied hub: the hub they acted from.
+		OriginHubPubkey *string                 `json:"origin_hub_pubkey,omitempty"`
+		Payload         *map[string]interface{} `json:"payload,omitempty"`
+		Seq             *int64                  `json:"seq,omitempty"`
+		TargetPubkey    *string                 `json:"target_pubkey"`
 	}
 }
 
@@ -28021,6 +29598,72 @@ func (r CreateAdminCertBadgeResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r CreateAdminCertBadgeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PutCrestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Crest
+}
+
+// Status returns HTTPResponse.Status
+func (r PutCrestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutCrestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetCrestPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *CrestPolicy
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCrestPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCrestPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PutCrestPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *CrestPolicy
+}
+
+// Status returns HTTPResponse.Status
+func (r PutCrestPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutCrestPolicyResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -28677,56 +30320,6 @@ func (r PutLockdownSettingsResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r PutLockdownSettingsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type GetAdminSettingsModerationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *struct {
-		CircuitOpen      bool   `json:"circuit_open"`
-		CircuitOpenUntil *int64 `json:"circuit_open_until"`
-		WebhookSecretSet bool   `json:"webhook_secret_set"`
-
-		// WebhookUrl Omitted unless set.
-		WebhookUrl *string `json:"webhook_url,omitempty"`
-	}
-}
-
-// Status returns HTTPResponse.Status
-func (r GetAdminSettingsModerationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetAdminSettingsModerationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type UpdateAdminSettingsModerationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r UpdateAdminSettingsModerationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r UpdateAdminSettingsModerationResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -29400,6 +30993,27 @@ func (r CreateAllianceChannelMessageResponse) StatusCode() int {
 	return 0
 }
 
+type DeleteAllianceChannelMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAllianceChannelMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAllianceChannelMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListAllianceChannelPostsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29754,6 +31368,160 @@ func (r CreateAlliancePushInviteResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r CreateAlliancePushInviteResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListAllianceRolesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]AllianceRole
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAllianceRolesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAllianceRolesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreateAllianceRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *AllianceRoleEntry
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAllianceRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAllianceRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteAllianceRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAllianceRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAllianceRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UpdateAllianceRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *AllianceRoleEntry
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateAllianceRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateAllianceRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListAllianceRoleHoldersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]struct {
+		DisplayName *string `json:"display_name"`
+		PublicKey   *string `json:"public_key,omitempty"`
+	}
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAllianceRoleHoldersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAllianceRoleHoldersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type RemoveAllianceRoleHolderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r RemoveAllianceRoleHolderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RemoveAllianceRoleHolderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type AddAllianceRoleHolderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r AddAllianceRoleHolderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AddAllianceRoleHolderResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -30647,6 +32415,20 @@ type ListChannelPermissionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
+		// AllianceRoles For each alliance this channel is shared into: the base role "Alleati" (`builtin`) and the alliance's roles, each with the same fields as a role above plus `alliance_id` and `alliance_name`. Visitors from allied hubs get exactly what these grant, never `@everyone`'s.
+		AllianceRoles *[]struct {
+			AllianceId   *string   `json:"alliance_id,omitempty"`
+			AllianceName *string   `json:"alliance_name,omitempty"`
+			Builtin      *bool     `json:"builtin,omitempty"`
+			Effective    *[]string `json:"effective,omitempty"`
+			Inherited    *[]string `json:"inherited,omitempty"`
+			Overwrites   *struct {
+				Allow *[]string `json:"allow,omitempty"`
+				Deny  *[]string `json:"deny,omitempty"`
+			} `json:"overwrites,omitempty"`
+			RoleId   *string `json:"role_id,omitempty"`
+			RoleName *string `json:"role_name,omitempty"`
+		} `json:"alliance_roles,omitempty"`
 		ChannelId *string `json:"channel_id,omitempty"`
 		Roles     *[]struct {
 			Effective  *[]string `json:"effective,omitempty"`
@@ -31851,6 +33633,94 @@ func (r SetConversationSenderKeysResponse) StatusCode() int {
 	return 0
 }
 
+type GetCrestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Crest
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCrestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCrestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetCrestImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCrestImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCrestImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetHeldCrestResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		Level int `json:"level"`
+	}
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHeldCrestResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHeldCrestResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetCachedCrestImageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCachedCrestImageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCachedCrestImageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListEmojisResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32259,6 +34129,49 @@ func (r CreateFederationAllianceMemberResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r CreateFederationAllianceMemberResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetFederationAllianceRolesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]AllianceRoleEntry
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFederationAllianceRolesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFederationAllianceRolesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PushFederationAllianceRolesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r PushFederationAllianceRolesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PushFederationAllianceRolesResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -35099,6 +37012,59 @@ func (r CreateSoundboardSoundResponse) StatusCode() int {
 	return 0
 }
 
+type GetSoundboardSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		// MaxClipBytes Largest clip file, following max_clip_secs at 512 KB per 10 s
+		MaxClipBytes *int64 `json:"max_clip_bytes,omitempty"`
+
+		// MaxClipSecs Longest clip, in seconds; default 10
+		MaxClipSecs *int64 `json:"max_clip_secs,omitempty"`
+	}
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSoundboardSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSoundboardSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UpdateSoundboardSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		MaxClipBytes *int64 `json:"max_clip_bytes,omitempty"`
+		MaxClipSecs  *int64 `json:"max_clip_secs,omitempty"`
+	}
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateSoundboardSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateSoundboardSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type DeleteSoundboardSoundResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35505,7 +37471,10 @@ type GetUserProfileResponse struct {
 			Id    *string `json:"id,omitempty"`
 			Label *string `json:"label,omitempty"`
 		} `json:"badges,omitempty"`
-		DisplayName *string `json:"display_name"`
+
+		// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
+		Crest       *WornCrest `json:"crest,omitempty"`
+		DisplayName *string    `json:"display_name"`
 
 		// Exit How the membership ended. Present only for a former member, and only to a caller who may kick or ban.
 		Exit *struct {
@@ -35513,7 +37482,7 @@ type GetUserProfileResponse struct {
 			By   *string                    `json:"by"`
 			Kind *GetUserProfile200ExitKind `json:"kind,omitempty"`
 
-			// Reason The ban reason
+			// Reason The ban reason, while the ban stands
 			Reason *string `json:"reason"`
 		} `json:"exit,omitempty"`
 
@@ -35777,6 +37746,41 @@ func (c *ClientWithResponses) GetAdminApplicationResponseWithResponse(ctx contex
 		return nil, err
 	}
 	return ParseGetAdminApplicationResponseResponse(rsp)
+}
+
+// AdminListAppsWithResponse request returning *AdminListAppsResponse
+func (c *ClientWithResponses) AdminListAppsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*AdminListAppsResponse, error) {
+	rsp, err := c.AdminListApps(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAdminListAppsResponse(rsp)
+}
+
+// AdminGrantAppNeedWithBodyWithResponse request with arbitrary body returning *AdminGrantAppNeedResponse
+func (c *ClientWithResponses) AdminGrantAppNeedWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AdminGrantAppNeedResponse, error) {
+	rsp, err := c.AdminGrantAppNeedWithBody(ctx, pubkey, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAdminGrantAppNeedResponse(rsp)
+}
+
+func (c *ClientWithResponses) AdminGrantAppNeedWithResponse(ctx context.Context, pubkey string, body AdminGrantAppNeedJSONRequestBody, reqEditors ...RequestEditorFn) (*AdminGrantAppNeedResponse, error) {
+	rsp, err := c.AdminGrantAppNeed(ctx, pubkey, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAdminGrantAppNeedResponse(rsp)
+}
+
+// AdminGrantAllAppNeedsWithResponse request returning *AdminGrantAllAppNeedsResponse
+func (c *ClientWithResponses) AdminGrantAllAppNeedsWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*AdminGrantAllAppNeedsResponse, error) {
+	rsp, err := c.AdminGrantAllAppNeeds(ctx, pubkey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAdminGrantAllAppNeedsResponse(rsp)
 }
 
 // ListAdminAuditLogWithResponse request returning *ListAdminAuditLogResponse
@@ -36098,6 +38102,49 @@ func (c *ClientWithResponses) CreateAdminCertBadgeWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseCreateAdminCertBadgeResponse(rsp)
+}
+
+// PutCrestWithBodyWithResponse request with arbitrary body returning *PutCrestResponse
+func (c *ClientWithResponses) PutCrestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCrestResponse, error) {
+	rsp, err := c.PutCrestWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCrestResponse(rsp)
+}
+
+func (c *ClientWithResponses) PutCrestWithResponse(ctx context.Context, body PutCrestJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCrestResponse, error) {
+	rsp, err := c.PutCrest(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCrestResponse(rsp)
+}
+
+// GetCrestPolicyWithResponse request returning *GetCrestPolicyResponse
+func (c *ClientWithResponses) GetCrestPolicyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCrestPolicyResponse, error) {
+	rsp, err := c.GetCrestPolicy(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCrestPolicyResponse(rsp)
+}
+
+// PutCrestPolicyWithBodyWithResponse request with arbitrary body returning *PutCrestPolicyResponse
+func (c *ClientWithResponses) PutCrestPolicyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutCrestPolicyResponse, error) {
+	rsp, err := c.PutCrestPolicyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCrestPolicyResponse(rsp)
+}
+
+func (c *ClientWithResponses) PutCrestPolicyWithResponse(ctx context.Context, body PutCrestPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*PutCrestPolicyResponse, error) {
+	rsp, err := c.PutCrestPolicy(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutCrestPolicyResponse(rsp)
 }
 
 // SignAdminDirectoryListingWithBodyWithResponse request with arbitrary body returning *SignAdminDirectoryListingResponse
@@ -36439,32 +38486,6 @@ func (c *ClientWithResponses) PutLockdownSettingsWithResponse(ctx context.Contex
 	return ParsePutLockdownSettingsResponse(rsp)
 }
 
-// GetAdminSettingsModerationWithResponse request returning *GetAdminSettingsModerationResponse
-func (c *ClientWithResponses) GetAdminSettingsModerationWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdminSettingsModerationResponse, error) {
-	rsp, err := c.GetAdminSettingsModeration(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetAdminSettingsModerationResponse(rsp)
-}
-
-// UpdateAdminSettingsModerationWithBodyWithResponse request with arbitrary body returning *UpdateAdminSettingsModerationResponse
-func (c *ClientWithResponses) UpdateAdminSettingsModerationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsModerationResponse, error) {
-	rsp, err := c.UpdateAdminSettingsModerationWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateAdminSettingsModerationResponse(rsp)
-}
-
-func (c *ClientWithResponses) UpdateAdminSettingsModerationWithResponse(ctx context.Context, body UpdateAdminSettingsModerationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsModerationResponse, error) {
-	rsp, err := c.UpdateAdminSettingsModeration(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateAdminSettingsModerationResponse(rsp)
-}
-
 // GetAdminSettingsTagsWithResponse request returning *GetAdminSettingsTagsResponse
 func (c *ClientWithResponses) GetAdminSettingsTagsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAdminSettingsTagsResponse, error) {
 	rsp, err := c.GetAdminSettingsTags(ctx, reqEditors...)
@@ -36798,6 +38819,15 @@ func (c *ClientWithResponses) CreateAllianceChannelMessageWithResponse(ctx conte
 	return ParseCreateAllianceChannelMessageResponse(rsp)
 }
 
+// DeleteAllianceChannelMessageWithResponse request returning *DeleteAllianceChannelMessageResponse
+func (c *ClientWithResponses) DeleteAllianceChannelMessageWithResponse(ctx context.Context, allianceId string, channelId string, messageId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelMessageResponse, error) {
+	rsp, err := c.DeleteAllianceChannelMessage(ctx, allianceId, channelId, messageId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAllianceChannelMessageResponse(rsp)
+}
+
 // ListAllianceChannelPostsWithResponse request returning *ListAllianceChannelPostsResponse
 func (c *ClientWithResponses) ListAllianceChannelPostsWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPostsParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelPostsResponse, error) {
 	rsp, err := c.ListAllianceChannelPosts(ctx, allianceId, channelId, params, reqEditors...)
@@ -36988,6 +39018,85 @@ func (c *ClientWithResponses) CreateAlliancePushInviteWithResponse(ctx context.C
 		return nil, err
 	}
 	return ParseCreateAlliancePushInviteResponse(rsp)
+}
+
+// ListAllianceRolesWithResponse request returning *ListAllianceRolesResponse
+func (c *ClientWithResponses) ListAllianceRolesWithResponse(ctx context.Context, allianceId string, params *ListAllianceRolesParams, reqEditors ...RequestEditorFn) (*ListAllianceRolesResponse, error) {
+	rsp, err := c.ListAllianceRoles(ctx, allianceId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAllianceRolesResponse(rsp)
+}
+
+// CreateAllianceRoleWithBodyWithResponse request with arbitrary body returning *CreateAllianceRoleResponse
+func (c *ClientWithResponses) CreateAllianceRoleWithBodyWithResponse(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceRoleResponse, error) {
+	rsp, err := c.CreateAllianceRoleWithBody(ctx, allianceId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAllianceRoleResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateAllianceRoleWithResponse(ctx context.Context, allianceId string, body CreateAllianceRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceRoleResponse, error) {
+	rsp, err := c.CreateAllianceRole(ctx, allianceId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAllianceRoleResponse(rsp)
+}
+
+// DeleteAllianceRoleWithResponse request returning *DeleteAllianceRoleResponse
+func (c *ClientWithResponses) DeleteAllianceRoleWithResponse(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*DeleteAllianceRoleResponse, error) {
+	rsp, err := c.DeleteAllianceRole(ctx, allianceId, roleId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAllianceRoleResponse(rsp)
+}
+
+// UpdateAllianceRoleWithBodyWithResponse request with arbitrary body returning *UpdateAllianceRoleResponse
+func (c *ClientWithResponses) UpdateAllianceRoleWithBodyWithResponse(ctx context.Context, allianceId string, roleId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAllianceRoleResponse, error) {
+	rsp, err := c.UpdateAllianceRoleWithBody(ctx, allianceId, roleId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateAllianceRoleResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdateAllianceRoleWithResponse(ctx context.Context, allianceId string, roleId string, body UpdateAllianceRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAllianceRoleResponse, error) {
+	rsp, err := c.UpdateAllianceRole(ctx, allianceId, roleId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateAllianceRoleResponse(rsp)
+}
+
+// ListAllianceRoleHoldersWithResponse request returning *ListAllianceRoleHoldersResponse
+func (c *ClientWithResponses) ListAllianceRoleHoldersWithResponse(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*ListAllianceRoleHoldersResponse, error) {
+	rsp, err := c.ListAllianceRoleHolders(ctx, allianceId, roleId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAllianceRoleHoldersResponse(rsp)
+}
+
+// RemoveAllianceRoleHolderWithResponse request returning *RemoveAllianceRoleHolderResponse
+func (c *ClientWithResponses) RemoveAllianceRoleHolderWithResponse(ctx context.Context, allianceId string, roleId string, pubkey string, reqEditors ...RequestEditorFn) (*RemoveAllianceRoleHolderResponse, error) {
+	rsp, err := c.RemoveAllianceRoleHolder(ctx, allianceId, roleId, pubkey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRemoveAllianceRoleHolderResponse(rsp)
+}
+
+// AddAllianceRoleHolderWithResponse request returning *AddAllianceRoleHolderResponse
+func (c *ClientWithResponses) AddAllianceRoleHolderWithResponse(ctx context.Context, allianceId string, roleId string, pubkey string, reqEditors ...RequestEditorFn) (*AddAllianceRoleHolderResponse, error) {
+	rsp, err := c.AddAllianceRoleHolder(ctx, allianceId, roleId, pubkey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAddAllianceRoleHolderResponse(rsp)
 }
 
 // GetAllianceUploadWithResponse request returning *GetAllianceUploadResponse
@@ -38056,6 +40165,42 @@ func (c *ClientWithResponses) SetConversationSenderKeysWithResponse(ctx context.
 	return ParseSetConversationSenderKeysResponse(rsp)
 }
 
+// GetCrestWithResponse request returning *GetCrestResponse
+func (c *ClientWithResponses) GetCrestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCrestResponse, error) {
+	rsp, err := c.GetCrest(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCrestResponse(rsp)
+}
+
+// GetCrestImageWithResponse request returning *GetCrestImageResponse
+func (c *ClientWithResponses) GetCrestImageWithResponse(ctx context.Context, level int, reqEditors ...RequestEditorFn) (*GetCrestImageResponse, error) {
+	rsp, err := c.GetCrestImage(ctx, level, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCrestImageResponse(rsp)
+}
+
+// GetHeldCrestWithResponse request returning *GetHeldCrestResponse
+func (c *ClientWithResponses) GetHeldCrestWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetHeldCrestResponse, error) {
+	rsp, err := c.GetHeldCrest(ctx, pubkey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHeldCrestResponse(rsp)
+}
+
+// GetCachedCrestImageWithResponse request returning *GetCachedCrestImageResponse
+func (c *ClientWithResponses) GetCachedCrestImageWithResponse(ctx context.Context, hash string, reqEditors ...RequestEditorFn) (*GetCachedCrestImageResponse, error) {
+	rsp, err := c.GetCachedCrestImage(ctx, hash, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCachedCrestImageResponse(rsp)
+}
+
 // ListEmojisWithResponse request returning *ListEmojisResponse
 func (c *ClientWithResponses) ListEmojisWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListEmojisResponse, error) {
 	rsp, err := c.ListEmojis(ctx, reqEditors...)
@@ -38279,6 +40424,32 @@ func (c *ClientWithResponses) CreateFederationAllianceMemberWithResponse(ctx con
 		return nil, err
 	}
 	return ParseCreateFederationAllianceMemberResponse(rsp)
+}
+
+// GetFederationAllianceRolesWithResponse request returning *GetFederationAllianceRolesResponse
+func (c *ClientWithResponses) GetFederationAllianceRolesWithResponse(ctx context.Context, params *GetFederationAllianceRolesParams, reqEditors ...RequestEditorFn) (*GetFederationAllianceRolesResponse, error) {
+	rsp, err := c.GetFederationAllianceRoles(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFederationAllianceRolesResponse(rsp)
+}
+
+// PushFederationAllianceRolesWithBodyWithResponse request with arbitrary body returning *PushFederationAllianceRolesResponse
+func (c *ClientWithResponses) PushFederationAllianceRolesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PushFederationAllianceRolesResponse, error) {
+	rsp, err := c.PushFederationAllianceRolesWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePushFederationAllianceRolesResponse(rsp)
+}
+
+func (c *ClientWithResponses) PushFederationAllianceRolesWithResponse(ctx context.Context, body PushFederationAllianceRolesJSONRequestBody, reqEditors ...RequestEditorFn) (*PushFederationAllianceRolesResponse, error) {
+	rsp, err := c.PushFederationAllianceRoles(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePushFederationAllianceRolesResponse(rsp)
 }
 
 // CreateFederationBadgeOfferWithBodyWithResponse request with arbitrary body returning *CreateFederationBadgeOfferResponse
@@ -39780,6 +41951,32 @@ func (c *ClientWithResponses) CreateSoundboardSoundWithBodyWithResponse(ctx cont
 	return ParseCreateSoundboardSoundResponse(rsp)
 }
 
+// GetSoundboardSettingsWithResponse request returning *GetSoundboardSettingsResponse
+func (c *ClientWithResponses) GetSoundboardSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSoundboardSettingsResponse, error) {
+	rsp, err := c.GetSoundboardSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSoundboardSettingsResponse(rsp)
+}
+
+// UpdateSoundboardSettingsWithBodyWithResponse request with arbitrary body returning *UpdateSoundboardSettingsResponse
+func (c *ClientWithResponses) UpdateSoundboardSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSoundboardSettingsResponse, error) {
+	rsp, err := c.UpdateSoundboardSettingsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSoundboardSettingsResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdateSoundboardSettingsWithResponse(ctx context.Context, body UpdateSoundboardSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSoundboardSettingsResponse, error) {
+	rsp, err := c.UpdateSoundboardSettings(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSoundboardSettingsResponse(rsp)
+}
+
 // DeleteSoundboardSoundWithResponse request returning *DeleteSoundboardSoundResponse
 func (c *ClientWithResponses) DeleteSoundboardSoundWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteSoundboardSoundResponse, error) {
 	rsp, err := c.DeleteSoundboardSound(ctx, id, reqEditors...)
@@ -40144,6 +42341,84 @@ func ParseGetAdminApplicationResponseResponse(rsp *http.Response) (*GetAdminAppl
 	return response, nil
 }
 
+// ParseAdminListAppsResponse parses an HTTP response from a AdminListAppsWithResponse call
+func ParseAdminListAppsResponse(rsp *http.Response) (*AdminListAppsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AdminListAppsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AdminApp
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAdminGrantAppNeedResponse parses an HTTP response from a AdminGrantAppNeedWithResponse call
+func ParseAdminGrantAppNeedResponse(rsp *http.Response) (*AdminGrantAppNeedResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AdminGrantAppNeedResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AdminApp
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAdminGrantAllAppNeedsResponse parses an HTTP response from a AdminGrantAllAppNeedsWithResponse call
+func ParseAdminGrantAllAppNeedsResponse(rsp *http.Response) (*AdminGrantAllAppNeedsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AdminGrantAllAppNeedsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AdminApp
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListAdminAuditLogResponse parses an HTTP response from a ListAdminAuditLogWithResponse call
 func ParseListAdminAuditLogResponse(rsp *http.Response) (*ListAdminAuditLogResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -40160,13 +42435,16 @@ func ParseListAdminAuditLogResponse(rsp *http.Response) (*ListAdminAuditLogRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []struct {
-			ActorPubkey  *string                 `json:"actor_pubkey"`
-			At           *int64                  `json:"at,omitempty"`
-			ChannelId    *string                 `json:"channel_id"`
-			EventType    *string                 `json:"event_type,omitempty"`
-			Payload      *map[string]interface{} `json:"payload,omitempty"`
-			Seq          *int64                  `json:"seq,omitempty"`
-			TargetPubkey *string                 `json:"target_pubkey"`
+			ActorPubkey *string `json:"actor_pubkey"`
+			At          *int64  `json:"at,omitempty"`
+			ChannelId   *string `json:"channel_id"`
+			EventType   *string `json:"event_type,omitempty"`
+
+			// OriginHubPubkey Present on an entry by a visitor from an allied hub: the hub they acted from.
+			OriginHubPubkey *string                 `json:"origin_hub_pubkey,omitempty"`
+			Payload         *map[string]interface{} `json:"payload,omitempty"`
+			Seq             *int64                  `json:"seq,omitempty"`
+			TargetPubkey    *string                 `json:"target_pubkey"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -40738,6 +43016,84 @@ func ParseCreateAdminCertBadgeResponse(rsp *http.Response) (*CreateAdminCertBadg
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutCrestResponse parses an HTTP response from a PutCrestWithResponse call
+func ParsePutCrestResponse(rsp *http.Response) (*PutCrestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutCrestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Crest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCrestPolicyResponse parses an HTTP response from a GetCrestPolicyWithResponse call
+func ParseGetCrestPolicyResponse(rsp *http.Response) (*GetCrestPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCrestPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CrestPolicy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutCrestPolicyResponse parses an HTTP response from a PutCrestPolicyWithResponse call
+func ParsePutCrestPolicyResponse(rsp *http.Response) (*PutCrestPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutCrestPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CrestPolicy
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	}
 
@@ -41375,55 +43731,6 @@ func ParsePutLockdownSettingsResponse(rsp *http.Response) (*PutLockdownSettingsR
 		}
 		response.JSON200 = &dest
 
-	}
-
-	return response, nil
-}
-
-// ParseGetAdminSettingsModerationResponse parses an HTTP response from a GetAdminSettingsModerationWithResponse call
-func ParseGetAdminSettingsModerationResponse(rsp *http.Response) (*GetAdminSettingsModerationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetAdminSettingsModerationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			CircuitOpen      bool   `json:"circuit_open"`
-			CircuitOpenUntil *int64 `json:"circuit_open_until"`
-			WebhookSecretSet bool   `json:"webhook_secret_set"`
-
-			// WebhookUrl Omitted unless set.
-			WebhookUrl *string `json:"webhook_url,omitempty"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseUpdateAdminSettingsModerationResponse parses an HTTP response from a UpdateAdminSettingsModerationWithResponse call
-func ParseUpdateAdminSettingsModerationResponse(rsp *http.Response) (*UpdateAdminSettingsModerationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &UpdateAdminSettingsModerationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
 	}
 
 	return response, nil
@@ -42068,6 +44375,22 @@ func ParseCreateAllianceChannelMessageResponse(rsp *http.Response) (*CreateAllia
 	return response, nil
 }
 
+// ParseDeleteAllianceChannelMessageResponse parses an HTTP response from a DeleteAllianceChannelMessageWithResponse call
+func ParseDeleteAllianceChannelMessageResponse(rsp *http.Response) (*DeleteAllianceChannelMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAllianceChannelMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseListAllianceChannelPostsResponse parses an HTTP response from a ListAllianceChannelPostsWithResponse call
 func ParseListAllianceChannelPostsResponse(rsp *http.Response) (*ListAllianceChannelPostsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42404,6 +44727,161 @@ func ParseCreateAlliancePushInviteResponse(rsp *http.Response) (*CreateAllianceP
 	}
 
 	response := &CreateAlliancePushInviteResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseListAllianceRolesResponse parses an HTTP response from a ListAllianceRolesWithResponse call
+func ParseListAllianceRolesResponse(rsp *http.Response) (*ListAllianceRolesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAllianceRolesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AllianceRole
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateAllianceRoleResponse parses an HTTP response from a CreateAllianceRoleWithResponse call
+func ParseCreateAllianceRoleResponse(rsp *http.Response) (*CreateAllianceRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAllianceRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AllianceRoleEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteAllianceRoleResponse parses an HTTP response from a DeleteAllianceRoleWithResponse call
+func ParseDeleteAllianceRoleResponse(rsp *http.Response) (*DeleteAllianceRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAllianceRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseUpdateAllianceRoleResponse parses an HTTP response from a UpdateAllianceRoleWithResponse call
+func ParseUpdateAllianceRoleResponse(rsp *http.Response) (*UpdateAllianceRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateAllianceRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AllianceRoleEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAllianceRoleHoldersResponse parses an HTTP response from a ListAllianceRoleHoldersWithResponse call
+func ParseListAllianceRoleHoldersResponse(rsp *http.Response) (*ListAllianceRoleHoldersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAllianceRoleHoldersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []struct {
+			DisplayName *string `json:"display_name"`
+			PublicKey   *string `json:"public_key,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRemoveAllianceRoleHolderResponse parses an HTTP response from a RemoveAllianceRoleHolderWithResponse call
+func ParseRemoveAllianceRoleHolderResponse(rsp *http.Response) (*RemoveAllianceRoleHolderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RemoveAllianceRoleHolderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseAddAllianceRoleHolderResponse parses an HTTP response from a AddAllianceRoleHolderWithResponse call
+func ParseAddAllianceRoleHolderResponse(rsp *http.Response) (*AddAllianceRoleHolderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AddAllianceRoleHolderResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -43299,6 +45777,20 @@ func ParseListChannelPermissionsResponse(rsp *http.Response) (*ListChannelPermis
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
+			// AllianceRoles For each alliance this channel is shared into: the base role "Alleati" (`builtin`) and the alliance's roles, each with the same fields as a role above plus `alliance_id` and `alliance_name`. Visitors from allied hubs get exactly what these grant, never `@everyone`'s.
+			AllianceRoles *[]struct {
+				AllianceId   *string   `json:"alliance_id,omitempty"`
+				AllianceName *string   `json:"alliance_name,omitempty"`
+				Builtin      *bool     `json:"builtin,omitempty"`
+				Effective    *[]string `json:"effective,omitempty"`
+				Inherited    *[]string `json:"inherited,omitempty"`
+				Overwrites   *struct {
+					Allow *[]string `json:"allow,omitempty"`
+					Deny  *[]string `json:"deny,omitempty"`
+				} `json:"overwrites,omitempty"`
+				RoleId   *string `json:"role_id,omitempty"`
+				RoleName *string `json:"role_name,omitempty"`
+			} `json:"alliance_roles,omitempty"`
 			ChannelId *string `json:"channel_id,omitempty"`
 			Roles     *[]struct {
 				Effective  *[]string `json:"effective,omitempty"`
@@ -44454,6 +46946,92 @@ func ParseSetConversationSenderKeysResponse(rsp *http.Response) (*SetConversatio
 	return response, nil
 }
 
+// ParseGetCrestResponse parses an HTTP response from a GetCrestWithResponse call
+func ParseGetCrestResponse(rsp *http.Response) (*GetCrestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCrestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Crest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCrestImageResponse parses an HTTP response from a GetCrestImageWithResponse call
+func ParseGetCrestImageResponse(rsp *http.Response) (*GetCrestImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCrestImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetHeldCrestResponse parses an HTTP response from a GetHeldCrestWithResponse call
+func ParseGetHeldCrestResponse(rsp *http.Response) (*GetHeldCrestResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHeldCrestResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Level int `json:"level"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetCachedCrestImageResponse parses an HTTP response from a GetCachedCrestImageWithResponse call
+func ParseGetCachedCrestImageResponse(rsp *http.Response) (*GetCachedCrestImageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCachedCrestImageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseListEmojisResponse parses an HTTP response from a ListEmojisWithResponse call
 func ParseListEmojisResponse(rsp *http.Response) (*ListEmojisResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44838,6 +47416,48 @@ func ParseCreateFederationAllianceMemberResponse(rsp *http.Response) (*CreateFed
 	}
 
 	response := &CreateFederationAllianceMemberResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetFederationAllianceRolesResponse parses an HTTP response from a GetFederationAllianceRolesWithResponse call
+func ParseGetFederationAllianceRolesResponse(rsp *http.Response) (*GetFederationAllianceRolesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFederationAllianceRolesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AllianceRoleEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePushFederationAllianceRolesResponse parses an HTTP response from a PushFederationAllianceRolesWithResponse call
+func ParsePushFederationAllianceRolesResponse(rsp *http.Response) (*PushFederationAllianceRolesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PushFederationAllianceRolesResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -47514,6 +50134,67 @@ func ParseCreateSoundboardSoundResponse(rsp *http.Response) (*CreateSoundboardSo
 	return response, nil
 }
 
+// ParseGetSoundboardSettingsResponse parses an HTTP response from a GetSoundboardSettingsWithResponse call
+func ParseGetSoundboardSettingsResponse(rsp *http.Response) (*GetSoundboardSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSoundboardSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			// MaxClipBytes Largest clip file, following max_clip_secs at 512 KB per 10 s
+			MaxClipBytes *int64 `json:"max_clip_bytes,omitempty"`
+
+			// MaxClipSecs Longest clip, in seconds; default 10
+			MaxClipSecs *int64 `json:"max_clip_secs,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateSoundboardSettingsResponse parses an HTTP response from a UpdateSoundboardSettingsWithResponse call
+func ParseUpdateSoundboardSettingsResponse(rsp *http.Response) (*UpdateSoundboardSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateSoundboardSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			MaxClipBytes *int64 `json:"max_clip_bytes,omitempty"`
+			MaxClipSecs  *int64 `json:"max_clip_secs,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteSoundboardSoundResponse parses an HTTP response from a DeleteSoundboardSoundWithResponse call
 func ParseDeleteSoundboardSoundResponse(rsp *http.Response) (*DeleteSoundboardSoundResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47895,7 +50576,10 @@ func ParseGetUserProfileResponse(rsp *http.Response) (*GetUserProfileResponse, e
 				Id    *string `json:"id,omitempty"`
 				Label *string `json:"label,omitempty"`
 			} `json:"badges,omitempty"`
-			DisplayName *string `json:"display_name"`
+
+			// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
+			Crest       *WornCrest `json:"crest,omitempty"`
+			DisplayName *string    `json:"display_name"`
 
 			// Exit How the membership ended. Present only for a former member, and only to a caller who may kick or ban.
 			Exit *struct {
@@ -47903,7 +50587,7 @@ func ParseGetUserProfileResponse(rsp *http.Response) (*GetUserProfileResponse, e
 				By   *string                    `json:"by"`
 				Kind *GetUserProfile200ExitKind `json:"kind,omitempty"`
 
-				// Reason The ban reason
+				// Reason The ban reason, while the ban stands
 				Reason *string `json:"reason"`
 			} `json:"exit,omitempty"`
 
