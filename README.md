@@ -55,7 +55,12 @@ go http.ListenAndServe(":8080", &wavvon.DispatchHandler{
 })
 
 hook := "https://bot.example/hook"
-err = client.SetAppProfile(ctx, wavvon.AppProfile{Name: "Echo", WebhookUrl: &hook})
+err = client.SetAppProfile(ctx, wavvon.AppProfile{
+	Name:       "Echo",
+	WebhookUrl: &hook,
+	// What the program needs to run, so an admin sees what is missing. Grants nothing.
+	Needs: &[]wavvon.AppNeed{{Permission: "messages.send"}},
+})
 err = client.SetAppCommands(ctx, []wavvon.AppCommand{{Name: "echo", Description: "Repeat after me"}})
 
 events := client.Connect(wavvon.EventStreamOptions{}) // after SetAppProfile
@@ -87,7 +92,8 @@ A fuller one is [examples/echobot](examples/echobot/main.go).
 | Keyset paging to the end of a list | `Paginate` (an `iter.Seq2`) |
 | WebSocket events with resume after reconnect | `Client.Connect` -> `*EventStream`, `Next` |
 | HTTP polling instead of a socket | `Client.PollEvents` (cursor = last `Seq`) |
-| App registration | `SetAppProfile`, `SetAppCommands`, `SetAppSubscriptions` |
+| App registration | `SetAppProfile`, `SetAppCommands`, `SetAppSubscriptions`, `AppRegistration` |
+| Declared permission needs, read back with `Held` per entry | `AppProfile.Needs` (nil keeps, `&[]AppNeed{}` clears), `Client.AppRegistration` |
 | Slash command and button webhooks | `DispatchHandler` (an `http.Handler`), `VerifyDispatch` |
 | Outgoing webhook receiver | `VerifyOutgoingWebhook` |
 | Mini-app host | `EventStream.AnnounceApp`, `DismissApp`, `SendMiniAppMessage` |
@@ -162,7 +168,8 @@ advertise returns `*UnsupportedByHubError`.
 
 | Feature | Capability |
 |---|---|
-| `SetAppProfile`, `SetAppCommands`, `SetAppSubscriptions`, embeds, game cards | `apps.register` |
+| `SetAppProfile`, `SetAppCommands`, `SetAppSubscriptions`, `AppRegistration`, embeds, game cards | `apps.register` |
+| `Needs` in `SetAppProfile` (left out, not refused, on a hub without it) | `apps.needs` |
 | `VerifyDispatch` / `VerifyOutgoingWebhook` (they require `X-Wavvon-Signature-V1`) | `webhooks.signedtimestamp` |
 | Paging `GET /users`, `/conversations/{id}/messages`, `/admin/reports` | `list.cursor` |
 | Paging bans, mutes, invites, pending, conversations, pins, polls | `list.cursor.lists` |
