@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -334,7 +335,10 @@ type AllianceInfo struct {
 	CreatedAt *int64  `json:"created_at,omitempty"`
 	CreatedBy *string `json:"created_by,omitempty"`
 	Id        *string `json:"id,omitempty"`
-	Name      *string `json:"name,omitempty"`
+
+	// MemberHubNames Names of the alliance's member hubs other than this one, oldest member first. Empty on a just-created alliance. Capability `links.names`.
+	MemberHubNames *[]string `json:"member_hub_names,omitempty"`
+	Name           *string   `json:"name,omitempty"`
 }
 
 // AllianceRole defines model for AllianceRole.
@@ -352,7 +356,7 @@ type AllianceRole struct {
 type AllianceRoleEntry struct {
 	Colour *string `json:"colour"`
 
-	// Deleted A removal
+	// Deleted A removal, kept so it propagates
 	Deleted *bool  `json:"deleted,omitempty"`
 	Id      string `json:"id"`
 	Name    string `json:"name"`
@@ -419,7 +423,7 @@ type AppNeedStatus struct {
 	ChannelId   *string `json:"channel_id,omitempty"`
 	ChannelName *string `json:"channel_name,omitempty"`
 
-	// Held True when the program's roles already give it this permission (in that channel
+	// Held True when the program's roles already give it this permission (in that channel, when one is named).
 	Held       bool   `json:"held"`
 	Permission string `json:"permission"`
 }
@@ -928,11 +932,11 @@ type HubInfo struct {
 		TrustedTypes   []TrustedCertType `json:"trusted_types"`
 	} `json:"cert_requirement,omitempty"`
 	ChallengeMode HubInfoChallengeMode `json:"challenge_mode"`
-	Description   *string              `json:"description"`
-	EmojiCount    int64                `json:"emoji_count"`
 
-	// FarewellLabel Omitted unless set.
-	FarewellLabel *string `json:"farewell_label,omitempty"`
+	// CreatedAt When the hub was created, unix seconds. Recorded once; for a hub that predates the field it is the earliest timestamp the database holds. Omitted when unknown (capability `hub.createdat`).
+	CreatedAt   *int64  `json:"created_at,omitempty"`
+	Description *string `json:"description"`
+	EmojiCount  int64   `json:"emoji_count"`
 
 	// FarmUrl When present, send `/auth/*` here instead of to the hub. Omitted unless set.
 	FarmUrl    *string `json:"farm_url,omitempty"`
@@ -977,7 +981,10 @@ type HubInfo struct {
 
 	// Rotation Hub key rotation payload during the transition window after a rotate-key ceremony (see `GET /key-rotation`). Omitted when no rotation is in progress.
 	Rotation *map[string]interface{} `json:"rotation,omitempty"`
-	SelfTags []string                `json:"self_tags"`
+
+	// SelfTagEmoji Optional emoji per self-tag, keyed by tag; presentation only (`hub.tagemoji`).
+	SelfTagEmoji *map[string]string `json:"self_tag_emoji,omitempty"`
+	SelfTags     []string           `json:"self_tags"`
 
 	// SfuUrl Omitted unless the hub runs an SFU.
 	SfuUrl *string `json:"sfu_url,omitempty"`
@@ -994,6 +1001,9 @@ type HubInfo struct {
 
 		// Sha256 Hex SHA-256 of the package bytes
 		Sha256 string `json:"sha256"`
+
+		// UploadedAt When the package was uploaded (RFC 3339, UTC). Advertised as `hub.theme.uploadedat`; absent on hubs that predate it.
+		UploadedAt *time.Time `json:"uploaded_at,omitempty"`
 	} `json:"theme,omitempty"`
 
 	// Timezone Omitted unless set.
@@ -1023,9 +1033,7 @@ type HubLanguagePack struct {
 
 // HubLanguages defines model for HubLanguages.
 type HubLanguages struct {
-	// Default The default language code, or null
-	Default *string           `json:"default"`
-	Packs   []HubLanguagePack `json:"packs"`
+	Packs []HubLanguagePack `json:"packs"`
 }
 
 // Invite defines model for Invite.
@@ -1079,6 +1087,23 @@ type LockdownSettings struct {
 	RaidJoinThreshold int `json:"raid_join_threshold"`
 }
 
+// LockdownView The settings, as in `LockdownSettings`, plus `last_lockdown`.
+type LockdownView struct {
+	AutoLockdown  bool `json:"auto_lockdown"`
+	Enabled       bool `json:"enabled"`
+	FreezeMinutes int  `json:"freeze_minutes"`
+
+	// LastLockdown The most recent lockdown, read from the `hub.lockdown` events (by hand or automatic); null if there never was one. Capability `moderation.pages`.
+	LastLockdown *struct {
+		// EndedAt Null while the lockdown still holds
+		EndedAt   *int64 `json:"ended_at"`
+		StartedAt int64  `json:"started_at"`
+	} `json:"last_lockdown"`
+
+	// RaidJoinThreshold Joins per minute that raise a raid alert; 0 is off
+	RaidJoinThreshold int `json:"raid_join_threshold"`
+}
+
 // Masquerade defines model for Masquerade.
 type Masquerade struct {
 	// AvatarUrl Sent as an http(s) URL. The hub fetches it (PNG, JPEG, GIF, WebP or AVIF up to 1 MB) and stores its own copy, so on a message it is the hub-relative `/uploads/...` path; an avatar it cannot fetch is dropped and the name kept.
@@ -1101,13 +1126,16 @@ type MeInfo struct {
 		Name string  `json:"name"`
 		Url  string  `json:"url"`
 	} `json:"favorite_hubs"`
-	FindableByAllies bool    `json:"findable_by_allies"`
-	NameColor        *string `json:"name_color"`
-	Pronouns         *string `json:"pronouns"`
-	PublicKey        string  `json:"public_key"`
-	Roles            []Role  `json:"roles"`
-	ShowHubs         bool    `json:"show_hubs"`
-	StatusMessage    *string `json:"status_message"`
+	FindableByAllies bool `json:"findable_by_allies"`
+
+	// HiddenBadges Badge ids hidden from other members on this card. Hubs advertising `badges.hide`.
+	HiddenBadges  *[]string `json:"hidden_badges,omitempty"`
+	NameColor     *string   `json:"name_color"`
+	Pronouns      *string   `json:"pronouns"`
+	PublicKey     string    `json:"public_key"`
+	Roles         []Role    `json:"roles"`
+	ShowHubs      bool      `json:"show_hubs"`
+	StatusMessage *string   `json:"status_message"`
 
 	// WidgetHidden Left out of the hub's public online widget. Hubs advertising `hub.widget`.
 	WidgetHidden bool `json:"widget_hidden"`
@@ -1182,6 +1210,25 @@ type MessageComponent struct {
 
 // MessageComponentType defines model for MessageComponent.Type.
 type MessageComponentType string
+
+// PendingAllianceInvite An alliance invite another hub pushed here, waiting for an admin. `member_hub_names` and `shared_channel_count` are what the inviter stated when it sent the invite (this hub is not a member yet, so it cannot ask the alliance); null when the inviter did not send them. Capability `links.names`.
+type PendingAllianceInvite struct {
+	AllianceId       *string `json:"alliance_id,omitempty"`
+	AllianceName     *string `json:"alliance_name,omitempty"`
+	CreatedAt        *int64  `json:"created_at,omitempty"`
+	FromHubName      *string `json:"from_hub_name,omitempty"`
+	FromHubPublicKey *string `json:"from_hub_public_key,omitempty"`
+	FromHubUrl       *string `json:"from_hub_url,omitempty"`
+	Id               *string `json:"id,omitempty"`
+	InviteToken      *string `json:"invite_token,omitempty"`
+
+	// MemberHubNames Every member hub of the alliance when the invite was sent, oldest first; the inviter is one of them.
+	MemberHubNames *[]string `json:"member_hub_names"`
+	Message        *string   `json:"message"`
+
+	// SharedChannelCount Channels the members share into the alliance (categories not counted), summed over every member the inviter could reach.
+	SharedChannelCount *int64 `json:"shared_channel_count"`
+}
 
 // PollOption defines model for PollOption.
 type PollOption struct {
@@ -1562,6 +1609,9 @@ type ListAdminAuditLogParams struct {
 	// Actor Only entries by this public key
 	Actor *string `form:"actor,omitempty" json:"actor,omitempty"`
 
+	// StaffOnly Only what administrators and moderators did: `channel.created`, `channel.deleted`, `channel.permission_overwrite.set` / `.cleared`, `forum.post_deleted_by_visitor`, `forum.reply_deleted_by_visitor`, `hub.lockdown`, `hub.updated`, `invite.created`, `member.banned`, `member.kicked`, `member.unbanned`, `message.deleted_by_moderator`, `message.deleted_by_visitor`, `role.appearance_updated`, `role.assigned`, `role.unassigned`, `role_category.created` / `.updated` / `.deleted`, `voice.kicked`. Capability `moderation.pages`.
+	StaffOnly *bool `form:"staff_only,omitempty" json:"staff_only,omitempty"`
+
 	// Since Unix timestamp lower bound
 	Since *int64 `form:"since,omitempty" json:"since,omitempty"`
 
@@ -1690,11 +1740,13 @@ type PutCrestJSONBodyLevelsKind string
 
 // SignAdminDirectoryListingJSONBody defines parameters for SignAdminDirectoryListing.
 type SignAdminDirectoryListingJSONBody struct {
-	Bio        string   `json:"bio"`
-	HubUrl     string   `json:"hub_url"`
-	InviteCode *string  `json:"invite_code,omitempty"`
-	Language   string   `json:"language"`
-	Tags       []string `json:"tags"`
+	Bio        string  `json:"bio"`
+	HubUrl     string  `json:"hub_url"`
+	InviteCode *string `json:"invite_code,omitempty"`
+
+	// Languages Language codes spoken on the hub; sorted in the payload.
+	Languages []string `json:"languages"`
+	Tags      []string `json:"tags"`
 }
 
 // CreateAdminEmojiJSONBody defines parameters for CreateAdminEmoji.
@@ -1703,6 +1755,11 @@ type CreateAdminEmojiJSONBody struct {
 	DataB64 string `json:"data_b64"`
 	Mime    string `json:"mime"`
 	Name    string `json:"name"`
+}
+
+// RenameAdminEmojiJSONBody defines parameters for RenameAdminEmoji.
+type RenameAdminEmojiJSONBody struct {
+	Name string `json:"name"`
 }
 
 // CreateAdminOutgoingWebhookJSONBody defines parameters for CreateAdminOutgoingWebhook.
@@ -1844,8 +1901,9 @@ type PatchAdminSettingsLobbyJSONBody struct {
 
 // UpdateAdminSettingsTagsJSONBody defines parameters for UpdateAdminSettingsTags.
 type UpdateAdminSettingsTagsJSONBody struct {
-	Nsfw *bool    `json:"nsfw,omitempty"`
-	Tags []string `json:"tags"`
+	Emoji *map[string]string `json:"emoji,omitempty"`
+	Nsfw  *bool              `json:"nsfw,omitempty"`
+	Tags  []string           `json:"tags"`
 }
 
 // ListStoredStickersParams defines parameters for ListStoredStickers.
@@ -2069,7 +2127,7 @@ type VerifyAuthJSONBody struct {
 	// ChallengeToken Token from POST /challenge/verify (required when challenge_mode != off)
 	ChallengeToken *string `json:"challenge_token,omitempty"`
 
-	// InviteCode Required for invite-only hubs
+	// InviteCode Required for invite-only hubs. An invite bound to the caller's key (`bound_pubkey`, answering to the presented key, its canonical identity or its master) also stands in for the admission challenge and seats the caller `approved`, skipping `require_approval` and the join application; the member may then declare an app profile without `apps.register` (capability `apps.boundinvite`). A ban-evasion match is still held pending.
 	InviteCode *string `json:"invite_code,omitempty"`
 
 	// IsHub Set by a hub authenticating to federate; yields a `peer` session unless the key is already a member
@@ -2469,14 +2527,20 @@ type CreateEventSquadRoomJSONBody struct {
 
 // CreateFederationAllianceInviteJSONBody defines parameters for CreateFederationAllianceInvite.
 type CreateFederationAllianceInviteJSONBody struct {
-	AllianceId       string  `json:"alliance_id"`
-	AllianceName     string  `json:"alliance_name"`
-	FromHubName      string  `json:"from_hub_name"`
-	FromHubPublicKey string  `json:"from_hub_public_key"`
-	FromHubUrl       string  `json:"from_hub_url"`
-	Id               string  `json:"id"`
-	InviteToken      string  `json:"invite_token"`
-	Message          *string `json:"message,omitempty"`
+	AllianceId       string `json:"alliance_id"`
+	AllianceName     string `json:"alliance_name"`
+	FromHubName      string `json:"from_hub_name"`
+	FromHubPublicKey string `json:"from_hub_public_key"`
+	FromHubUrl       string `json:"from_hub_url"`
+	Id               string `json:"id"`
+	InviteToken      string `json:"invite_token"`
+
+	// MemberHubNames The alliance's member hubs, oldest first, the sender included. At most 256 names of 200 characters.
+	MemberHubNames *[]string `json:"member_hub_names,omitempty"`
+	Message        *string   `json:"message,omitempty"`
+
+	// SharedChannelCount Channels the members share into the alliance, categories not counted.
+	SharedChannelCount *int64 `json:"shared_channel_count,omitempty"`
 }
 
 // DeleteFederationAllianceMemberJSONBody defines parameters for DeleteFederationAllianceMember.
@@ -2505,6 +2569,8 @@ type PushFederationAllianceRolesJSONBody struct {
 
 // CreateFederationBadgeOfferJSONBody defines parameters for CreateFederationBadgeOffer.
 type CreateFederationBadgeOfferJSONBody struct {
+	// FromHubName The issuer's display name, at most 200 characters. Not signed, like `label`; shown beside the badge, never trusted.
+	FromHubName   *string `json:"from_hub_name,omitempty"`
 	FromHubPubkey string  `json:"from_hub_pubkey"`
 	FromHubUrl    string  `json:"from_hub_url"`
 	Label         string  `json:"label"`
@@ -2614,7 +2680,6 @@ type UpdateHubJSONBody struct {
 	BirthdaysEnabled       *bool   `json:"birthdays_enabled,omitempty"`
 	DefaultInviteRoleId    *string `json:"default_invite_role_id,omitempty"`
 	Description            *string `json:"description,omitempty"`
-	FarewellLabel          *string `json:"farewell_label,omitempty"`
 	Icon                   *string `json:"icon,omitempty"`
 
 	// LandingColors Two colours for the invite landing; an empty array clears them.
@@ -2675,12 +2740,6 @@ type CreateHubIconJSONBody struct {
 // UpdateHubIconJSONBody defines parameters for UpdateHubIcon.
 type UpdateHubIconJSONBody struct {
 	Name string `json:"name"`
-}
-
-// PutHubDefaultLanguageJSONBody defines parameters for PutHubDefaultLanguage.
-type PutHubDefaultLanguageJSONBody struct {
-	// Code null clears the default
-	Code *string `json:"code"`
 }
 
 // ListHubMembersParams defines parameters for ListHubMembers.
@@ -2817,11 +2876,14 @@ type UpdateMeJSONBody struct {
 	FavoriteHubs *[]FavoriteHub `json:"favorite_hubs,omitempty"`
 
 	// FindableByAllies List me to members of allied hubs (see `GET /alliances/{alliance_id}/people`). Per hub, off by default; only takes effect while the alliance's own `people_visible` switch is on. Hubs advertising `alliance.people`.
-	FindableByAllies *bool   `json:"findable_by_allies,omitempty"`
-	NameColor        *string `json:"name_color,omitempty"`
-	Pronouns         *string `json:"pronouns,omitempty"`
-	ShowHubs         *bool   `json:"show_hubs,omitempty"`
-	StatusMessage    *string `json:"status_message,omitempty"`
+	FindableByAllies *bool `json:"findable_by_allies,omitempty"`
+
+	// HiddenBadges Ids of badges (the `id` in `GET /users/{pubkey}/profile` badges) to hide from other members on this hub's card. Full replacement; `[]` unhides all. At most 200 non-empty ids, else 400. Behind the `badges.hide` capability.
+	HiddenBadges  *[]string `json:"hidden_badges,omitempty"`
+	NameColor     *string   `json:"name_color,omitempty"`
+	Pronouns      *string   `json:"pronouns,omitempty"`
+	ShowHubs      *bool     `json:"show_hubs,omitempty"`
+	StatusMessage *string   `json:"status_message,omitempty"`
 
 	// WidgetHidden Leave me out of the public online widget. Hubs advertising `hub.widget`.
 	WidgetHidden *bool `json:"widget_hidden,omitempty"`
@@ -3103,6 +3165,11 @@ type UpdateSoundboardSettingsJSONBody struct {
 	MaxClipSecs int64 `json:"max_clip_secs"`
 }
 
+// UpdateSoundboardSoundJSONBody defines parameters for UpdateSoundboardSound.
+type UpdateSoundboardSoundJSONBody struct {
+	Emoji *string `json:"emoji"`
+}
+
 // MarkSoundboardSoundPlayedJSONBody defines parameters for MarkSoundboardSoundPlayed.
 type MarkSoundboardSoundPlayedJSONBody struct {
 	ChannelId string `json:"channel_id"`
@@ -3128,6 +3195,11 @@ type AddStickerToPackJSONBody struct {
 type AddStickerToPackMultipartBody struct {
 	File openapi_types.File `json:"file"`
 	Name *string            `json:"name,omitempty"`
+}
+
+// RenamePackStickerJSONBody defines parameters for RenamePackSticker.
+type RenamePackStickerJSONBody struct {
+	Name string `json:"name"`
 }
 
 // SubmitSurveyJSONBody defines parameters for SubmitSurvey.
@@ -3182,6 +3254,9 @@ type ExecuteWebhookJSONBody struct {
 // GetWidgetPageParams defines parameters for GetWidgetPage.
 type GetWidgetPageParams struct {
 	Theme *GetWidgetPageParamsTheme `form:"theme,omitempty" json:"theme,omitempty"`
+
+	// Lang Language of the page's own words (en, it, es, de; a region such as it-IT reads as its language). Anything else falls back to English.
+	Lang *string `form:"lang,omitempty" json:"lang,omitempty"`
 }
 
 // GetWidgetPageParamsTheme defines parameters for GetWidgetPage.
@@ -3249,6 +3324,9 @@ type SignAdminDirectoryListingJSONRequestBody SignAdminDirectoryListingJSONBody
 
 // CreateAdminEmojiJSONRequestBody defines body for CreateAdminEmoji for application/json ContentType.
 type CreateAdminEmojiJSONRequestBody CreateAdminEmojiJSONBody
+
+// RenameAdminEmojiJSONRequestBody defines body for RenameAdminEmoji for application/json ContentType.
+type RenameAdminEmojiJSONRequestBody RenameAdminEmojiJSONBody
 
 // CreateAdminOutgoingWebhookJSONRequestBody defines body for CreateAdminOutgoingWebhook for application/json ContentType.
 type CreateAdminOutgoingWebhookJSONRequestBody CreateAdminOutgoingWebhookJSONBody
@@ -3496,9 +3574,6 @@ type CreateHubIconJSONRequestBody CreateHubIconJSONBody
 // UpdateHubIconJSONRequestBody defines body for UpdateHubIcon for application/json ContentType.
 type UpdateHubIconJSONRequestBody UpdateHubIconJSONBody
 
-// PutHubDefaultLanguageJSONRequestBody defines body for PutHubDefaultLanguage for application/json ContentType.
-type PutHubDefaultLanguageJSONRequestBody PutHubDefaultLanguageJSONBody
-
 // RejectHubPendingJSONRequestBody defines body for RejectHubPending for application/json ContentType.
 type RejectHubPendingJSONRequestBody RejectHubPendingJSONBody
 
@@ -3613,6 +3688,9 @@ type CreateSoundboardSoundMultipartRequestBody CreateSoundboardSoundMultipartBod
 // UpdateSoundboardSettingsJSONRequestBody defines body for UpdateSoundboardSettings for application/json ContentType.
 type UpdateSoundboardSettingsJSONRequestBody UpdateSoundboardSettingsJSONBody
 
+// UpdateSoundboardSoundJSONRequestBody defines body for UpdateSoundboardSound for application/json ContentType.
+type UpdateSoundboardSoundJSONRequestBody UpdateSoundboardSoundJSONBody
+
 // MarkSoundboardSoundPlayedJSONRequestBody defines body for MarkSoundboardSoundPlayed for application/json ContentType.
 type MarkSoundboardSoundPlayedJSONRequestBody MarkSoundboardSoundPlayedJSONBody
 
@@ -3627,6 +3705,9 @@ type AddStickerToPackJSONRequestBody AddStickerToPackJSONBody
 
 // AddStickerToPackMultipartRequestBody defines body for AddStickerToPack for multipart/form-data ContentType.
 type AddStickerToPackMultipartRequestBody AddStickerToPackMultipartBody
+
+// RenamePackStickerJSONRequestBody defines body for RenamePackSticker for application/json ContentType.
+type RenamePackStickerJSONRequestBody RenamePackStickerJSONBody
 
 // SubmitSurveyJSONRequestBody defines body for SubmitSurvey for application/json ContentType.
 type SubmitSurveyJSONRequestBody SubmitSurveyJSONBody
@@ -3895,6 +3976,11 @@ type ClientInterface interface {
 
 	// DeleteAdminEmoji request
 	DeleteAdminEmoji(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenameAdminEmojiWithBody request with any body
+	RenameAdminEmojiWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	RenameAdminEmoji(ctx context.Context, id string, body RenameAdminEmojiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAdminOutgoingWebhooks request
 	ListAdminOutgoingWebhooks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4706,11 +4792,6 @@ type ClientInterface interface {
 	// PutHubLanguageWithBody request with any body
 	PutHubLanguageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// PutHubDefaultLanguageWithBody request with any body
-	PutHubDefaultLanguageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	PutHubDefaultLanguage(ctx context.Context, body PutHubDefaultLanguageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// DeleteHubLanguage request
 	DeleteHubLanguage(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5082,6 +5163,11 @@ type ClientInterface interface {
 	// DeleteSoundboardSound request
 	DeleteSoundboardSound(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateSoundboardSoundWithBody request with any body
+	UpdateSoundboardSoundWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateSoundboardSound(ctx context.Context, id string, body UpdateSoundboardSoundJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetSoundboardSoundAudio request
 	GetSoundboardSoundAudio(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5089,6 +5175,9 @@ type ClientInterface interface {
 	MarkSoundboardSoundPlayedWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	MarkSoundboardSoundPlayed(ctx context.Context, id string, body MarkSoundboardSoundPlayedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetStickerPackLimits request
+	GetStickerPackLimits(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListStickerPacks request
 	ListStickerPacks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5113,6 +5202,11 @@ type ClientInterface interface {
 
 	// RemoveStickerFromPack request
 	RemoveStickerFromPack(ctx context.Context, packId string, stickerId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RenamePackStickerWithBody request with any body
+	RenamePackStickerWithBody(ctx context.Context, packId string, stickerId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	RenamePackSticker(ctx context.Context, packId string, stickerId string, body RenamePackStickerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetSticker request
 	GetSticker(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5830,6 +5924,30 @@ func (c *Client) CreateAdminEmoji(ctx context.Context, body CreateAdminEmojiJSON
 
 func (c *Client) DeleteAdminEmoji(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteAdminEmojiRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RenameAdminEmojiWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameAdminEmojiRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RenameAdminEmoji(ctx context.Context, id string, body RenameAdminEmojiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenameAdminEmojiRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9404,30 +9522,6 @@ func (c *Client) PutHubLanguageWithBody(ctx context.Context, contentType string,
 	return c.Client.Do(req)
 }
 
-func (c *Client) PutHubDefaultLanguageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutHubDefaultLanguageRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) PutHubDefaultLanguage(ctx context.Context, body PutHubDefaultLanguageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutHubDefaultLanguageRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) DeleteHubLanguage(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteHubLanguageRequest(c.Server, sha256)
 	if err != nil {
@@ -11060,6 +11154,30 @@ func (c *Client) DeleteSoundboardSound(ctx context.Context, id string, reqEditor
 	return c.Client.Do(req)
 }
 
+func (c *Client) UpdateSoundboardSoundWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSoundboardSoundRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateSoundboardSound(ctx context.Context, id string, body UpdateSoundboardSoundJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSoundboardSoundRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) GetSoundboardSoundAudio(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSoundboardSoundAudioRequest(c.Server, id)
 	if err != nil {
@@ -11086,6 +11204,18 @@ func (c *Client) MarkSoundboardSoundPlayedWithBody(ctx context.Context, id strin
 
 func (c *Client) MarkSoundboardSoundPlayed(ctx context.Context, id string, body MarkSoundboardSoundPlayedJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMarkSoundboardSoundPlayedRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetStickerPackLimits(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetStickerPackLimitsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -11194,6 +11324,30 @@ func (c *Client) AddStickerToPack(ctx context.Context, packId string, body AddSt
 
 func (c *Client) RemoveStickerFromPack(ctx context.Context, packId string, stickerId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemoveStickerFromPackRequest(c.Server, packId, stickerId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RenamePackStickerWithBody(ctx context.Context, packId string, stickerId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenamePackStickerRequestWithBody(c.Server, packId, stickerId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RenamePackSticker(ctx context.Context, packId string, stickerId string, body RenamePackStickerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRenamePackStickerRequest(c.Server, packId, stickerId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11730,6 +11884,22 @@ func NewListAdminAuditLogRequest(server string, params *ListAdminAuditLogParams)
 		if params.Actor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "actor", runtime.ParamLocationQuery, *params.Actor); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.StaffOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "staff_only", runtime.ParamLocationQuery, *params.StaffOnly); err != nil {
 				return nil, err
 			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
 				return nil, err
@@ -13015,6 +13185,53 @@ func NewDeleteAdminEmojiRequest(server string, id string) (*http.Request, error)
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRenameAdminEmojiRequest calls the generic RenameAdminEmoji builder with application/json body
+func NewRenameAdminEmojiRequest(server string, id string, body RenameAdminEmojiJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenameAdminEmojiRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewRenameAdminEmojiRequestWithBody generates requests for RenameAdminEmoji with any type of body
+func NewRenameAdminEmojiRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/emojis/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -22388,46 +22605,6 @@ func NewPutHubLanguageRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
-// NewPutHubDefaultLanguageRequest calls the generic PutHubDefaultLanguage builder with application/json body
-func NewPutHubDefaultLanguageRequest(server string, body PutHubDefaultLanguageJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewPutHubDefaultLanguageRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewPutHubDefaultLanguageRequestWithBody generates requests for PutHubDefaultLanguage with any type of body
-func NewPutHubDefaultLanguageRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/hub/languages/default")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("PUT", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewDeleteHubLanguageRequest generates requests for DeleteHubLanguage
 func NewDeleteHubLanguageRequest(server string, sha256 string) (*http.Request, error) {
 	var err error
@@ -26268,6 +26445,53 @@ func NewDeleteSoundboardSoundRequest(server string, id string) (*http.Request, e
 	return req, nil
 }
 
+// NewUpdateSoundboardSoundRequest calls the generic UpdateSoundboardSound builder with application/json body
+func NewUpdateSoundboardSoundRequest(server string, id string, body UpdateSoundboardSoundJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateSoundboardSoundRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateSoundboardSoundRequestWithBody generates requests for UpdateSoundboardSound with any type of body
+func NewUpdateSoundboardSoundRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/soundboard/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetSoundboardSoundAudioRequest generates requests for GetSoundboardSoundAudio
 func NewGetSoundboardSoundAudioRequest(server string, id string) (*http.Request, error) {
 	var err error
@@ -26345,6 +26569,33 @@ func NewMarkSoundboardSoundPlayedRequestWithBody(server string, id string, conte
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetStickerPackLimitsRequest generates requests for GetStickerPackLimits
+func NewGetStickerPackLimitsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/stickers/limits")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -26581,6 +26832,60 @@ func NewRemoveStickerFromPackRequest(server string, packId string, stickerId str
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRenamePackStickerRequest calls the generic RenamePackSticker builder with application/json body
+func NewRenamePackStickerRequest(server string, packId string, stickerId string, body RenamePackStickerJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRenamePackStickerRequestWithBody(server, packId, stickerId, "application/json", bodyReader)
+}
+
+// NewRenamePackStickerRequestWithBody generates requests for RenamePackSticker with any type of body
+func NewRenamePackStickerRequestWithBody(server string, packId string, stickerId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pack_id", runtime.ParamLocationPath, packId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "sticker_id", runtime.ParamLocationPath, stickerId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/stickers/packs/%s/stickers/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -27293,6 +27598,22 @@ func NewGetWidgetPageRequest(server string, params *GetWidgetPageParams) (*http.
 
 		}
 
+		if params.Lang != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "lang", runtime.ParamLocationQuery, *params.Lang); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
 		queryURL.RawQuery = queryValues.Encode()
 	}
 
@@ -27585,6 +27906,11 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteAdminEmojiWithResponse request
 	DeleteAdminEmojiWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteAdminEmojiResponse, error)
+
+	// RenameAdminEmojiWithBodyWithResponse request with any body
+	RenameAdminEmojiWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameAdminEmojiResponse, error)
+
+	RenameAdminEmojiWithResponse(ctx context.Context, id string, body RenameAdminEmojiJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameAdminEmojiResponse, error)
 
 	// ListAdminOutgoingWebhooksWithResponse request
 	ListAdminOutgoingWebhooksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAdminOutgoingWebhooksResponse, error)
@@ -28396,11 +28722,6 @@ type ClientWithResponsesInterface interface {
 	// PutHubLanguageWithBodyWithResponse request with any body
 	PutHubLanguageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutHubLanguageResponse, error)
 
-	// PutHubDefaultLanguageWithBodyWithResponse request with any body
-	PutHubDefaultLanguageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutHubDefaultLanguageResponse, error)
-
-	PutHubDefaultLanguageWithResponse(ctx context.Context, body PutHubDefaultLanguageJSONRequestBody, reqEditors ...RequestEditorFn) (*PutHubDefaultLanguageResponse, error)
-
 	// DeleteHubLanguageWithResponse request
 	DeleteHubLanguageWithResponse(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*DeleteHubLanguageResponse, error)
 
@@ -28772,6 +29093,11 @@ type ClientWithResponsesInterface interface {
 	// DeleteSoundboardSoundWithResponse request
 	DeleteSoundboardSoundWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteSoundboardSoundResponse, error)
 
+	// UpdateSoundboardSoundWithBodyWithResponse request with any body
+	UpdateSoundboardSoundWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSoundboardSoundResponse, error)
+
+	UpdateSoundboardSoundWithResponse(ctx context.Context, id string, body UpdateSoundboardSoundJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSoundboardSoundResponse, error)
+
 	// GetSoundboardSoundAudioWithResponse request
 	GetSoundboardSoundAudioWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetSoundboardSoundAudioResponse, error)
 
@@ -28779,6 +29105,9 @@ type ClientWithResponsesInterface interface {
 	MarkSoundboardSoundPlayedWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MarkSoundboardSoundPlayedResponse, error)
 
 	MarkSoundboardSoundPlayedWithResponse(ctx context.Context, id string, body MarkSoundboardSoundPlayedJSONRequestBody, reqEditors ...RequestEditorFn) (*MarkSoundboardSoundPlayedResponse, error)
+
+	// GetStickerPackLimitsWithResponse request
+	GetStickerPackLimitsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStickerPackLimitsResponse, error)
 
 	// ListStickerPacksWithResponse request
 	ListStickerPacksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListStickerPacksResponse, error)
@@ -28803,6 +29132,11 @@ type ClientWithResponsesInterface interface {
 
 	// RemoveStickerFromPackWithResponse request
 	RemoveStickerFromPackWithResponse(ctx context.Context, packId string, stickerId string, reqEditors ...RequestEditorFn) (*RemoveStickerFromPackResponse, error)
+
+	// RenamePackStickerWithBodyWithResponse request with any body
+	RenamePackStickerWithBodyWithResponse(ctx context.Context, packId string, stickerId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenamePackStickerResponse, error)
+
+	RenamePackStickerWithResponse(ctx context.Context, packId string, stickerId string, body RenamePackStickerJSONRequestBody, reqEditors ...RequestEditorFn) (*RenamePackStickerResponse, error)
 
 	// GetStickerWithResponse request
 	GetStickerWithResponse(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*GetStickerResponse, error)
@@ -29389,10 +29723,16 @@ type ListAdminBanlistSourcesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *[]struct {
-		AddedAt      *int64                            `json:"added_at,omitempty"`
-		IssuerPubkey *string                           `json:"issuer_pubkey"`
-		Policy       *ListAdminBanlistSources200Policy `json:"policy,omitempty"`
-		Url          *string                           `json:"url,omitempty"`
+		AddedAt *int64 `json:"added_at,omitempty"`
+
+		// EntryCount Entries this source's last sync left. Capability `moderation.pages`.
+		EntryCount   *int64  `json:"entry_count,omitempty"`
+		IssuerPubkey *string `json:"issuer_pubkey"`
+
+		// Name The source hub's name from its `/info`, refreshed on each sync; null until a sync has reached it. Capability `moderation.pages`.
+		Name   *string                           `json:"name"`
+		Policy *ListAdminBanlistSources200Policy `json:"policy,omitempty"`
+		Url    *string                           `json:"url,omitempty"`
 	}
 }
 type ListAdminBanlistSources200Policy string
@@ -29733,6 +30073,27 @@ func (r DeleteAdminEmojiResponse) StatusCode() int {
 	return 0
 }
 
+type RenameAdminEmojiResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r RenameAdminEmojiResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenameAdminEmojiResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListAdminOutgoingWebhooksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -29975,6 +30336,9 @@ type ListAdminRecoveryPendingResponse struct {
 		OldPubkey        *string `json:"old_pubkey,omitempty"`
 		Reason           *string `json:"reason"`
 		Status           *string `json:"status,omitempty"`
+
+		// Threshold Attestations the old key's recovery contacts must give, the number `attestation_count` is measured against; 0 when the old key has no recovery settings. Capability `settings.readback`.
+		Threshold *int64 `json:"threshold,omitempty"`
 	}
 }
 
@@ -30040,14 +30404,17 @@ type ListAdminReportsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *[]struct {
-		ChannelId      *string `json:"channel_id,omitempty"`
-		Id             *string `json:"id,omitempty"`
-		MessageContent *string `json:"message_content"`
-		MessageId      *string `json:"message_id,omitempty"`
-		Reason         *string `json:"reason,omitempty"`
-		ReportedAt     *int64  `json:"reported_at,omitempty"`
-		ReporterPubkey *string `json:"reporter_pubkey,omitempty"`
-		Status         *string `json:"status,omitempty"`
+		ChannelId *string `json:"channel_id,omitempty"`
+		Id        *string `json:"id,omitempty"`
+
+		// MessageAuthorPubkey Who wrote the reported message. Capability `moderation.pages`.
+		MessageAuthorPubkey *string `json:"message_author_pubkey,omitempty"`
+		MessageContent      *string `json:"message_content"`
+		MessageId           *string `json:"message_id,omitempty"`
+		Reason              *string `json:"reason,omitempty"`
+		ReportedAt          *int64  `json:"reported_at,omitempty"`
+		ReporterPubkey      *string `json:"reporter_pubkey,omitempty"`
+		Status              *string `json:"status,omitempty"`
 	}
 }
 
@@ -30120,9 +30487,13 @@ type GetAdminSettingsBanlistResponse struct {
 		PublishBanlist *bool `json:"publish_banlist,omitempty"`
 		Sources        *[]struct {
 			AddedAt      *int64  `json:"added_at,omitempty"`
+			EntryCount   *int64  `json:"entry_count,omitempty"`
 			IssuerPubkey *string `json:"issuer_pubkey"`
-			Policy       *string `json:"policy,omitempty"`
-			Url          *string `json:"url,omitempty"`
+
+			// Name As in `GET /admin/banlist/sources`
+			Name   *string `json:"name"`
+			Policy *string `json:"policy,omitempty"`
+			Url    *string `json:"url,omitempty"`
 		} `json:"sources,omitempty"`
 	}
 }
@@ -30285,7 +30656,7 @@ func (r PatchAdminSettingsLobbyResponse) StatusCode() int {
 type GetLockdownSettingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *LockdownSettings
+	JSON200      *LockdownView
 }
 
 // Status returns HTTPResponse.Status
@@ -30330,8 +30701,10 @@ type GetAdminSettingsTagsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
-		Nsfw *bool     `json:"nsfw,omitempty"`
-		Tags *[]string `json:"tags,omitempty"`
+		// Emoji Optional emoji per tag, keyed by tag (`hub.tagemoji`).
+		Emoji *map[string]string `json:"emoji,omitempty"`
+		Nsfw  *bool              `json:"nsfw,omitempty"`
+		Tags  *[]string          `json:"tags,omitempty"`
 	}
 }
 
@@ -30354,6 +30727,11 @@ func (r GetAdminSettingsTagsResponse) StatusCode() int {
 type UpdateAdminSettingsTagsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *struct {
+		Emoji *map[string]string `json:"emoji,omitempty"`
+		Nsfw  *bool              `json:"nsfw,omitempty"`
+		Tags  *[]string          `json:"tags,omitempty"`
+	}
 }
 
 // Status returns HTTPResponse.Status
@@ -30805,6 +31183,7 @@ func (r JoinAllianceWithInviteResponse) StatusCode() int {
 type ListPendingAllianceInvitesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]PendingAllianceInvite
 }
 
 // Status returns HTTPResponse.Status
@@ -31759,8 +32138,11 @@ type ListBadgesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *[]struct {
-		AcceptedAt   *string `json:"accepted_at,omitempty"`
-		Id           *string `json:"id,omitempty"`
+		AcceptedAt *int64  `json:"accepted_at,omitempty"`
+		Id         *string `json:"id,omitempty"`
+
+		// IssuerName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
+		IssuerName   *string `json:"issuer_name"`
 		IssuerPubkey *string `json:"issuer_pubkey,omitempty"`
 		IssuerUrl    *string `json:"issuer_url,omitempty"`
 		Label        *string `json:"label,omitempty"`
@@ -31812,7 +32194,10 @@ type ListPendingBadgesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *[]struct {
-		CreatedAt     *string `json:"created_at,omitempty"`
+		CreatedAt *int64 `json:"created_at,omitempty"`
+
+		// FromHubName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
+		FromHubName   *string `json:"from_hub_name"`
 		FromHubPubkey *string `json:"from_hub_pubkey,omitempty"`
 		FromHubUrl    *string `json:"from_hub_url,omitempty"`
 		Id            *string `json:"id,omitempty"`
@@ -34766,28 +35151,6 @@ func (r PutHubLanguageResponse) StatusCode() int {
 	return 0
 }
 
-type PutHubDefaultLanguageResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *HubLanguages
-}
-
-// Status returns HTTPResponse.Status
-func (r PutHubDefaultLanguageResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r PutHubDefaultLanguageResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type DeleteHubLanguageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -34973,6 +35336,9 @@ type PutHubThemeResponse struct {
 	JSON200      *struct {
 		HasPreview bool   `json:"has_preview"`
 		Sha256     string `json:"sha256"`
+
+		// UploadedAt When the package was stored (RFC 3339, UTC; `hub.theme.uploadedat`)
+		UploadedAt *time.Time `json:"uploaded_at,omitempty"`
 	}
 }
 
@@ -35832,12 +36198,15 @@ type ListBanlistFlagsResponse struct {
 		Id *string `json:"id,omitempty"`
 
 		// ListedAt When the source listed them
-		ListedAt        *int64                     `json:"listed_at,omitempty"`
-		RaisedAt        *int64                     `json:"raised_at,omitempty"`
-		Reason          *string                    `json:"reason"`
-		SourceHubPubkey *string                    `json:"source_hub_pubkey,omitempty"`
-		Status          *ListBanlistFlags200Status `json:"status,omitempty"`
-		SubjectPubkey   *string                    `json:"subject_pubkey,omitempty"`
+		ListedAt        *int64  `json:"listed_at,omitempty"`
+		RaisedAt        *int64  `json:"raised_at,omitempty"`
+		Reason          *string `json:"reason"`
+		SourceHubPubkey *string `json:"source_hub_pubkey,omitempty"`
+
+		// SourceName The followed source's hub name, while it is followed and a sync has reached it. Capability `moderation.pages`.
+		SourceName    *string                    `json:"source_name"`
+		Status        *ListBanlistFlags200Status `json:"status,omitempty"`
+		SubjectPubkey *string                    `json:"subject_pubkey,omitempty"`
 	}
 }
 type ListBanlistFlags200Status string
@@ -37086,6 +37455,36 @@ func (r DeleteSoundboardSoundResponse) StatusCode() int {
 	return 0
 }
 
+type UpdateSoundboardSoundResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		CreatedAt  *int64  `json:"created_at,omitempty"`
+		DurationMs *int64  `json:"duration_ms,omitempty"`
+		Emoji      *string `json:"emoji"`
+		Id         *string `json:"id,omitempty"`
+		Name       *string `json:"name,omitempty"`
+		SizeBytes  *int64  `json:"size_bytes,omitempty"`
+		Uploader   *string `json:"uploader,omitempty"`
+	}
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateSoundboardSoundResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateSoundboardSoundResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetSoundboardSoundAudioResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37122,6 +37521,30 @@ func (r MarkSoundboardSoundPlayedResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r MarkSoundboardSoundPlayedResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetStickerPackLimitsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *struct {
+		StickersMaxFileBytes int64 `json:"stickers_max_file_bytes"`
+	}
+}
+
+// Status returns HTTPResponse.Status
+func (r GetStickerPackLimitsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetStickerPackLimitsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -37251,6 +37674,28 @@ func (r RemoveStickerFromPackResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r RemoveStickerFromPackResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type RenamePackStickerResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Sticker
+}
+
+// Status returns HTTPResponse.Status
+func (r RenamePackStickerResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RenamePackStickerResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -37467,9 +37912,23 @@ type GetUserProfileResponse struct {
 	HTTPResponse *http.Response
 	JSON200      *struct {
 		Avatar *string `json:"avatar"`
+
+		// Badges The member's active catalogue badges on this hub (an award whose certificate is neither revoked nor expired, of a badge an admin has not hidden), oldest award first. Behind the `badges.earned` capability; an older hub listed hub-to-hub badges here, which never matched a member.
 		Badges *[]struct {
-			Id    *string `json:"id,omitempty"`
+			// Hidden Only present, and true, on the holder's own read of a badge they hid from others. Everyone else's read omits hidden badges. Behind the `badges.hide` capability.
+			Hidden *bool `json:"hidden,omitempty"`
+
+			// Icon The badge's icon, when it has one.
+			Icon *string `json:"icon,omitempty"`
+
+			// Id The catalogue badge id (`GET /badges/defs`), stable across levels: the id `PATCH /me` `hidden_badges` names.
+			Id *string `json:"id,omitempty"`
+
+			// Label The name of the level held, else the badge's name.
 			Label *string `json:"label,omitempty"`
+
+			// ProgramPubkey The program that owns the badge, when a program made it.
+			ProgramPubkey *string `json:"program_pubkey,omitempty"`
 		} `json:"badges,omitempty"`
 
 		// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
@@ -38188,6 +38647,23 @@ func (c *ClientWithResponses) DeleteAdminEmojiWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseDeleteAdminEmojiResponse(rsp)
+}
+
+// RenameAdminEmojiWithBodyWithResponse request with arbitrary body returning *RenameAdminEmojiResponse
+func (c *ClientWithResponses) RenameAdminEmojiWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenameAdminEmojiResponse, error) {
+	rsp, err := c.RenameAdminEmojiWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameAdminEmojiResponse(rsp)
+}
+
+func (c *ClientWithResponses) RenameAdminEmojiWithResponse(ctx context.Context, id string, body RenameAdminEmojiJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameAdminEmojiResponse, error) {
+	rsp, err := c.RenameAdminEmoji(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenameAdminEmojiResponse(rsp)
 }
 
 // ListAdminOutgoingWebhooksWithResponse request returning *ListAdminOutgoingWebhooksResponse
@@ -40782,23 +41258,6 @@ func (c *ClientWithResponses) PutHubLanguageWithBodyWithResponse(ctx context.Con
 	return ParsePutHubLanguageResponse(rsp)
 }
 
-// PutHubDefaultLanguageWithBodyWithResponse request with arbitrary body returning *PutHubDefaultLanguageResponse
-func (c *ClientWithResponses) PutHubDefaultLanguageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutHubDefaultLanguageResponse, error) {
-	rsp, err := c.PutHubDefaultLanguageWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutHubDefaultLanguageResponse(rsp)
-}
-
-func (c *ClientWithResponses) PutHubDefaultLanguageWithResponse(ctx context.Context, body PutHubDefaultLanguageJSONRequestBody, reqEditors ...RequestEditorFn) (*PutHubDefaultLanguageResponse, error) {
-	rsp, err := c.PutHubDefaultLanguage(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutHubDefaultLanguageResponse(rsp)
-}
-
 // DeleteHubLanguageWithResponse request returning *DeleteHubLanguageResponse
 func (c *ClientWithResponses) DeleteHubLanguageWithResponse(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*DeleteHubLanguageResponse, error) {
 	rsp, err := c.DeleteHubLanguage(ctx, sha256, reqEditors...)
@@ -41986,6 +42445,23 @@ func (c *ClientWithResponses) DeleteSoundboardSoundWithResponse(ctx context.Cont
 	return ParseDeleteSoundboardSoundResponse(rsp)
 }
 
+// UpdateSoundboardSoundWithBodyWithResponse request with arbitrary body returning *UpdateSoundboardSoundResponse
+func (c *ClientWithResponses) UpdateSoundboardSoundWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSoundboardSoundResponse, error) {
+	rsp, err := c.UpdateSoundboardSoundWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSoundboardSoundResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdateSoundboardSoundWithResponse(ctx context.Context, id string, body UpdateSoundboardSoundJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSoundboardSoundResponse, error) {
+	rsp, err := c.UpdateSoundboardSound(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSoundboardSoundResponse(rsp)
+}
+
 // GetSoundboardSoundAudioWithResponse request returning *GetSoundboardSoundAudioResponse
 func (c *ClientWithResponses) GetSoundboardSoundAudioWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetSoundboardSoundAudioResponse, error) {
 	rsp, err := c.GetSoundboardSoundAudio(ctx, id, reqEditors...)
@@ -42010,6 +42486,15 @@ func (c *ClientWithResponses) MarkSoundboardSoundPlayedWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseMarkSoundboardSoundPlayedResponse(rsp)
+}
+
+// GetStickerPackLimitsWithResponse request returning *GetStickerPackLimitsResponse
+func (c *ClientWithResponses) GetStickerPackLimitsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetStickerPackLimitsResponse, error) {
+	rsp, err := c.GetStickerPackLimits(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetStickerPackLimitsResponse(rsp)
 }
 
 // ListStickerPacksWithResponse request returning *ListStickerPacksResponse
@@ -42088,6 +42573,23 @@ func (c *ClientWithResponses) RemoveStickerFromPackWithResponse(ctx context.Cont
 		return nil, err
 	}
 	return ParseRemoveStickerFromPackResponse(rsp)
+}
+
+// RenamePackStickerWithBodyWithResponse request with arbitrary body returning *RenamePackStickerResponse
+func (c *ClientWithResponses) RenamePackStickerWithBodyWithResponse(ctx context.Context, packId string, stickerId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RenamePackStickerResponse, error) {
+	rsp, err := c.RenamePackStickerWithBody(ctx, packId, stickerId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenamePackStickerResponse(rsp)
+}
+
+func (c *ClientWithResponses) RenamePackStickerWithResponse(ctx context.Context, packId string, stickerId string, body RenamePackStickerJSONRequestBody, reqEditors ...RequestEditorFn) (*RenamePackStickerResponse, error) {
+	rsp, err := c.RenamePackSticker(ctx, packId, stickerId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRenamePackStickerResponse(rsp)
 }
 
 // GetStickerWithResponse request returning *GetStickerResponse
@@ -42812,10 +43314,16 @@ func ParseListAdminBanlistSourcesResponse(rsp *http.Response) (*ListAdminBanlist
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []struct {
-			AddedAt      *int64                            `json:"added_at,omitempty"`
-			IssuerPubkey *string                           `json:"issuer_pubkey"`
-			Policy       *ListAdminBanlistSources200Policy `json:"policy,omitempty"`
-			Url          *string                           `json:"url,omitempty"`
+			AddedAt *int64 `json:"added_at,omitempty"`
+
+			// EntryCount Entries this source's last sync left. Capability `moderation.pages`.
+			EntryCount   *int64  `json:"entry_count,omitempty"`
+			IssuerPubkey *string `json:"issuer_pubkey"`
+
+			// Name The source hub's name from its `/info`, refreshed on each sync; null until a sync has reached it. Capability `moderation.pages`.
+			Name   *string                           `json:"name"`
+			Policy *ListAdminBanlistSources200Policy `json:"policy,omitempty"`
+			Url    *string                           `json:"url,omitempty"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -43148,6 +43656,22 @@ func ParseDeleteAdminEmojiResponse(rsp *http.Response) (*DeleteAdminEmojiRespons
 	return response, nil
 }
 
+// ParseRenameAdminEmojiResponse parses an HTTP response from a RenameAdminEmojiWithResponse call
+func ParseRenameAdminEmojiResponse(rsp *http.Response) (*RenameAdminEmojiResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenameAdminEmojiResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseListAdminOutgoingWebhooksResponse parses an HTTP response from a ListAdminOutgoingWebhooksWithResponse call
 func ParseListAdminOutgoingWebhooksResponse(rsp *http.Response) (*ListAdminOutgoingWebhooksResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43411,6 +43935,9 @@ func ParseListAdminRecoveryPendingResponse(rsp *http.Response) (*ListAdminRecove
 			OldPubkey        *string `json:"old_pubkey,omitempty"`
 			Reason           *string `json:"reason"`
 			Status           *string `json:"status,omitempty"`
+
+			// Threshold Attestations the old key's recovery contacts must give, the number `attestation_count` is measured against; 0 when the old key has no recovery settings. Capability `settings.readback`.
+			Threshold *int64 `json:"threshold,omitempty"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -43470,14 +43997,17 @@ func ParseListAdminReportsResponse(rsp *http.Response) (*ListAdminReportsRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []struct {
-			ChannelId      *string `json:"channel_id,omitempty"`
-			Id             *string `json:"id,omitempty"`
-			MessageContent *string `json:"message_content"`
-			MessageId      *string `json:"message_id,omitempty"`
-			Reason         *string `json:"reason,omitempty"`
-			ReportedAt     *int64  `json:"reported_at,omitempty"`
-			ReporterPubkey *string `json:"reporter_pubkey,omitempty"`
-			Status         *string `json:"status,omitempty"`
+			ChannelId *string `json:"channel_id,omitempty"`
+			Id        *string `json:"id,omitempty"`
+
+			// MessageAuthorPubkey Who wrote the reported message. Capability `moderation.pages`.
+			MessageAuthorPubkey *string `json:"message_author_pubkey,omitempty"`
+			MessageContent      *string `json:"message_content"`
+			MessageId           *string `json:"message_id,omitempty"`
+			Reason              *string `json:"reason,omitempty"`
+			ReportedAt          *int64  `json:"reported_at,omitempty"`
+			ReporterPubkey      *string `json:"reporter_pubkey,omitempty"`
+			Status              *string `json:"status,omitempty"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -43552,9 +44082,13 @@ func ParseGetAdminSettingsBanlistResponse(rsp *http.Response) (*GetAdminSettings
 			PublishBanlist *bool `json:"publish_banlist,omitempty"`
 			Sources        *[]struct {
 				AddedAt      *int64  `json:"added_at,omitempty"`
+				EntryCount   *int64  `json:"entry_count,omitempty"`
 				IssuerPubkey *string `json:"issuer_pubkey"`
-				Policy       *string `json:"policy,omitempty"`
-				Url          *string `json:"url,omitempty"`
+
+				// Name As in `GET /admin/banlist/sources`
+				Name   *string `json:"name"`
+				Policy *string `json:"policy,omitempty"`
+				Url    *string `json:"url,omitempty"`
 			} `json:"sources,omitempty"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -43699,7 +44233,7 @@ func ParseGetLockdownSettingsResponse(rsp *http.Response) (*GetLockdownSettingsR
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest LockdownSettings
+		var dest LockdownView
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -43752,8 +44286,10 @@ func ParseGetAdminSettingsTagsResponse(rsp *http.Response) (*GetAdminSettingsTag
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Nsfw *bool     `json:"nsfw,omitempty"`
-			Tags *[]string `json:"tags,omitempty"`
+			// Emoji Optional emoji per tag, keyed by tag (`hub.tagemoji`).
+			Emoji *map[string]string `json:"emoji,omitempty"`
+			Nsfw  *bool              `json:"nsfw,omitempty"`
+			Tags  *[]string          `json:"tags,omitempty"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -43776,6 +44312,20 @@ func ParseUpdateAdminSettingsTagsResponse(rsp *http.Response) (*UpdateAdminSetti
 	response := &UpdateAdminSettingsTagsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Emoji *map[string]string `json:"emoji,omitempty"`
+			Nsfw  *bool              `json:"nsfw,omitempty"`
+			Tags  *[]string          `json:"tags,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -44222,6 +44772,16 @@ func ParseListPendingAllianceInvitesResponse(rsp *http.Response) (*ListPendingAl
 	response := &ListPendingAllianceInvitesResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []PendingAllianceInvite
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -45134,8 +45694,11 @@ func ParseListBadgesResponse(rsp *http.Response) (*ListBadgesResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []struct {
-			AcceptedAt   *string `json:"accepted_at,omitempty"`
-			Id           *string `json:"id,omitempty"`
+			AcceptedAt *int64  `json:"accepted_at,omitempty"`
+			Id         *string `json:"id,omitempty"`
+
+			// IssuerName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
+			IssuerName   *string `json:"issuer_name"`
 			IssuerPubkey *string `json:"issuer_pubkey,omitempty"`
 			IssuerUrl    *string `json:"issuer_url,omitempty"`
 			Label        *string `json:"label,omitempty"`
@@ -45195,7 +45758,10 @@ func ParseListPendingBadgesResponse(rsp *http.Response) (*ListPendingBadgesRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []struct {
-			CreatedAt     *string `json:"created_at,omitempty"`
+			CreatedAt *int64 `json:"created_at,omitempty"`
+
+			// FromHubName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
+			FromHubName   *string `json:"from_hub_name"`
 			FromHubPubkey *string `json:"from_hub_pubkey,omitempty"`
 			FromHubUrl    *string `json:"from_hub_url,omitempty"`
 			Id            *string `json:"id,omitempty"`
@@ -47995,32 +48561,6 @@ func ParsePutHubLanguageResponse(rsp *http.Response) (*PutHubLanguageResponse, e
 	return response, nil
 }
 
-// ParsePutHubDefaultLanguageResponse parses an HTTP response from a PutHubDefaultLanguageWithResponse call
-func ParsePutHubDefaultLanguageResponse(rsp *http.Response) (*PutHubDefaultLanguageResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &PutHubDefaultLanguageResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest HubLanguages
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseDeleteHubLanguageResponse parses an HTTP response from a DeleteHubLanguageWithResponse call
 func ParseDeleteHubLanguageResponse(rsp *http.Response) (*DeleteHubLanguageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -48196,6 +48736,9 @@ func ParsePutHubThemeResponse(rsp *http.Response) (*PutHubThemeResponse, error) 
 		var dest struct {
 			HasPreview bool   `json:"has_preview"`
 			Sha256     string `json:"sha256"`
+
+			// UploadedAt When the package was stored (RFC 3339, UTC; `hub.theme.uploadedat`)
+			UploadedAt *time.Time `json:"uploaded_at,omitempty"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -48991,12 +49534,15 @@ func ParseListBanlistFlagsResponse(rsp *http.Response) (*ListBanlistFlagsRespons
 			Id *string `json:"id,omitempty"`
 
 			// ListedAt When the source listed them
-			ListedAt        *int64                     `json:"listed_at,omitempty"`
-			RaisedAt        *int64                     `json:"raised_at,omitempty"`
-			Reason          *string                    `json:"reason"`
-			SourceHubPubkey *string                    `json:"source_hub_pubkey,omitempty"`
-			Status          *ListBanlistFlags200Status `json:"status,omitempty"`
-			SubjectPubkey   *string                    `json:"subject_pubkey,omitempty"`
+			ListedAt        *int64  `json:"listed_at,omitempty"`
+			RaisedAt        *int64  `json:"raised_at,omitempty"`
+			Reason          *string `json:"reason"`
+			SourceHubPubkey *string `json:"source_hub_pubkey,omitempty"`
+
+			// SourceName The followed source's hub name, while it is followed and a sync has reached it. Capability `moderation.pages`.
+			SourceName    *string                    `json:"source_name"`
+			Status        *ListBanlistFlags200Status `json:"status,omitempty"`
+			SubjectPubkey *string                    `json:"subject_pubkey,omitempty"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -50211,6 +50757,40 @@ func ParseDeleteSoundboardSoundResponse(rsp *http.Response) (*DeleteSoundboardSo
 	return response, nil
 }
 
+// ParseUpdateSoundboardSoundResponse parses an HTTP response from a UpdateSoundboardSoundWithResponse call
+func ParseUpdateSoundboardSoundResponse(rsp *http.Response) (*UpdateSoundboardSoundResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateSoundboardSoundResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			CreatedAt  *int64  `json:"created_at,omitempty"`
+			DurationMs *int64  `json:"duration_ms,omitempty"`
+			Emoji      *string `json:"emoji"`
+			Id         *string `json:"id,omitempty"`
+			Name       *string `json:"name,omitempty"`
+			SizeBytes  *int64  `json:"size_bytes,omitempty"`
+			Uploader   *string `json:"uploader,omitempty"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetSoundboardSoundAudioResponse parses an HTTP response from a GetSoundboardSoundAudioWithResponse call
 func ParseGetSoundboardSoundAudioResponse(rsp *http.Response) (*GetSoundboardSoundAudioResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50238,6 +50818,34 @@ func ParseMarkSoundboardSoundPlayedResponse(rsp *http.Response) (*MarkSoundboard
 	response := &MarkSoundboardSoundPlayedResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetStickerPackLimitsResponse parses an HTTP response from a GetStickerPackLimitsWithResponse call
+func ParseGetStickerPackLimitsResponse(rsp *http.Response) (*GetStickerPackLimitsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetStickerPackLimitsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			StickersMaxFileBytes int64 `json:"stickers_max_file_bytes"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -50364,6 +50972,32 @@ func ParseRemoveStickerFromPackResponse(rsp *http.Response) (*RemoveStickerFromP
 	response := &RemoveStickerFromPackResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseRenamePackStickerResponse parses an HTTP response from a RenamePackStickerWithResponse call
+func ParseRenamePackStickerResponse(rsp *http.Response) (*RenamePackStickerResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RenamePackStickerResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Sticker
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -50572,9 +51206,23 @@ func ParseGetUserProfileResponse(rsp *http.Response) (*GetUserProfileResponse, e
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
 			Avatar *string `json:"avatar"`
+
+			// Badges The member's active catalogue badges on this hub (an award whose certificate is neither revoked nor expired, of a badge an admin has not hidden), oldest award first. Behind the `badges.earned` capability; an older hub listed hub-to-hub badges here, which never matched a member.
 			Badges *[]struct {
-				Id    *string `json:"id,omitempty"`
+				// Hidden Only present, and true, on the holder's own read of a badge they hid from others. Everyone else's read omits hidden badges. Behind the `badges.hide` capability.
+				Hidden *bool `json:"hidden,omitempty"`
+
+				// Icon The badge's icon, when it has one.
+				Icon *string `json:"icon,omitempty"`
+
+				// Id The catalogue badge id (`GET /badges/defs`), stable across levels: the id `PATCH /me` `hidden_badges` names.
+				Id *string `json:"id,omitempty"`
+
+				// Label The name of the level held, else the badge's name.
 				Label *string `json:"label,omitempty"`
+
+				// ProgramPubkey The program that owns the badge, when a program made it.
+				ProgramPubkey *string `json:"program_pubkey,omitempty"`
 			} `json:"badges,omitempty"`
 
 			// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
