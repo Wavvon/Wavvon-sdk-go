@@ -150,12 +150,48 @@ const (
 	SurveyQuestionAdminKindText    SurveyQuestionAdminKind = "text"
 )
 
-// Defines values for WidgetSettingsMode.
+// Defines values for WidgetLang.
 const (
-	WidgetSettingsModeCounts WidgetSettingsMode = "counts"
-	WidgetSettingsModeNames  WidgetSettingsMode = "names"
-	WidgetSettingsModeOff    WidgetSettingsMode = "off"
-	WidgetSettingsModeVoice  WidgetSettingsMode = "voice"
+	WidgetLangDe WidgetLang = "de"
+	WidgetLangEn WidgetLang = "en"
+	WidgetLangEs WidgetLang = "es"
+	WidgetLangIt WidgetLang = "it"
+)
+
+// Defines values for WidgetMode.
+const (
+	WidgetModeCounts WidgetMode = "counts"
+	WidgetModeNames  WidgetMode = "names"
+	WidgetModeVoice  WidgetMode = "voice"
+)
+
+// Defines values for WidgetTheme.
+const (
+	WidgetThemeAuto  WidgetTheme = "auto"
+	WidgetThemeDark  WidgetTheme = "dark"
+	WidgetThemeLight WidgetTheme = "light"
+)
+
+// Defines values for WidgetInputLang.
+const (
+	WidgetInputLangDe WidgetInputLang = "de"
+	WidgetInputLangEn WidgetInputLang = "en"
+	WidgetInputLangEs WidgetInputLang = "es"
+	WidgetInputLangIt WidgetInputLang = "it"
+)
+
+// Defines values for WidgetInputMode.
+const (
+	Counts WidgetInputMode = "counts"
+	Names  WidgetInputMode = "names"
+	Voice  WidgetInputMode = "voice"
+)
+
+// Defines values for WidgetInputTheme.
+const (
+	WidgetInputThemeAuto  WidgetInputTheme = "auto"
+	WidgetInputThemeDark  WidgetInputTheme = "dark"
+	WidgetInputThemeLight WidgetInputTheme = "light"
 )
 
 // Defines values for WornCrestKind.
@@ -266,12 +302,6 @@ const (
 	PutPushSubscriptionJSONBodyNotifyHubAll      PutPushSubscriptionJSONBodyNotifyHub = "all"
 	PutPushSubscriptionJSONBodyNotifyHubMentions PutPushSubscriptionJSONBodyNotifyHub = "mentions"
 	PutPushSubscriptionJSONBodyNotifyHubSilent   PutPushSubscriptionJSONBodyNotifyHub = "silent"
-)
-
-// Defines values for GetWidgetPageParamsTheme.
-const (
-	Dark  GetWidgetPageParamsTheme = "dark"
-	Light GetWidgetPageParamsTheme = "light"
 )
 
 // AdminApp One program as the admin page shows it (GET /admin/apps).
@@ -995,7 +1025,7 @@ type HubInfo struct {
 	// StreamLimits The most a screen share or camera may declare in `screen_share_start` (hubs advertising `screenshare.limits`). Each field is omitted when uncapped. Read-only on `/info` and `GET /hub/settings`; in `PATCH /hub` the object replaces all four, and a field left out or 0 clears it.
 	StreamLimits *StreamLimits `json:"stream_limits,omitempty"`
 
-	// Theme The hub default theme (`hub.theme`), present while one is set. The package is at `/hub/theme/{sha256}` and, when `has_preview`, its preview image at `/hub/theme/{sha256}/preview`.
+	// Theme The hub theme in use (`hub.theme`), present while one is in use. The package is at `/hub/theme/{sha256}` and, when `has_preview`, its preview image at `/hub/theme/{sha256}/preview`.
 	Theme *struct {
 		HasPreview bool `json:"has_preview"`
 
@@ -1034,6 +1064,27 @@ type HubLanguagePack struct {
 // HubLanguages defines model for HubLanguages.
 type HubLanguages struct {
 	Packs []HubLanguagePack `json:"packs"`
+}
+
+// HubTheme defines model for HubTheme.
+type HubTheme struct {
+	HasPreview bool `json:"has_preview"`
+
+	// Id Short URL-safe random id
+	Id string `json:"id"`
+
+	// InUse At most one theme is
+	InUse bool `json:"in_use"`
+
+	// Name The package manifest's name
+	Name string `json:"name"`
+
+	// Sha256 Hex SHA-256 of the package bytes
+	Sha256 string `json:"sha256"`
+
+	// UpdatedAt Moves when the package is replaced
+	UpdatedAt  time.Time `json:"updated_at"`
+	UploadedAt time.Time `json:"uploaded_at"`
 }
 
 // Invite defines model for Invite.
@@ -1541,16 +1592,82 @@ type WebhookSubscriptionDto struct {
 	Event    string    `json:"event"`
 }
 
-// WidgetData What the public widget shows. Never a public key; invisible members and members with `widget_hidden` are not counted.
+// Widget A saved widget, one full configuration.
+type Widget struct {
+	// Accent Button colour; null is the default amber `#d99a2b`.
+	Accent  *string `json:"accent"`
+	Avatars bool    `json:"avatars"`
+
+	// ButtonLabel Null uses the page's own word for Join.
+	ButtonLabel *string `json:"button_label"`
+
+	// CreatedAt Unix seconds.
+	CreatedAt int64 `json:"created_at"`
+	Height    int   `json:"height"`
+
+	// Id Ten URL-safe characters; the widget's public address is `/widget/{id}`.
+	Id string `json:"id"`
+
+	// InviteCode The invite the Join button opens; null shows no button.
+	InviteCode *string `json:"invite_code"`
+
+	// Lang Language of the page's own words.
+	Lang WidgetLang `json:"lang"`
+
+	// MaxNames Names listed before the page says "+N more".
+	MaxNames int `json:"max_names"`
+
+	// Mode The online count, names too, or names plus who is in which voice room. A widget that should not show is deleted.
+	Mode WidgetMode `json:"mode"`
+
+	// Name For the admin's list only.
+	Name string `json:"name"`
+
+	// ShowBanner The hub card's banner behind the header, if the hub has one.
+	ShowBanner bool `json:"show_banner"`
+
+	// Theme `auto` follows CSS `prefers-color-scheme`.
+	Theme WidgetTheme `json:"theme"`
+
+	// UpdatedAt Unix seconds.
+	UpdatedAt int64 `json:"updated_at"`
+
+	// VoiceRooms Null shows every room a plain member could see; otherwise only these channel ids, still filtered by that rule.
+	VoiceRooms *[]string `json:"voice_rooms"`
+
+	// Width Frame size the client's embed code uses.
+	Width int `json:"width"`
+}
+
+// WidgetLang Language of the page's own words.
+type WidgetLang string
+
+// WidgetMode The online count, names too, or names plus who is in which voice room. A widget that should not show is deleted.
+type WidgetMode string
+
+// WidgetTheme `auto` follows CSS `prefers-color-scheme`.
+type WidgetTheme string
+
+// WidgetData What a public widget shows. Never a public key; invisible members and members with `widget_hidden` are not counted.
 type WidgetData struct {
+	Accent string `json:"accent"`
+
+	// Banner The hub card's banner, when the widget shows it and the hub has one.
+	Banner      *string `json:"banner,omitempty"`
+	ButtonLabel *string `json:"button_label,omitempty"`
+
+	// Icon The hub icon, only when it is an inline image.
 	Icon      *string `json:"icon,omitempty"`
 	InviteUrl *string `json:"invite_url,omitempty"`
 
-	// Members In `names` and `voice` modes.
+	// Members In `names` and `voice` modes, at most `max_names`; `avatar` only when the widget shows avatars.
 	Members *[]struct {
 		Avatar *string `json:"avatar,omitempty"`
 		Name   string  `json:"name"`
 	} `json:"members,omitempty"`
+
+	// More Names left out beyond `max_names`; absent when none.
+	More        *int   `json:"more,omitempty"`
 	Name        string `json:"name"`
 	OnlineCount int    `json:"online_count"`
 
@@ -1561,17 +1678,37 @@ type WidgetData struct {
 	} `json:"voice,omitempty"`
 }
 
-// WidgetSettings defines model for WidgetSettings.
-type WidgetSettings struct {
-	// InviteCode The invite the widget's Join button opens; empty or absent for none
-	InviteCode *string `json:"invite_code"`
+// WidgetInput A widget's configuration. Replacing is total: a field left out takes its default. Unknown fields are refused with 422.
+type WidgetInput struct {
+	Accent      *string `json:"accent"`
+	Avatars     *bool   `json:"avatars,omitempty"`
+	ButtonLabel *string `json:"button_label"`
+	Height      *int    `json:"height,omitempty"`
 
-	// Mode off (default), the online count, names too, or names plus who is in which voice room
-	Mode WidgetSettingsMode `json:"mode"`
+	// InviteCode Letters, digits, `-` and `_`, at most 64; empty is none.
+	InviteCode *string          `json:"invite_code"`
+	Lang       *WidgetInputLang `json:"lang,omitempty"`
+	MaxNames   *int             `json:"max_names,omitempty"`
+	Mode       WidgetInputMode  `json:"mode"`
+
+	// Name Required to save; a preview needs none.
+	Name       *string           `json:"name,omitempty"`
+	ShowBanner *bool             `json:"show_banner,omitempty"`
+	Theme      *WidgetInputTheme `json:"theme,omitempty"`
+
+	// VoiceRooms Existing channel ids of this hub.
+	VoiceRooms *[]string `json:"voice_rooms"`
+	Width      *int      `json:"width,omitempty"`
 }
 
-// WidgetSettingsMode off (default), the online count, names too, or names plus who is in which voice room
-type WidgetSettingsMode string
+// WidgetInputLang defines model for WidgetInput.Lang.
+type WidgetInputLang string
+
+// WidgetInputMode defines model for WidgetInput.Mode.
+type WidgetInputMode string
+
+// WidgetInputTheme defines model for WidgetInput.Theme.
+type WidgetInputTheme string
 
 // WornCrest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
 type WornCrest struct {
@@ -3251,17 +3388,6 @@ type ExecuteWebhookJSONBody struct {
 	Username *string `json:"username,omitempty"`
 }
 
-// GetWidgetPageParams defines parameters for GetWidgetPage.
-type GetWidgetPageParams struct {
-	Theme *GetWidgetPageParamsTheme `form:"theme,omitempty" json:"theme,omitempty"`
-
-	// Lang Language of the page's own words (en, it, es, de; a region such as it-IT reads as its language). Anything else falls back to English.
-	Lang *string `form:"lang,omitempty" json:"lang,omitempty"`
-}
-
-// GetWidgetPageParamsTheme defines parameters for GetWidgetPage.
-type GetWidgetPageParamsTheme string
-
 // ConnectWebSocketParams defines parameters for ConnectWebSocket.
 type ConnectWebSocketParams struct {
 	// Ticket Single-use ticket from `POST /ws/ticket`, valid 30 seconds.
@@ -3361,14 +3487,20 @@ type PutLockdownSettingsJSONRequestBody = LockdownSettings
 // UpdateAdminSettingsTagsJSONRequestBody defines body for UpdateAdminSettingsTags for application/json ContentType.
 type UpdateAdminSettingsTagsJSONRequestBody UpdateAdminSettingsTagsJSONBody
 
-// PutWidgetSettingsJSONRequestBody defines body for PutWidgetSettings for application/json ContentType.
-type PutWidgetSettingsJSONRequestBody = WidgetSettings
-
 // SetAdminSurveyJSONRequestBody defines body for SetAdminSurvey for application/json ContentType.
 type SetAdminSurveyJSONRequestBody SetAdminSurveyJSONBody
 
 // CreateAdminWebhookJSONRequestBody defines body for CreateAdminWebhook for application/json ContentType.
 type CreateAdminWebhookJSONRequestBody CreateAdminWebhookJSONBody
+
+// CreateWidgetJSONRequestBody defines body for CreateWidget for application/json ContentType.
+type CreateWidgetJSONRequestBody = WidgetInput
+
+// PreviewWidgetJSONRequestBody defines body for PreviewWidget for application/json ContentType.
+type PreviewWidgetJSONRequestBody = WidgetInput
+
+// UpdateWidgetJSONRequestBody defines body for UpdateWidget for application/json ContentType.
+type UpdateWidgetJSONRequestBody = WidgetInput
 
 // CreateAllianceJSONRequestBody defines body for CreateAlliance for application/json ContentType.
 type CreateAllianceJSONRequestBody CreateAllianceJSONBody
@@ -4082,14 +4214,6 @@ type ClientInterface interface {
 
 	UpdateAdminSettingsTags(ctx context.Context, body UpdateAdminSettingsTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetWidgetSettings request
-	GetWidgetSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PutWidgetSettingsWithBody request with any body
-	PutWidgetSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	PutWidgetSettings(ctx context.Context, body PutWidgetSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListStoredStickers request
 	ListStoredStickers(ctx context.Context, params *ListStoredStickersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4132,6 +4256,27 @@ type ClientInterface interface {
 
 	// RegenerateAdminWebhook request
 	RegenerateAdminWebhook(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWidgets request
+	ListWidgets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWidgetWithBody request with any body
+	CreateWidgetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateWidget(ctx context.Context, body CreateWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewWidgetWithBody request with any body
+	PreviewWidgetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	PreviewWidget(ctx context.Context, body PreviewWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWidget request
+	DeleteWidget(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWidgetWithBody request with any body
+	UpdateWidgetWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateWidget(ctx context.Context, id string, body UpdateWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAlliances request
 	ListAlliances(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4815,17 +4960,29 @@ type ClientInterface interface {
 	// GetHubSettings request
 	GetHubSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteHubTheme request
-	DeleteHubTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// PutHubThemeWithBody request with any body
-	PutHubThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetHubTheme request
 	GetHubTheme(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHubThemePreview request
 	GetHubThemePreview(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListHubThemes request
+	ListHubThemes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateHubThemeWithBody request with any body
+	CreateHubThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteHubTheme request
+	DeleteHubTheme(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReplaceHubThemeWithBody request with any body
+	ReplaceHubThemeWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHubThemePackage request
+	GetHubThemePackage(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UseHubTheme request
+	UseHubTheme(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListIdentityDmBlocks request
 	ListIdentityDmBlocks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5047,9 +5204,6 @@ type ClientInterface interface {
 
 	SetProfile(ctx context.Context, pubkey string, body SetProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetPublicWidget request
-	GetPublicWidget(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// DeletePushSubscriptionWithBody request with any body
 	DeletePushSubscriptionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5265,7 +5419,7 @@ type ClientInterface interface {
 	ExecuteWebhook(ctx context.Context, id string, token string, body ExecuteWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetWidgetPage request
-	GetWidgetPage(ctx context.Context, params *GetWidgetPageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetWidgetPage(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ConnectWebSocket request
 	ConnectWebSocket(ctx context.Context, params *ConnectWebSocketParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6402,42 +6556,6 @@ func (c *Client) UpdateAdminSettingsTags(ctx context.Context, body UpdateAdminSe
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetWidgetSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetWidgetSettingsRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) PutWidgetSettingsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutWidgetSettingsRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) PutWidgetSettings(ctx context.Context, body PutWidgetSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutWidgetSettingsRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) ListStoredStickers(ctx context.Context, params *ListStoredStickersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListStoredStickersRequest(c.Server, params)
 	if err != nil {
@@ -6608,6 +6726,102 @@ func (c *Client) DeleteAdminWebhook(ctx context.Context, id string, reqEditors .
 
 func (c *Client) RegenerateAdminWebhook(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRegenerateAdminWebhookRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListWidgets(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWidgetsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateWidgetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWidgetRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateWidget(ctx context.Context, body CreateWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWidgetRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PreviewWidgetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewWidgetRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) PreviewWidget(ctx context.Context, body PreviewWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewWidgetRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteWidget(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWidgetRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateWidgetWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWidgetRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateWidget(ctx context.Context, id string, body UpdateWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWidgetRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9618,30 +9832,6 @@ func (c *Client) GetHubSettings(ctx context.Context, reqEditors ...RequestEditor
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeleteHubTheme(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteHubThemeRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) PutHubThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPutHubThemeRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) GetHubTheme(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHubThemeRequest(c.Server, sha256)
 	if err != nil {
@@ -9656,6 +9846,78 @@ func (c *Client) GetHubTheme(ctx context.Context, sha256 string, reqEditors ...R
 
 func (c *Client) GetHubThemePreview(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHubThemePreviewRequest(c.Server, sha256)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListHubThemes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListHubThemesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateHubThemeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateHubThemeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteHubTheme(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteHubThemeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReplaceHubThemeWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceHubThemeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetHubThemePackage(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHubThemePackageRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UseHubTheme(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUseHubThemeRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -10638,18 +10900,6 @@ func (c *Client) SetProfile(ctx context.Context, pubkey string, body SetProfileJ
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetPublicWidget(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetPublicWidgetRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) DeletePushSubscriptionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeletePushSubscriptionRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -11598,8 +11848,8 @@ func (c *Client) ExecuteWebhook(ctx context.Context, id string, token string, bo
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetWidgetPage(ctx context.Context, params *GetWidgetPageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetWidgetPageRequest(c.Server, params)
+func (c *Client) GetWidgetPage(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWidgetPageRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -14275,73 +14525,6 @@ func NewUpdateAdminSettingsTagsRequestWithBody(server string, contentType string
 	return req, nil
 }
 
-// NewGetWidgetSettingsRequest generates requests for GetWidgetSettings
-func NewGetWidgetSettingsRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/admin/settings/widget")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewPutWidgetSettingsRequest calls the generic PutWidgetSettings builder with application/json body
-func NewPutWidgetSettingsRequest(server string, body PutWidgetSettingsJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewPutWidgetSettingsRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewPutWidgetSettingsRequestWithBody generates requests for PutWidgetSettings with any type of body
-func NewPutWidgetSettingsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/admin/settings/widget")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("PUT", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewListStoredStickersRequest generates requests for ListStoredStickers
 func NewListStoredStickersRequest(server string, params *ListStoredStickersParams) (*http.Request, error) {
 	var err error
@@ -14966,6 +15149,194 @@ func NewRegenerateAdminWebhookRequest(server string, id string) (*http.Request, 
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListWidgetsRequest generates requests for ListWidgets
+func NewListWidgetsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/widgets")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateWidgetRequest calls the generic CreateWidget builder with application/json body
+func NewCreateWidgetRequest(server string, body CreateWidgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWidgetRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateWidgetRequestWithBody generates requests for CreateWidget with any type of body
+func NewCreateWidgetRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/widgets")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewWidgetRequest calls the generic PreviewWidget builder with application/json body
+func NewPreviewWidgetRequest(server string, body PreviewWidgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewWidgetRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPreviewWidgetRequestWithBody generates requests for PreviewWidget with any type of body
+func NewPreviewWidgetRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/widgets/preview")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteWidgetRequest generates requests for DeleteWidget
+func NewDeleteWidgetRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/widgets/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateWidgetRequest calls the generic UpdateWidget builder with application/json body
+func NewUpdateWidgetRequest(server string, id string, body UpdateWidgetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWidgetRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateWidgetRequestWithBody generates requests for UpdateWidget with any type of body
+func NewUpdateWidgetRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/widgets/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -22911,62 +23282,6 @@ func NewGetHubSettingsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewDeleteHubThemeRequest generates requests for DeleteHubTheme
-func NewDeleteHubThemeRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/hub/theme")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewPutHubThemeRequestWithBody generates requests for PutHubTheme with any type of body
-func NewPutHubThemeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/hub/theme")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("PUT", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewGetHubThemeRequest generates requests for GetHubTheme
 func NewGetHubThemeRequest(server string, sha256 string) (*http.Request, error) {
 	var err error
@@ -23028,6 +23343,200 @@ func NewGetHubThemePreviewRequest(server string, sha256 string) (*http.Request, 
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListHubThemesRequest generates requests for ListHubThemes
+func NewListHubThemesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hub/themes")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateHubThemeRequestWithBody generates requests for CreateHubTheme with any type of body
+func NewCreateHubThemeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hub/themes")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteHubThemeRequest generates requests for DeleteHubTheme
+func NewDeleteHubThemeRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hub/themes/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReplaceHubThemeRequestWithBody generates requests for ReplaceHubTheme with any type of body
+func NewReplaceHubThemeRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hub/themes/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetHubThemePackageRequest generates requests for GetHubThemePackage
+func NewGetHubThemePackageRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hub/themes/%s/package", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUseHubThemeRequest generates requests for UseHubTheme
+func NewUseHubThemeRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/hub/themes/%s/use", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -25329,33 +25838,6 @@ func NewSetProfileRequestWithBody(server string, pubkey string, contentType stri
 	return req, nil
 }
 
-// NewGetPublicWidgetRequest generates requests for GetPublicWidget
-func NewGetPublicWidgetRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/public/widget.json")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewDeletePushSubscriptionRequest calls the generic DeletePushSubscription builder with application/json body
 func NewDeletePushSubscriptionRequest(server string, body DeletePushSubscriptionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27561,15 +28043,22 @@ func NewExecuteWebhookRequestWithBody(server string, id string, token string, co
 }
 
 // NewGetWidgetPageRequest generates requests for GetWidgetPage
-func NewGetWidgetPageRequest(server string, params *GetWidgetPageParams) (*http.Request, error) {
+func NewGetWidgetPageRequest(server string, id string) (*http.Request, error) {
 	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/widget")
+	operationPath := fmt.Sprintf("/widget/%s", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -27577,44 +28066,6 @@ func NewGetWidgetPageRequest(server string, params *GetWidgetPageParams) (*http.
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
-	}
-
-	if params != nil {
-		queryValues := queryURL.Query()
-
-		if params.Theme != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "theme", runtime.ParamLocationQuery, *params.Theme); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Lang != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "lang", runtime.ParamLocationQuery, *params.Lang); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -28012,14 +28463,6 @@ type ClientWithResponsesInterface interface {
 
 	UpdateAdminSettingsTagsWithResponse(ctx context.Context, body UpdateAdminSettingsTagsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAdminSettingsTagsResponse, error)
 
-	// GetWidgetSettingsWithResponse request
-	GetWidgetSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWidgetSettingsResponse, error)
-
-	// PutWidgetSettingsWithBodyWithResponse request with any body
-	PutWidgetSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutWidgetSettingsResponse, error)
-
-	PutWidgetSettingsWithResponse(ctx context.Context, body PutWidgetSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutWidgetSettingsResponse, error)
-
 	// ListStoredStickersWithResponse request
 	ListStoredStickersWithResponse(ctx context.Context, params *ListStoredStickersParams, reqEditors ...RequestEditorFn) (*ListStoredStickersResponse, error)
 
@@ -28062,6 +28505,27 @@ type ClientWithResponsesInterface interface {
 
 	// RegenerateAdminWebhookWithResponse request
 	RegenerateAdminWebhookWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*RegenerateAdminWebhookResponse, error)
+
+	// ListWidgetsWithResponse request
+	ListWidgetsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWidgetsResponse, error)
+
+	// CreateWidgetWithBodyWithResponse request with any body
+	CreateWidgetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWidgetResponse, error)
+
+	CreateWidgetWithResponse(ctx context.Context, body CreateWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWidgetResponse, error)
+
+	// PreviewWidgetWithBodyWithResponse request with any body
+	PreviewWidgetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewWidgetResponse, error)
+
+	PreviewWidgetWithResponse(ctx context.Context, body PreviewWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewWidgetResponse, error)
+
+	// DeleteWidgetWithResponse request
+	DeleteWidgetWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteWidgetResponse, error)
+
+	// UpdateWidgetWithBodyWithResponse request with any body
+	UpdateWidgetWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWidgetResponse, error)
+
+	UpdateWidgetWithResponse(ctx context.Context, id string, body UpdateWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWidgetResponse, error)
 
 	// ListAlliancesWithResponse request
 	ListAlliancesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAlliancesResponse, error)
@@ -28745,17 +29209,29 @@ type ClientWithResponsesInterface interface {
 	// GetHubSettingsWithResponse request
 	GetHubSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHubSettingsResponse, error)
 
-	// DeleteHubThemeWithResponse request
-	DeleteHubThemeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteHubThemeResponse, error)
-
-	// PutHubThemeWithBodyWithResponse request with any body
-	PutHubThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutHubThemeResponse, error)
-
 	// GetHubThemeWithResponse request
 	GetHubThemeWithResponse(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*GetHubThemeResponse, error)
 
 	// GetHubThemePreviewWithResponse request
 	GetHubThemePreviewWithResponse(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*GetHubThemePreviewResponse, error)
+
+	// ListHubThemesWithResponse request
+	ListHubThemesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListHubThemesResponse, error)
+
+	// CreateHubThemeWithBodyWithResponse request with any body
+	CreateHubThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateHubThemeResponse, error)
+
+	// DeleteHubThemeWithResponse request
+	DeleteHubThemeWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteHubThemeResponse, error)
+
+	// ReplaceHubThemeWithBodyWithResponse request with any body
+	ReplaceHubThemeWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceHubThemeResponse, error)
+
+	// GetHubThemePackageWithResponse request
+	GetHubThemePackageWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetHubThemePackageResponse, error)
+
+	// UseHubThemeWithResponse request
+	UseHubThemeWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*UseHubThemeResponse, error)
 
 	// ListIdentityDmBlocksWithResponse request
 	ListIdentityDmBlocksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListIdentityDmBlocksResponse, error)
@@ -28977,9 +29453,6 @@ type ClientWithResponsesInterface interface {
 
 	SetProfileWithResponse(ctx context.Context, pubkey string, body SetProfileJSONRequestBody, reqEditors ...RequestEditorFn) (*SetProfileResponse, error)
 
-	// GetPublicWidgetWithResponse request
-	GetPublicWidgetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicWidgetResponse, error)
-
 	// DeletePushSubscriptionWithBodyWithResponse request with any body
 	DeletePushSubscriptionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeletePushSubscriptionResponse, error)
 
@@ -29195,7 +29668,7 @@ type ClientWithResponsesInterface interface {
 	ExecuteWebhookWithResponse(ctx context.Context, id string, token string, body ExecuteWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*ExecuteWebhookResponse, error)
 
 	// GetWidgetPageWithResponse request
-	GetWidgetPageWithResponse(ctx context.Context, params *GetWidgetPageParams, reqEditors ...RequestEditorFn) (*GetWidgetPageResponse, error)
+	GetWidgetPageWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetWidgetPageResponse, error)
 
 	// ConnectWebSocketWithResponse request
 	ConnectWebSocketWithResponse(ctx context.Context, params *ConnectWebSocketParams, reqEditors ...RequestEditorFn) (*ConnectWebSocketResponse, error)
@@ -30750,50 +31223,6 @@ func (r UpdateAdminSettingsTagsResponse) StatusCode() int {
 	return 0
 }
 
-type GetWidgetSettingsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *WidgetSettings
-}
-
-// Status returns HTTPResponse.Status
-func (r GetWidgetSettingsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetWidgetSettingsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type PutWidgetSettingsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *WidgetSettings
-}
-
-// Status returns HTTPResponse.Status
-func (r PutWidgetSettingsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r PutWidgetSettingsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type ListStoredStickersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31109,6 +31538,114 @@ func (r RegenerateAdminWebhookResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r RegenerateAdminWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListWidgetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]Widget
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWidgetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWidgetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreateWidgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *Widget
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWidgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWidgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type PreviewWidgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewWidgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewWidgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteWidgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWidgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWidgetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UpdateWidgetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Widget
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWidgetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWidgetResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -35309,55 +35846,6 @@ func (r GetHubSettingsResponse) StatusCode() int {
 	return 0
 }
 
-type DeleteHubThemeResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteHubThemeResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteHubThemeResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type PutHubThemeResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *struct {
-		HasPreview bool   `json:"has_preview"`
-		Sha256     string `json:"sha256"`
-
-		// UploadedAt When the package was stored (RFC 3339, UTC; `hub.theme.uploadedat`)
-		UploadedAt *time.Time `json:"uploaded_at,omitempty"`
-	}
-}
-
-// Status returns HTTPResponse.Status
-func (r PutHubThemeResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r PutHubThemeResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type GetHubThemeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35394,6 +35882,136 @@ func (r GetHubThemePreviewResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r GetHubThemePreviewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListHubThemesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]HubTheme
+}
+
+// Status returns HTTPResponse.Status
+func (r ListHubThemesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListHubThemesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreateHubThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *HubTheme
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateHubThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateHubThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteHubThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteHubThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteHubThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ReplaceHubThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *HubTheme
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceHubThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceHubThemeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetHubThemePackageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHubThemePackageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHubThemePackageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UseHubThemeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *HubTheme
+}
+
+// Status returns HTTPResponse.Status
+func (r UseHubThemeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UseHubThemeResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -36718,28 +37336,6 @@ func (r SetProfileResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r SetProfileResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type GetPublicWidgetResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *WidgetData
-}
-
-// Status returns HTTPResponse.Status
-func (r GetPublicWidgetResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetPublicWidgetResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -38108,6 +38704,7 @@ func (r ExecuteWebhookResponse) StatusCode() int {
 type GetWidgetPageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *WidgetData
 }
 
 // Status returns HTTPResponse.Status
@@ -38988,32 +39585,6 @@ func (c *ClientWithResponses) UpdateAdminSettingsTagsWithResponse(ctx context.Co
 	return ParseUpdateAdminSettingsTagsResponse(rsp)
 }
 
-// GetWidgetSettingsWithResponse request returning *GetWidgetSettingsResponse
-func (c *ClientWithResponses) GetWidgetSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetWidgetSettingsResponse, error) {
-	rsp, err := c.GetWidgetSettings(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetWidgetSettingsResponse(rsp)
-}
-
-// PutWidgetSettingsWithBodyWithResponse request with arbitrary body returning *PutWidgetSettingsResponse
-func (c *ClientWithResponses) PutWidgetSettingsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutWidgetSettingsResponse, error) {
-	rsp, err := c.PutWidgetSettingsWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutWidgetSettingsResponse(rsp)
-}
-
-func (c *ClientWithResponses) PutWidgetSettingsWithResponse(ctx context.Context, body PutWidgetSettingsJSONRequestBody, reqEditors ...RequestEditorFn) (*PutWidgetSettingsResponse, error) {
-	rsp, err := c.PutWidgetSettings(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutWidgetSettingsResponse(rsp)
-}
-
 // ListStoredStickersWithResponse request returning *ListStoredStickersResponse
 func (c *ClientWithResponses) ListStoredStickersWithResponse(ctx context.Context, params *ListStoredStickersParams, reqEditors ...RequestEditorFn) (*ListStoredStickersResponse, error) {
 	rsp, err := c.ListStoredStickers(ctx, params, reqEditors...)
@@ -39145,6 +39716,75 @@ func (c *ClientWithResponses) RegenerateAdminWebhookWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseRegenerateAdminWebhookResponse(rsp)
+}
+
+// ListWidgetsWithResponse request returning *ListWidgetsResponse
+func (c *ClientWithResponses) ListWidgetsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListWidgetsResponse, error) {
+	rsp, err := c.ListWidgets(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWidgetsResponse(rsp)
+}
+
+// CreateWidgetWithBodyWithResponse request with arbitrary body returning *CreateWidgetResponse
+func (c *ClientWithResponses) CreateWidgetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWidgetResponse, error) {
+	rsp, err := c.CreateWidgetWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWidgetResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateWidgetWithResponse(ctx context.Context, body CreateWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWidgetResponse, error) {
+	rsp, err := c.CreateWidget(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWidgetResponse(rsp)
+}
+
+// PreviewWidgetWithBodyWithResponse request with arbitrary body returning *PreviewWidgetResponse
+func (c *ClientWithResponses) PreviewWidgetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewWidgetResponse, error) {
+	rsp, err := c.PreviewWidgetWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewWidgetResponse(rsp)
+}
+
+func (c *ClientWithResponses) PreviewWidgetWithResponse(ctx context.Context, body PreviewWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewWidgetResponse, error) {
+	rsp, err := c.PreviewWidget(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewWidgetResponse(rsp)
+}
+
+// DeleteWidgetWithResponse request returning *DeleteWidgetResponse
+func (c *ClientWithResponses) DeleteWidgetWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteWidgetResponse, error) {
+	rsp, err := c.DeleteWidget(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWidgetResponse(rsp)
+}
+
+// UpdateWidgetWithBodyWithResponse request with arbitrary body returning *UpdateWidgetResponse
+func (c *ClientWithResponses) UpdateWidgetWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWidgetResponse, error) {
+	rsp, err := c.UpdateWidgetWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWidgetResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdateWidgetWithResponse(ctx context.Context, id string, body UpdateWidgetJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWidgetResponse, error) {
+	rsp, err := c.UpdateWidget(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWidgetResponse(rsp)
 }
 
 // ListAlliancesWithResponse request returning *ListAlliancesResponse
@@ -41329,24 +41969,6 @@ func (c *ClientWithResponses) GetHubSettingsWithResponse(ctx context.Context, re
 	return ParseGetHubSettingsResponse(rsp)
 }
 
-// DeleteHubThemeWithResponse request returning *DeleteHubThemeResponse
-func (c *ClientWithResponses) DeleteHubThemeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*DeleteHubThemeResponse, error) {
-	rsp, err := c.DeleteHubTheme(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteHubThemeResponse(rsp)
-}
-
-// PutHubThemeWithBodyWithResponse request with arbitrary body returning *PutHubThemeResponse
-func (c *ClientWithResponses) PutHubThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutHubThemeResponse, error) {
-	rsp, err := c.PutHubThemeWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParsePutHubThemeResponse(rsp)
-}
-
 // GetHubThemeWithResponse request returning *GetHubThemeResponse
 func (c *ClientWithResponses) GetHubThemeWithResponse(ctx context.Context, sha256 string, reqEditors ...RequestEditorFn) (*GetHubThemeResponse, error) {
 	rsp, err := c.GetHubTheme(ctx, sha256, reqEditors...)
@@ -41363,6 +41985,60 @@ func (c *ClientWithResponses) GetHubThemePreviewWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetHubThemePreviewResponse(rsp)
+}
+
+// ListHubThemesWithResponse request returning *ListHubThemesResponse
+func (c *ClientWithResponses) ListHubThemesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListHubThemesResponse, error) {
+	rsp, err := c.ListHubThemes(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListHubThemesResponse(rsp)
+}
+
+// CreateHubThemeWithBodyWithResponse request with arbitrary body returning *CreateHubThemeResponse
+func (c *ClientWithResponses) CreateHubThemeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateHubThemeResponse, error) {
+	rsp, err := c.CreateHubThemeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateHubThemeResponse(rsp)
+}
+
+// DeleteHubThemeWithResponse request returning *DeleteHubThemeResponse
+func (c *ClientWithResponses) DeleteHubThemeWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteHubThemeResponse, error) {
+	rsp, err := c.DeleteHubTheme(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteHubThemeResponse(rsp)
+}
+
+// ReplaceHubThemeWithBodyWithResponse request with arbitrary body returning *ReplaceHubThemeResponse
+func (c *ClientWithResponses) ReplaceHubThemeWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceHubThemeResponse, error) {
+	rsp, err := c.ReplaceHubThemeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceHubThemeResponse(rsp)
+}
+
+// GetHubThemePackageWithResponse request returning *GetHubThemePackageResponse
+func (c *ClientWithResponses) GetHubThemePackageWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetHubThemePackageResponse, error) {
+	rsp, err := c.GetHubThemePackage(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHubThemePackageResponse(rsp)
+}
+
+// UseHubThemeWithResponse request returning *UseHubThemeResponse
+func (c *ClientWithResponses) UseHubThemeWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*UseHubThemeResponse, error) {
+	rsp, err := c.UseHubTheme(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUseHubThemeResponse(rsp)
 }
 
 // ListIdentityDmBlocksWithResponse request returning *ListIdentityDmBlocksResponse
@@ -42071,15 +42747,6 @@ func (c *ClientWithResponses) SetProfileWithResponse(ctx context.Context, pubkey
 	return ParseSetProfileResponse(rsp)
 }
 
-// GetPublicWidgetWithResponse request returning *GetPublicWidgetResponse
-func (c *ClientWithResponses) GetPublicWidgetWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPublicWidgetResponse, error) {
-	rsp, err := c.GetPublicWidget(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetPublicWidgetResponse(rsp)
-}
-
 // DeletePushSubscriptionWithBodyWithResponse request with arbitrary body returning *DeletePushSubscriptionResponse
 func (c *ClientWithResponses) DeletePushSubscriptionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeletePushSubscriptionResponse, error) {
 	rsp, err := c.DeletePushSubscriptionWithBody(ctx, contentType, body, reqEditors...)
@@ -42769,8 +43436,8 @@ func (c *ClientWithResponses) ExecuteWebhookWithResponse(ctx context.Context, id
 }
 
 // GetWidgetPageWithResponse request returning *GetWidgetPageResponse
-func (c *ClientWithResponses) GetWidgetPageWithResponse(ctx context.Context, params *GetWidgetPageParams, reqEditors ...RequestEditorFn) (*GetWidgetPageResponse, error) {
-	rsp, err := c.GetWidgetPage(ctx, params, reqEditors...)
+func (c *ClientWithResponses) GetWidgetPageWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*GetWidgetPageResponse, error) {
+	rsp, err := c.GetWidgetPage(ctx, id, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -44331,58 +44998,6 @@ func ParseUpdateAdminSettingsTagsResponse(rsp *http.Response) (*UpdateAdminSetti
 	return response, nil
 }
 
-// ParseGetWidgetSettingsResponse parses an HTTP response from a GetWidgetSettingsWithResponse call
-func ParseGetWidgetSettingsResponse(rsp *http.Response) (*GetWidgetSettingsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetWidgetSettingsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest WidgetSettings
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParsePutWidgetSettingsResponse parses an HTTP response from a PutWidgetSettingsWithResponse call
-func ParsePutWidgetSettingsResponse(rsp *http.Response) (*PutWidgetSettingsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &PutWidgetSettingsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest WidgetSettings
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseListStoredStickersResponse parses an HTTP response from a ListStoredStickersWithResponse call
 func ParseListStoredStickersResponse(rsp *http.Response) (*ListStoredStickersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44683,6 +45298,116 @@ func ParseRegenerateAdminWebhookResponse(rsp *http.Response) (*RegenerateAdminWe
 			Id          string `json:"id"`
 			WebhookUrl  string `json:"webhook_url"`
 		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWidgetsResponse parses an HTTP response from a ListWidgetsWithResponse call
+func ParseListWidgetsResponse(rsp *http.Response) (*ListWidgetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWidgetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Widget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateWidgetResponse parses an HTTP response from a CreateWidgetWithResponse call
+func ParseCreateWidgetResponse(rsp *http.Response) (*CreateWidgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWidgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Widget
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewWidgetResponse parses an HTTP response from a PreviewWidgetWithResponse call
+func ParsePreviewWidgetResponse(rsp *http.Response) (*PreviewWidgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewWidgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWidgetResponse parses an HTTP response from a DeleteWidgetWithResponse call
+func ParseDeleteWidgetResponse(rsp *http.Response) (*DeleteWidgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWidgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseUpdateWidgetResponse parses an HTTP response from a UpdateWidgetWithResponse call
+func ParseUpdateWidgetResponse(rsp *http.Response) (*UpdateWidgetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWidgetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Widget
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48702,54 +49427,6 @@ func ParseGetHubSettingsResponse(rsp *http.Response) (*GetHubSettingsResponse, e
 	return response, nil
 }
 
-// ParseDeleteHubThemeResponse parses an HTTP response from a DeleteHubThemeWithResponse call
-func ParseDeleteHubThemeResponse(rsp *http.Response) (*DeleteHubThemeResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteHubThemeResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParsePutHubThemeResponse parses an HTTP response from a PutHubThemeWithResponse call
-func ParsePutHubThemeResponse(rsp *http.Response) (*PutHubThemeResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &PutHubThemeResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			HasPreview bool   `json:"has_preview"`
-			Sha256     string `json:"sha256"`
-
-			// UploadedAt When the package was stored (RFC 3339, UTC; `hub.theme.uploadedat`)
-			UploadedAt *time.Time `json:"uploaded_at,omitempty"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseGetHubThemeResponse parses an HTTP response from a GetHubThemeWithResponse call
 func ParseGetHubThemeResponse(rsp *http.Response) (*GetHubThemeResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -48777,6 +49454,142 @@ func ParseGetHubThemePreviewResponse(rsp *http.Response) (*GetHubThemePreviewRes
 	response := &GetHubThemePreviewResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseListHubThemesResponse parses an HTTP response from a ListHubThemesWithResponse call
+func ParseListHubThemesResponse(rsp *http.Response) (*ListHubThemesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListHubThemesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []HubTheme
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateHubThemeResponse parses an HTTP response from a CreateHubThemeWithResponse call
+func ParseCreateHubThemeResponse(rsp *http.Response) (*CreateHubThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateHubThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest HubTheme
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteHubThemeResponse parses an HTTP response from a DeleteHubThemeWithResponse call
+func ParseDeleteHubThemeResponse(rsp *http.Response) (*DeleteHubThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteHubThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseReplaceHubThemeResponse parses an HTTP response from a ReplaceHubThemeWithResponse call
+func ParseReplaceHubThemeResponse(rsp *http.Response) (*ReplaceHubThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceHubThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HubTheme
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetHubThemePackageResponse parses an HTTP response from a GetHubThemePackageWithResponse call
+func ParseGetHubThemePackageResponse(rsp *http.Response) (*GetHubThemePackageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHubThemePackageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseUseHubThemeResponse parses an HTTP response from a UseHubThemeWithResponse call
+func ParseUseHubThemeResponse(rsp *http.Response) (*UseHubThemeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UseHubThemeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HubTheme
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -49984,32 +50797,6 @@ func ParseSetProfileResponse(rsp *http.Response) (*SetProfileResponse, error) {
 	response := &SetProfileResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseGetPublicWidgetResponse parses an HTTP response from a GetPublicWidgetWithResponse call
-func ParseGetPublicWidgetResponse(rsp *http.Response) (*GetPublicWidgetResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetPublicWidgetResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest WidgetData
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
 	}
 
 	return response, nil
@@ -51389,6 +52176,19 @@ func ParseGetWidgetPageResponse(rsp *http.Response) (*GetWidgetPageResponse, err
 	response := &GetWidgetPageResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WidgetData
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case rsp.StatusCode == 200:
+		// Content-type (text/html) unsupported
+
 	}
 
 	return response, nil
