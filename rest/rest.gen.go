@@ -37982,11 +37982,17 @@ type ListNotificationsResponse struct {
 		// Kind Why it is addressed to the caller; one per message,
 		// the most personal reason. `role` and `everyone` need
 		// the capability `mentions.roles`.
-		Kind       ListNotifications200Kind `json:"kind"`
-		MessageId  string                   `json:"message_id"`
-		Read       bool                     `json:"read"`
-		Sender     string                   `json:"sender"`
-		SenderName *string                  `json:"sender_name"`
+		Kind      ListNotifications200Kind `json:"kind"`
+		MessageId string                   `json:"message_id"`
+		Read      bool                     `json:"read"`
+
+		// ReplyExcerpt The first 200 characters of the message this one answers; null when it is not a reply or that message is gone
+		ReplyExcerpt *string `json:"reply_excerpt"`
+
+		// RoleName For kind `role`, the name of the caller's role the message mentions, while the caller still holds it
+		RoleName   *string `json:"role_name"`
+		Sender     string  `json:"sender"`
+		SenderName *string `json:"sender_name"`
 	}
 }
 type ListNotifications200Kind string
@@ -51705,11 +51711,17 @@ func ParseListNotificationsResponse(rsp *http.Response) (*ListNotificationsRespo
 			// Kind Why it is addressed to the caller; one per message,
 			// the most personal reason. `role` and `everyone` need
 			// the capability `mentions.roles`.
-			Kind       ListNotifications200Kind `json:"kind"`
-			MessageId  string                   `json:"message_id"`
-			Read       bool                     `json:"read"`
-			Sender     string                   `json:"sender"`
-			SenderName *string                  `json:"sender_name"`
+			Kind      ListNotifications200Kind `json:"kind"`
+			MessageId string                   `json:"message_id"`
+			Read      bool                     `json:"read"`
+
+			// ReplyExcerpt The first 200 characters of the message this one answers; null when it is not a reply or that message is gone
+			ReplyExcerpt *string `json:"reply_excerpt"`
+
+			// RoleName For kind `role`, the name of the caller's role the message mentions, while the caller still holds it
+			RoleName   *string `json:"role_name"`
+			Sender     string  `json:"sender"`
+			SenderName *string `json:"sender_name"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
