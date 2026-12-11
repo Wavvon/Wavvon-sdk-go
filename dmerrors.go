@@ -70,10 +70,6 @@ var (
 	ErrDMNoSession = errors.New("wavvon: no ratchet session for this conversation")
 	// ErrDMTooManySkipped: more than 1000 skipped messages.
 	ErrDMTooManySkipped = errors.New("wavvon: more than 1000 skipped messages")
-	// ErrDMKeyNotFound: no sender key from that member at that version.
-	ErrDMKeyNotFound = errors.New("wavvon: no sender key from that member at that version")
-	// ErrDMChainAdvanced: the sender's chain was already advanced past this message.
-	ErrDMChainAdvanced = errors.New("wavvon: the sender's chain was already advanced past this message")
 )
 
 func dmErr(reason error, detail string) *DMError { return &DMError{Reason: reason, Detail: detail} }

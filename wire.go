@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"errors"
 	"sort"
-	"strconv"
 )
 
 // The signing bytes of the DM and DH-key envelopes (wire-format.md). Each is
@@ -23,8 +22,6 @@ func (b *wbuf) strs(v []string) {
 		b.str(s)
 	}
 }
-
-func dec(v uint32) string { return strconv.FormatUint(uint64(v), 10) }
 
 // DHKeyRecordSigningBytes is what a public key signs to publish its X25519 key.
 func DHKeyRecordSigningBytes(pubkey, dhPubkeyHex string) []byte {
@@ -54,51 +51,6 @@ func DREnvelopeSigningBytes(convID string, messageIndex, prevCount uint32, ciphe
 	b.u32(prevCount)
 	b.str(ciphertextHex)
 	b.str(dhPubkeyHex)
-	return b
-}
-
-// GroupDMEnvelopeSigningBytes is the signing input of a group envelope. The
-// integers are length-prefixed decimal strings, not raw integers.
-func GroupDMEnvelopeSigningBytes(convID string, senderKeyVersion, iteration uint32, ciphertextHex, nonceHex string) []byte {
-	b := wbuf("wavvon/group-dm-ciphertext/v1\x00")
-	b.str(convID)
-	b.str(dec(senderKeyVersion))
-	b.str(dec(iteration))
-	b.str(ciphertextHex)
-	b.str(nonceHex)
-	return b
-}
-
-// SenderKeyRecipient is one (recipient, wrapped key) pair of a sender-key
-// distribution.
-type SenderKeyRecipient struct {
-	PublicKey     string
-	WrappedKeyHex string
-}
-
-// SenderKeyDistSigningBytes is the signing input of a sender-key distribution.
-// Recipients are sorted by public key, so the order given does not matter.
-func SenderKeyDistSigningBytes(convID string, version uint32, recipients []SenderKeyRecipient) []byte {
-	sorted := append([]SenderKeyRecipient(nil), recipients...)
-	sort.SliceStable(sorted, func(i, j int) bool { return sorted[i].PublicKey < sorted[j].PublicKey })
-	b := wbuf("wavvon/group-key-dist/v1\x00")
-	b.str(convID)
-	b.str(dec(version))
-	for _, r := range sorted {
-		b.str(r.PublicKey)
-		b.str(r.WrappedKeyHex)
-	}
-	return b
-}
-
-// DMMemberChangeSigningBytes is what a group member signs to add members or leave.
-func DMMemberChangeSigningBytes(convID, actor string, added, removed []string, issuedAt uint64) []byte {
-	b := wbuf("wavvon/dm-member-change/v1\x00")
-	b.str(convID)
-	b.str(actor)
-	b.strs(added)
-	b.strs(removed)
-	b.u64(issuedAt)
 	return b
 }
 

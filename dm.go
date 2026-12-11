@@ -14,7 +14,7 @@ import (
 )
 
 // End-to-end encrypted DMs for a program (sdk-dm.md): 1:1 double ratchet (v2
-// send, v2 and v1 receive) and group sender keys. Nothing here ever falls
+// send, v2 and v1 receive); direct messages are 1:1 only. Nothing here ever falls
 // back to plaintext: that is the separate, explicit SendPlaintext.
 
 const (
@@ -33,7 +33,7 @@ type DMPlaintext struct {
 // Conversation is a DM conversation.
 type Conversation struct {
 	ID string `json:"id"`
-	// ConvType is "dm" for 1:1, "group" otherwise.
+	// ConvType is "dm": direct messages are 1:1 only.
 	ConvType string   `json:"conv_type"`
 	Members  []string `json:"members"`
 }
@@ -55,27 +55,10 @@ type DMMessage struct {
 	Err error
 }
 
-// SkippedMember is a group member who was not given a sender key.
-type SkippedMember struct {
-	PublicKey string
-	// Err is *RecipientHasNoKeyError, *DHKeyChangedError or *DHKeyUnsignedError.
-	Err error
-}
-
-// Distribution says who got a group sender key and who was skipped (no DH
-// key, a changed key). A skipped member cannot read messages under that key.
-type Distribution struct {
-	Version   uint32
-	Delivered []string
-	Skipped   []SkippedMember
-}
-
 // Sent is a message the hub accepted.
 type Sent struct {
 	ID        string
 	CreatedAt int64
-	// Distribution is set when this send created the group sender key first.
-	Distribution *Distribution
 }
 
 // MessagesPage selects a page of Messages.
@@ -302,17 +285,6 @@ func (s *drSession) skip(dh string, ck key32, from, to uint32) (key32, error) {
 	return ck, nil
 }
 
-type groupOwn struct {
-	Version   uint32 `json:"version"`
-	ChainKey  string `json:"chain_key"`
-	Iteration uint32 `json:"iteration"`
-}
-
-type groupPeer struct {
-	ChainKey  string `json:"chain_key"`
-	Iteration uint32 `json:"iteration"`
-}
-
 func getJSON[T any](s StateStore, key string) (*T, error) {
 	b, err := s.Get(key)
 	if err != nil || b == nil {
@@ -358,14 +330,7 @@ func verifyEnvelope(conv string, env envelope, sender string) error {
 		return bad
 	}
 	var signed []byte
-	if _, ok := env["sender_key_version"]; ok {
-		version, ok1 := env.u32("sender_key_version")
-		iteration, ok2 := env.u32("iteration")
-		if !ok1 || !ok2 {
-			return bad
-		}
-		signed = GroupDMEnvelopeSigningBytes(conv, version, iteration, env.text("ciphertext_hex"), env.text("nonce_hex"))
-	} else if v, _ := env["v"].(float64); v == 2 {
+	if v, _ := env["v"].(float64); v == 2 {
 		index, ok1 := env.u32("message_index")
 		prev, ok2 := env.u32("prev_count")
 		if !ok1 || !ok2 {
@@ -453,17 +418,25 @@ func (d *Dms) Conversations(ctx context.Context) ([]Conversation, error) {
 		}
 		out = append(out, page...)
 		if !paged || len(page) < 500 {
-			return out, nil
+			// Direct messages are 1:1 only: a group an older hub still holds
+			// is not listed.
+			direct := out[:0]
+			for _, c := range out {
+				if isDirect(&c) {
+					direct = append(direct, c)
+				}
+			}
+			return direct, nil
 		}
 	}
 }
 
-// CreateConversation creates a conversation with members (the others; the hub
-// adds the caller). A 1:1 with a member you already talk to is returned, not
+// CreateConversation creates a direct conversation with member (the hub adds
+// the caller). One with a member you already talk to is returned, not
 // duplicated.
-func (d *Dms) CreateConversation(ctx context.Context, members []string) (*Conversation, error) {
+func (d *Dms) CreateConversation(ctx context.Context, member string) (*Conversation, error) {
 	var conv Conversation
-	if err := d.c.jsonCall(ctx, http.MethodPost, "/conversations", nil, map[string]any{"members": members}, &conv); err != nil {
+	if err := d.c.jsonCall(ctx, http.MethodPost, "/conversations", nil, map[string]any{"members": []string{member}}, &conv); err != nil {
 		return nil, err
 	}
 	return &conv, nil
@@ -474,9 +447,9 @@ func (d *Dms) SendText(ctx context.Context, conv, text string) (*Sent, error) {
 	return d.Send(ctx, conv, DMPlaintext{Content: text})
 }
 
-// Send encrypts and sends: the double ratchet in a 1:1, the sender-key chain
-// in a group. It fails with *RecipientHasNoKeyError or *DHKeyChangedError
-// rather than ever sending in the clear.
+// Send encrypts with the double ratchet and sends. It fails with
+// *RecipientHasNoKeyError or *DHKeyChangedError rather than ever sending in
+// the clear.
 func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent, error) {
 	d.s.mu.Lock()
 	defer d.s.mu.Unlock()
@@ -488,24 +461,18 @@ func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent
 	if err != nil {
 		return nil, err
 	}
-	var (
-		body any
-		dist *Distribution
-	)
-	if c.ConvType == "dm" {
-		body, err = d.sealDR(ctx, c, plaintext)
-	} else {
-		body, dist, err = d.sealGroup(ctx, c, plaintext)
+	if !isDirect(c) {
+		return nil, dmErr(ErrDMMalformed, "not a direct conversation")
 	}
+	body, err := d.sealDR(ctx, c, plaintext)
 	if err != nil {
 		return nil, err
 	}
-	sent, err := d.postMessage(ctx, conv, body)
-	if err != nil {
-		return nil, err
-	}
-	sent.Distribution = dist
-	return sent, nil
+	return d.postMessage(ctx, conv, body)
+}
+
+func isDirect(c *Conversation) bool {
+	return c.ConvType == "dm" && len(c.Members) == 2
 }
 
 // SendPlaintext is the explicit, signed plaintext DM. Whether to ever call it
@@ -600,205 +567,19 @@ func (d *Dms) sealDR(ctx context.Context, c *Conversation, plaintext []byte) (an
 	}}, nil
 }
 
-func (d *Dms) sealGroup(ctx context.Context, c *Conversation, plaintext []byte) (any, *Distribution, error) {
-	ownKey := "group-own/" + c.ID
-	own, err := getJSON[groupOwn](d.c.store, ownKey)
-	if err != nil {
-		return nil, nil, err
-	}
-	var dist *Distribution
-	if own == nil {
-		if own, dist, err = d.newChain(ctx, c, 1); err != nil {
-			return nil, nil, err
-		}
-	}
-	iteration, version := own.Iteration, own.Version
-	chain, err := h32(own.ChainKey)
-	if err != nil {
-		return nil, nil, err
-	}
-	ct, nonce, next := groupMessageSeal(chain, iteration, plaintext)
-	own.ChainKey = hex.EncodeToString(next[:])
-	own.Iteration++
-	if err := putJSON(d.c.store, ownKey, own); err != nil {
-		return nil, nil, err
-	}
-	ctHex, nonceHex := hex.EncodeToString(ct), hex.EncodeToString(nonce[:])
-	sig := hex.EncodeToString(d.c.Identity.Sign(GroupDMEnvelopeSigningBytes(c.ID, version, iteration, ctHex, nonceHex)))
-	return map[string]any{"group_encrypted_envelope": map[string]any{
-		"sender_pubkey": d.me(), "conv_id": c.ID, "sender_key_version": version, "iteration": iteration,
-		"ciphertext_hex": ctHex, "nonce_hex": nonceHex, "signature_hex": sig,
-	}}, dist, nil
-}
-
-// newChain makes a fresh chain at version, distributes it to every other
-// member and stores it once the hub accepted the distribution.
-func (d *Dms) newChain(ctx context.Context, c *Conversation, version uint32) (*groupOwn, *Distribution, error) {
-	ck := randomKey()
-	own := &groupOwn{Version: version, ChainKey: hex.EncodeToString(ck[:])}
-	dist, err := d.distribute(ctx, c, own)
-	if err != nil {
-		return nil, nil, err
-	}
-	if err := putJSON(d.c.store, "group-own/"+c.ID, own); err != nil {
-		return nil, nil, err
-	}
-	return own, dist, nil
-}
-
-func (d *Dms) distribute(ctx context.Context, c *Conversation, own *groupOwn) (*Distribution, error) {
-	me := d.me()
-	myDH := d.c.Identity.dhSecret()
-	chain, err := h32(own.ChainKey)
-	if err != nil {
-		return nil, err
-	}
-	dist := &Distribution{Version: own.Version}
-	var blobs []map[string]any
-	var pairs []SenderKeyRecipient
-	for _, member := range c.Members {
-		if member == me {
-			continue
-		}
-		their, err := d.c.PeerDHKey(ctx, member)
-		if err != nil {
-			if perMessage(err) {
-				dist.Skipped = append(dist.Skipped, SkippedMember{PublicKey: member, Err: err})
-				continue
-			}
-			return nil, err
-		}
-		var nonce [12]byte
-		if _, err := rand.Read(nonce[:]); err != nil {
-			return nil, err
-		}
-		wrapped, err := groupKeyWrap(myDH, their, c.ID, chain, own.Iteration, nonce)
-		if err != nil {
-			return nil, cryptoErr(err)
-		}
-		w := hex.EncodeToString(wrapped)
-		blobs = append(blobs, map[string]any{
-			"recipient_pubkey": member, "wrapped_key_hex": w,
-			"wrap_nonce_hex": hex.EncodeToString(nonce[:]), "iteration": own.Iteration,
-		})
-		pairs = append(pairs, SenderKeyRecipient{PublicKey: member, WrappedKeyHex: w})
-		dist.Delivered = append(dist.Delivered, member)
-	}
-	if blobs == nil {
-		blobs = []map[string]any{}
-	}
-	sig := hex.EncodeToString(d.c.Identity.Sign(SenderKeyDistSigningBytes(c.ID, own.Version, pairs)))
-	err = d.c.jsonCall(ctx, http.MethodPut, "/conversations/"+url.PathEscape(c.ID)+"/sender-keys", nil, map[string]any{
-		"sender_key_version": own.Version, "recipients": blobs, "signature_hex": sig,
-	}, nil)
-	if err != nil {
-		return nil, err
-	}
-	return dist, nil
-}
-
-// RotateGroupKey makes a new sender key (version + 1) and re-distributes it
-// to the members now in the conversation, so someone who left cannot read what
-// follows. Earlier messages stay readable: peers keep a chain per version.
-func (d *Dms) RotateGroupKey(ctx context.Context, conv string) (*Distribution, error) {
-	d.s.mu.Lock()
-	defer d.s.mu.Unlock()
-	c, err := d.Conversation(ctx, conv)
-	if err != nil {
-		return nil, err
-	}
-	old, err := getJSON[groupOwn](d.c.store, "group-own/"+conv)
-	if err != nil {
-		return nil, err
-	}
-	version := uint32(1)
-	if old != nil {
-		version = old.Version + 1
-	}
-	_, dist, err := d.newChain(ctx, c, version)
-	return dist, err
-}
-
-// HandleEvent rotates the sender key on a dm_member_changed event when this
-// program has one for that conversation; it is a no-op (nil, nil) for every
-// other event. Call it with the events you read, or call RotateGroupKey
-// yourself.
-func (d *Dms) HandleEvent(ctx context.Context, ev Event) (*Distribution, error) {
-	changed, ok := ev.(*DMMemberChanged)
-	if !ok {
-		return nil, nil
-	}
-	own, err := getJSON[groupOwn](d.c.store, "group-own/"+changed.ConversationID)
-	if err != nil || own == nil {
-		return nil, err
-	}
-	return d.RotateGroupKey(ctx, changed.ConversationID)
-}
-
-// signedChange is the signed membership change the hub's
-// dms.group.signedmembers wants; nil on a hub without it.
-func (d *Dms) signedChange(ctx context.Context, conv string, added, removed []string) (map[string]any, error) {
-	ok, err := d.c.HasCapability(ctx, "dms.group.signedmembers")
-	if err != nil || !ok {
-		return nil, err
-	}
-	issuedAt := uint64(time.Now().Unix())
-	sig := d.c.Identity.Sign(DMMemberChangeSigningBytes(conv, d.me(), added, removed, issuedAt))
-	return map[string]any{"issued_at": issuedAt, "signature": hex.EncodeToString(sig)}, nil
-}
-
-// AddMembers adds members (one request each, as the hub takes them), then
-// rotates the sender key if this program holds one.
-func (d *Dms) AddMembers(ctx context.Context, conv string, members []string) error {
-	for _, m := range members {
-		body := map[string]any{"public_key": m}
-		signed, err := d.signedChange(ctx, conv, []string{m}, nil)
-		if err != nil {
-			return err
-		}
-		if signed != nil {
-			body["signed"] = signed
-		}
-		if err := d.c.jsonCall(ctx, http.MethodPost, "/conversations/"+url.PathEscape(conv)+"/members", nil, body, nil); err != nil {
-			return err
-		}
-	}
-	own, err := getJSON[groupOwn](d.c.store, "group-own/"+conv)
-	if err != nil || own == nil {
-		return err
-	}
-	_, err = d.RotateGroupKey(ctx, conv)
-	return err
-}
-
-// Leave leaves a group. The hub lets a member remove only themselves.
-func (d *Dms) Leave(ctx context.Context, conv string) error {
-	me := d.me()
-	signed, err := d.signedChange(ctx, conv, nil, []string{me})
-	if err != nil {
-		return err
-	}
-	var body any
-	if signed != nil {
-		body = signed
-	}
-	return d.c.jsonCall(ctx, http.MethodDelete, "/conversations/"+url.PathEscape(conv)+"/members/"+url.PathEscape(me), nil, body, nil)
-}
-
 // ---------------------------------------------------------------------------
 // Receiving
 // ---------------------------------------------------------------------------
 
 type dmRow struct {
-	ID                     string   `json:"id"`
-	ConversationID         string   `json:"conversation_id"`
-	Sender                 string   `json:"sender"`
-	SenderName             *string  `json:"sender_name"`
-	Content                *string  `json:"content"`
-	CreatedAt              int64    `json:"created_at"`
-	Attachments            []any    `json:"attachments"`
-	EncryptedEnvelope      envelope `json:"encrypted_envelope"`
-	GroupEncryptedEnvelope envelope `json:"group_encrypted_envelope"`
+	ID                string   `json:"id"`
+	ConversationID    string   `json:"conversation_id"`
+	Sender            string   `json:"sender"`
+	SenderName        *string  `json:"sender_name"`
+	Content           *string  `json:"content"`
+	CreatedAt         int64    `json:"created_at"`
+	Attachments       []any    `json:"attachments"`
+	EncryptedEnvelope envelope `json:"encrypted_envelope"`
 }
 
 // Messages reads a page of a conversation, each message decrypted. Transient
@@ -896,7 +677,7 @@ func (d *Dms) markSeen(id string) {
 func (d *Dms) readRow(ctx context.Context, conv string, row dmRow) (DMMessage, error) {
 	m := DMMessage{
 		ID: row.ID, ConversationID: row.ConversationID, Sender: row.Sender, SenderName: row.SenderName,
-		CreatedAt: row.CreatedAt, Encrypted: row.EncryptedEnvelope != nil || row.GroupEncryptedEnvelope != nil,
+		CreatedAt: row.CreatedAt, Encrypted: row.EncryptedEnvelope != nil,
 	}
 	plain, err := d.openRow(ctx, conv, row)
 	if err != nil && !perMessage(err) {
@@ -931,20 +712,6 @@ func (d *Dms) openRow(ctx context.Context, conv string, row dmRow) (DMPlaintext,
 		} else {
 			raw, err = d.openV1(conv, row.EncryptedEnvelope)
 		}
-		if err != nil {
-			return plain, err
-		}
-		if plain, err = parsePlaintext(raw); err != nil {
-			return plain, err
-		}
-	case row.GroupEncryptedEnvelope != nil:
-		if err := verifyEnvelope(conv, row.GroupEncryptedEnvelope, row.Sender); err != nil {
-			return plain, err
-		}
-		if row.Sender == d.me() {
-			return plain, dmErr(ErrDMOwnMessage, "")
-		}
-		raw, err := d.openGroup(ctx, conv, row.GroupEncryptedEnvelope, row.Sender)
 		if err != nil {
 			return plain, err
 		}
@@ -1029,97 +796,4 @@ func (d *Dms) openDR(ctx context.Context, conv string, env envelope, sender stri
 		return nil, err
 	}
 	return plain, nil
-}
-
-func (d *Dms) openGroup(ctx context.Context, conv string, env envelope, sender string) ([]byte, error) {
-	version, err := env.mustU32("sender_key_version")
-	if err != nil {
-		return nil, err
-	}
-	iteration, err := env.mustU32("iteration")
-	if err != nil {
-		return nil, err
-	}
-	key := fmt.Sprintf("group-peer/%s/%s/%d", conv, sender, version)
-	chain, err := getJSON[groupPeer](d.c.store, key)
-	if err != nil {
-		return nil, err
-	}
-	if chain == nil {
-		if err := d.refreshSenderKeys(ctx, conv); err != nil {
-			return nil, err
-		}
-		if chain, err = getJSON[groupPeer](d.c.store, key); err != nil {
-			return nil, err
-		}
-	}
-	if chain == nil {
-		return nil, dmErr(ErrDMKeyNotFound, fmt.Sprintf("%s at version %d", sender, version))
-	}
-	if chain.Iteration > iteration {
-		return nil, dmErr(ErrDMChainAdvanced, "")
-	}
-	ck, err := h32(chain.ChainKey)
-	if err != nil {
-		return nil, err
-	}
-	nonce, err := env.hexField("nonce_hex")
-	if err != nil {
-		return nil, err
-	}
-	ct, err := env.hexField("ciphertext_hex")
-	if err != nil {
-		return nil, err
-	}
-	out, err := groupMessageOpen(ck, chain.Iteration, iteration, nonce, ct)
-	if err != nil {
-		return nil, dmErr(ErrDMDecryptionFailed, "")
-	}
-	return out, nil
-}
-
-// refreshSenderKeys unwraps the sender keys the hub holds for this program and
-// stores the ones not held yet. A sender whose DH key is missing or changed is
-// skipped: its messages then report ErrDMKeyNotFound.
-func (d *Dms) refreshSenderKeys(ctx context.Context, conv string) error {
-	var entries []struct {
-		SenderPubkey     string `json:"sender_pubkey"`
-		SenderKeyVersion uint32 `json:"sender_key_version"`
-		WrappedKeyHex    string `json:"wrapped_key_hex"`
-		WrapNonceHex     string `json:"wrap_nonce_hex"`
-	}
-	if err := d.c.jsonCall(ctx, http.MethodGet, "/conversations/"+url.PathEscape(conv)+"/sender-keys", nil, nil, &entries); err != nil {
-		return err
-	}
-	myDH := d.c.Identity.dhSecret()
-	for _, e := range entries {
-		wrapped, err1 := hex.DecodeString(e.WrappedKeyHex)
-		nonce, err2 := hex.DecodeString(e.WrapNonceHex)
-		if err1 != nil || err2 != nil || e.SenderPubkey == "" {
-			continue
-		}
-		key := fmt.Sprintf("group-peer/%s/%s/%d", conv, e.SenderPubkey, e.SenderKeyVersion)
-		held, err := d.c.store.Get(key)
-		if err != nil {
-			return err
-		}
-		if held != nil {
-			continue
-		}
-		their, err := d.c.PeerDHKey(ctx, e.SenderPubkey)
-		if err != nil {
-			if perMessage(err) {
-				continue
-			}
-			return err
-		}
-		chain, iteration, err := groupKeyUnwrap(myDH, their, conv, nonce, wrapped)
-		if err != nil {
-			continue
-		}
-		if err := putJSON(d.c.store, key, groupPeer{ChainKey: hex.EncodeToString(chain[:]), Iteration: iteration}); err != nil {
-			return err
-		}
-	}
-	return nil
 }

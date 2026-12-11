@@ -82,8 +82,7 @@ type DMEvent struct {
 	Timestamp      int64   `json:"timestamp"`
 }
 
-// DMMemberChanged says members were added to or removed from a conversation.
-// Pass it to Dms.HandleEvent to rotate a group sender key.
+// DMMemberChanged says a direct conversation was created; both members get it.
 type DMMemberChanged struct {
 	ConversationID string   `json:"conversation_id"`
 	Added          []string `json:"added"`

@@ -60,9 +60,6 @@ func main() {
 		}
 		dm, ok := ev.(*wavvon.DMEvent)
 		if !ok {
-			if _, err := dms.HandleEvent(ctx, ev); err != nil {
-				log.Println("rotating a group key:", err)
-			}
 			continue
 		}
 		msgs, err := dms.Poll(ctx, dm.ConversationID)

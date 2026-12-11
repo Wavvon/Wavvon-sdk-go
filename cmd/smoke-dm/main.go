@@ -81,7 +81,7 @@ func run(ctx context.Context) error {
 	da, db := a.DMs(), b.DMs()
 
 	// C has published no key: encrypting to it is refused, never downgraded.
-	toC, err := da.CreateConversation(ctx, []string{c.Identity.PublicKey})
+	toC, err := da.CreateConversation(ctx, c.Identity.PublicKey)
 	if err != nil {
 		return err
 	}
@@ -94,7 +94,7 @@ func run(ctx context.Context) error {
 	}
 	fmt.Println("no DH key: refused, nothing sent")
 
-	conv, err := da.CreateConversation(ctx, []string{b.Identity.PublicKey})
+	conv, err := da.CreateConversation(ctx, b.Identity.PublicKey)
 	if err != nil {
 		return err
 	}
@@ -154,51 +154,6 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("history re-read lost messages: %d readable", readable)
 	}
 	fmt.Println("1:1 double ratchet: round trip, reply, ratchet step, re-read")
-
-	if _, err := c.PublishDHKey(ctx); err != nil {
-		return err
-	}
-	group, err := da.CreateConversation(ctx, []string{b.Identity.PublicKey, c.Identity.PublicKey})
-	if err != nil {
-		return err
-	}
-	sent, err := da.SendText(ctx, group.ID, "hello group")
-	if err != nil {
-		return err
-	}
-	if sent.Distribution == nil || len(sent.Distribution.Delivered) != 2 {
-		return fmt.Errorf("first group send must distribute to both: %+v", sent.Distribution)
-	}
-	for _, m := range []*wavvon.Client{b, c} {
-		got, err := m.DMs().Poll(ctx, group.ID)
-		if err != nil {
-			return err
-		}
-		t, err := texts(got, "")
-		if err != nil {
-			return err
-		}
-		if err := expect("group member reads", t, "hello group"); err != nil {
-			return err
-		}
-	}
-	if _, err := da.RotateGroupKey(ctx, group.ID); err != nil {
-		return err
-	}
-	if _, err := da.SendText(ctx, group.ID, "after rotation"); err != nil {
-		return err
-	}
-	if got, err = c.DMs().Poll(ctx, group.ID); err != nil {
-		return err
-	}
-	t, err := texts(got, "")
-	if err != nil {
-		return err
-	}
-	if err := expect("C reads after rotation", t, "after rotation"); err != nil {
-		return err
-	}
-	fmt.Println("group sender keys: distribute, read, rotate, read")
 
 	clear, err := da.SendPlaintext(ctx, conv.ID, "explicit plaintext")
 	if err != nil {

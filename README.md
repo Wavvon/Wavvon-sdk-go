@@ -97,7 +97,7 @@ A fuller one is [examples/echobot](examples/echobot/main.go).
 | Slash command and button webhooks | `DispatchHandler` (an `http.Handler`), `VerifyDispatch` |
 | Outgoing webhook receiver | `VerifyOutgoingWebhook` |
 | Mini-app host | `EventStream.AnnounceApp`, `DismissApp`, `SendMiniAppMessage` |
-| E2E encrypted DMs (1:1 double ratchet, group sender keys) | `Client.PublishDHKey`, `Client.DMs()` -> `*Dms` |
+| E2E encrypted DMs (1:1 only, double ratchet) | `Client.PublishDHKey`, `Client.DMs()` -> `*Dms` |
 | A voice room (E2E Opus, proximity) | `voice.Join` -> `*voice.Voice`: `Events`, `SendOpus`, `SendPCM` |
 | Peer DH keys, pinned on first use | `Client.PeerDHKey`, `AcceptDHKey`; state in `ClientOptions.Store` |
 
@@ -118,12 +118,12 @@ the separate, explicit `SendPlaintext`.
 ```go
 client.PublishDHKey(ctx)            // once per hub; without it nobody can encrypt to you
 dms := client.DMs()
-conv, _ := dms.CreateConversation(ctx, []string{peer})
-dms.SendText(ctx, conv.ID, "hello") // double ratchet in a 1:1, sender keys in a group
+conv, _ := dms.CreateConversation(ctx, peer)
+dms.SendText(ctx, conv.ID, "hello") // double ratchet
 msgs, _ := dms.Poll(ctx, conv.ID)   // after a *DMEvent; msg.Err is per message
 ```
 
-DH pins, ratchet sessions and group chains live in a `StateStore` (default: in
+DH pins and ratchet sessions live in a `StateStore` (default: in
 memory). Losing the ratchet leaves the conversations it belongs to unreadable,
 so a program that must survive restarts passes its own in `ClientOptions.Store`.
 A changed peer key is `*DHKeyChangedError` until the program calls
