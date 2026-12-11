@@ -793,20 +793,6 @@ type DmMessage struct {
 		SignerCert *map[string]interface{} `json:"signer_cert,omitempty"`
 		V          int                     `json:"v"`
 	} `json:"encrypted_envelope"`
-
-	// GroupEncryptedEnvelope Group sender-key envelope (docs/wire-format.md).
-	GroupEncryptedEnvelope *struct {
-		CiphertextHex    string `json:"ciphertext_hex"`
-		ConvId           string `json:"conv_id"`
-		Iteration        int    `json:"iteration"`
-		NonceHex         string `json:"nonce_hex"`
-		SenderKeyVersion int    `json:"sender_key_version"`
-		SenderPubkey     string `json:"sender_pubkey"`
-		SignatureHex     string `json:"signature_hex"`
-
-		// SignerCert Device subkey cert when a subkey signed. Omitted unless set.
-		SignerCert *map[string]interface{} `json:"signer_cert,omitempty"`
-	} `json:"group_encrypted_envelope"`
 	Id          string  `json:"id"`
 	IsEncrypted bool    `json:"is_encrypted"`
 	Sender      string  `json:"sender"`
@@ -874,18 +860,6 @@ type GameLaunchCard struct {
 	EntryUrl     string  `json:"entry_url"`
 	Name         string  `json:"name"`
 	ThumbnailUrl *string `json:"thumbnail_url,omitempty"`
-}
-
-// GroupEncryptedEnvelope defines model for GroupEncryptedEnvelope.
-type GroupEncryptedEnvelope struct {
-	CiphertextHex    string      `json:"ciphertext_hex"`
-	ConvId           string      `json:"conv_id"`
-	Iteration        int         `json:"iteration"`
-	NonceHex         string      `json:"nonce_hex"`
-	SenderKeyVersion int         `json:"sender_key_version"`
-	SenderPubkey     string      `json:"sender_pubkey"`
-	SignatureHex     string      `json:"signature_hex"`
-	SignerCert       *SubkeyCert `json:"signer_cert,omitempty"`
 }
 
 // HubEvent One envelope for live push, replay, polling and outgoing webhooks (docs/apps.md).
@@ -1442,24 +1416,6 @@ type SelectOption struct {
 	Description *string `json:"description,omitempty"`
 	Label       string  `json:"label"`
 	Value       string  `json:"value"`
-}
-
-// SenderKeyRecipientBlob defines model for SenderKeyRecipientBlob.
-type SenderKeyRecipientBlob struct {
-	Iteration       int    `json:"iteration"`
-	RecipientPubkey string `json:"recipient_pubkey"`
-	WrapNonceHex    string `json:"wrap_nonce_hex"`
-	WrappedKeyHex   string `json:"wrapped_key_hex"`
-}
-
-// SignedMemberChange The actor's signature over a group add or leave (wire-format.md, "Group DM member change"). Without it the change holds on this hub only; with it the hub carries the change to the other members' hubs. Only on a hub advertising `dms.group.signedmembers`.
-type SignedMemberChange struct {
-	// IssuedAt unix seconds
-	IssuedAt  int64  `json:"issued_at"`
-	Signature string `json:"signature"`
-
-	// SignerCert When the signing key is not the actor's own, the master-signed cert tying the two.
-	SignerCert *SubkeyCert `json:"signer_cert,omitempty"`
 }
 
 // Sticker A sticker this hub holds (stickers.md). `url` is relative to the hub that holds it, which is the only hub a reader fetches from.
@@ -2565,14 +2521,6 @@ type CreateConversationJSONBody struct {
 	Members       []string           `json:"members"`
 }
 
-// CreateConversationMemberJSONBody defines parameters for CreateConversationMember.
-type CreateConversationMemberJSONBody struct {
-	PublicKey string `json:"public_key"`
-
-	// Signed The actor's signature over a group add or leave (wire-format.md, "Group DM member change"). Without it the change holds on this hub only; with it the hub carries the change to the other members' hubs. Only on a hub advertising `dms.group.signedmembers`.
-	Signed *SignedMemberChange `json:"signed,omitempty"`
-}
-
 // ListConversationMessagesParams defines parameters for ListConversationMessages.
 type ListConversationMessagesParams struct {
 	// Limit Page size, clamped to 1..100.
@@ -2588,9 +2536,8 @@ type CreateConversationMessageJSONBody struct {
 	Content     *string       `json:"content,omitempty"`
 
 	// CreatedAt With a v2 plaintext_signature: the unix time the client signed, within five minutes of the hub's clock. The hub adopts it.
-	CreatedAt              *int64                  `json:"created_at,omitempty"`
-	EncryptedEnvelope      *EncryptedDmEnvelope    `json:"encrypted_envelope,omitempty"`
-	GroupEncryptedEnvelope *GroupEncryptedEnvelope `json:"group_encrypted_envelope,omitempty"`
+	CreatedAt         *int64               `json:"created_at,omitempty"`
+	EncryptedEnvelope *EncryptedDmEnvelope `json:"encrypted_envelope,omitempty"`
 
 	// MessageId With a v2 plaintext_signature: the id the client chose and signed. The hub adopts it. Required alongside a signature on a dms.plaintext.v2 hub.
 	MessageId *openapi_types.UUID `json:"message_id,omitempty"`
@@ -2600,18 +2547,6 @@ type CreateConversationMessageJSONBody struct {
 
 	// PlaintextSignerCert When the signing key is not the sender's canonical key: the master-signed cert tying the two. Only on a hub advertising `dms.plaintext.signercert`.
 	PlaintextSignerCert *SubkeyCert `json:"plaintext_signer_cert,omitempty"`
-}
-
-// SetConversationSenderKeysJSONBody defines parameters for SetConversationSenderKeys.
-type SetConversationSenderKeysJSONBody struct {
-	Recipients       []SenderKeyRecipientBlob `json:"recipients"`
-	SenderKeyVersion int                      `json:"sender_key_version"`
-
-	// SignatureHex Ed25519 signature over canonical bytes
-	SignatureHex string `json:"signature_hex"`
-
-	// SignerCert Present when a paired device's subkey signed the distribution. The signature is then checked against signer_cert.subkey_pubkey, and the cert's master against the authenticated session. Absent means the canonical key signed for itself.
-	SignerCert *SubkeyCert `json:"signer_cert,omitempty"`
 }
 
 // ListEventsParams defines parameters for ListEvents.
@@ -2738,35 +2673,19 @@ type ListFederationBadgeRevocationsParams struct {
 
 // CreateFederationDmJSONBody defines parameters for CreateFederationDm.
 type CreateFederationDmJSONBody struct {
-	Attachments            *[]Attachment           `json:"attachments,omitempty"`
-	Content                *string                 `json:"content,omitempty"`
-	ConvType               string                  `json:"conv_type"`
-	ConversationId         string                  `json:"conversation_id"`
-	CreatedAt              int64                   `json:"created_at"`
-	EncryptedEnvelope      *EncryptedDmEnvelope    `json:"encrypted_envelope,omitempty"`
-	GroupEncryptedEnvelope *GroupEncryptedEnvelope `json:"group_encrypted_envelope,omitempty"`
-	Members                []string                `json:"members"`
-	MessageId              string                  `json:"message_id"`
-	Mirror                 *bool                   `json:"mirror,omitempty"`
-	Sender                 string                  `json:"sender"`
-	SenderHubUrl           *string                 `json:"sender_hub_url,omitempty"`
-	Signature              *string                 `json:"signature,omitempty"`
-	SignerCert             *SubkeyCert             `json:"signer_cert,omitempty"`
-}
-
-// CreateFederationDmMemberChangeJSONBody defines parameters for CreateFederationDmMemberChange.
-type CreateFederationDmMemberChangeJSONBody struct {
-	Actor          string    `json:"actor"`
-	Added          *[]string `json:"added,omitempty"`
-	ConversationId string    `json:"conversation_id"`
-
-	// IssuedAt unix seconds
-	IssuedAt  int64     `json:"issued_at"`
-	Removed   *[]string `json:"removed,omitempty"`
-	Signature string    `json:"signature"`
-
-	// SignerCert When the signing key is not the actor's own, the master-signed cert tying the two.
-	SignerCert *SubkeyCert `json:"signer_cert,omitempty"`
+	Attachments       *[]Attachment        `json:"attachments,omitempty"`
+	Content           *string              `json:"content,omitempty"`
+	ConvType          string               `json:"conv_type"`
+	ConversationId    string               `json:"conversation_id"`
+	CreatedAt         int64                `json:"created_at"`
+	EncryptedEnvelope *EncryptedDmEnvelope `json:"encrypted_envelope,omitempty"`
+	Members           []string             `json:"members"`
+	MessageId         string               `json:"message_id"`
+	Mirror            *bool                `json:"mirror,omitempty"`
+	Sender            string               `json:"sender"`
+	SenderHubUrl      *string              `json:"sender_hub_url,omitempty"`
+	Signature         *string              `json:"signature,omitempty"`
+	SignerCert        *SubkeyCert          `json:"signer_cert,omitempty"`
 }
 
 // CreateFederationForumChannelPostJSONBody defines parameters for CreateFederationForumChannelPost.
@@ -3672,17 +3591,8 @@ type CreateChannelVoiceMuteJSONRequestBody CreateChannelVoiceMuteJSONBody
 // CreateConversationJSONRequestBody defines body for CreateConversation for application/json ContentType.
 type CreateConversationJSONRequestBody CreateConversationJSONBody
 
-// CreateConversationMemberJSONRequestBody defines body for CreateConversationMember for application/json ContentType.
-type CreateConversationMemberJSONRequestBody CreateConversationMemberJSONBody
-
-// DeleteConversationMemberJSONRequestBody defines body for DeleteConversationMember for application/json ContentType.
-type DeleteConversationMemberJSONRequestBody = SignedMemberChange
-
 // CreateConversationMessageJSONRequestBody defines body for CreateConversationMessage for application/json ContentType.
 type CreateConversationMessageJSONRequestBody CreateConversationMessageJSONBody
-
-// SetConversationSenderKeysJSONRequestBody defines body for SetConversationSenderKeys for application/json ContentType.
-type SetConversationSenderKeysJSONRequestBody SetConversationSenderKeysJSONBody
 
 // CreateEventJSONRequestBody defines body for CreateEvent for application/json ContentType.
 type CreateEventJSONRequestBody CreateEventJSONBody
@@ -3719,9 +3629,6 @@ type CreateFederationBadgeOfferJSONRequestBody CreateFederationBadgeOfferJSONBod
 
 // CreateFederationDmJSONRequestBody defines body for CreateFederationDm for application/json ContentType.
 type CreateFederationDmJSONRequestBody CreateFederationDmJSONBody
-
-// CreateFederationDmMemberChangeJSONRequestBody defines body for CreateFederationDmMemberChange for application/json ContentType.
-type CreateFederationDmMemberChangeJSONRequestBody CreateFederationDmMemberChangeJSONBody
 
 // CreateFederationForumChannelPostJSONRequestBody defines body for CreateFederationForumChannelPost for application/json ContentType.
 type CreateFederationForumChannelPostJSONRequestBody CreateFederationForumChannelPostJSONBody
@@ -4784,16 +4691,6 @@ type ClientInterface interface {
 	// GetConversation request
 	GetConversation(ctx context.Context, conversationId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateConversationMemberWithBody request with any body
-	CreateConversationMemberWithBody(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateConversationMember(ctx context.Context, conversationId string, body CreateConversationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteConversationMemberWithBody request with any body
-	DeleteConversationMemberWithBody(ctx context.Context, conversationId string, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	DeleteConversationMember(ctx context.Context, conversationId string, pubkey string, body DeleteConversationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListConversationMessages request
 	ListConversationMessages(ctx context.Context, conversationId string, params *ListConversationMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4801,14 +4698,6 @@ type ClientInterface interface {
 	CreateConversationMessageWithBody(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateConversationMessage(ctx context.Context, conversationId string, body CreateConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListConversationSenderKeys request
-	ListConversationSenderKeys(ctx context.Context, conversationId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetConversationSenderKeysWithBody request with any body
-	SetConversationSenderKeysWithBody(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	SetConversationSenderKeys(ctx context.Context, conversationId string, body SetConversationSenderKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCrest request
 	GetCrest(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4914,11 +4803,6 @@ type ClientInterface interface {
 	CreateFederationDmWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateFederationDm(ctx context.Context, body CreateFederationDmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateFederationDmMemberChangeWithBody request with any body
-	CreateFederationDmMemberChangeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateFederationDmMemberChange(ctx context.Context, body CreateFederationDmMemberChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateFederationForumChannelPostWithBody request with any body
 	CreateFederationForumChannelPostWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8894,54 +8778,6 @@ func (c *Client) GetConversation(ctx context.Context, conversationId string, req
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateConversationMemberWithBody(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateConversationMemberRequestWithBody(c.Server, conversationId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateConversationMember(ctx context.Context, conversationId string, body CreateConversationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateConversationMemberRequest(c.Server, conversationId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteConversationMemberWithBody(ctx context.Context, conversationId string, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteConversationMemberRequestWithBody(c.Server, conversationId, pubkey, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteConversationMember(ctx context.Context, conversationId string, pubkey string, body DeleteConversationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteConversationMemberRequest(c.Server, conversationId, pubkey, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) ListConversationMessages(ctx context.Context, conversationId string, params *ListConversationMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListConversationMessagesRequest(c.Server, conversationId, params)
 	if err != nil {
@@ -8968,42 +8804,6 @@ func (c *Client) CreateConversationMessageWithBody(ctx context.Context, conversa
 
 func (c *Client) CreateConversationMessage(ctx context.Context, conversationId string, body CreateConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateConversationMessageRequest(c.Server, conversationId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListConversationSenderKeys(ctx context.Context, conversationId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListConversationSenderKeysRequest(c.Server, conversationId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) SetConversationSenderKeysWithBody(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetConversationSenderKeysRequestWithBody(c.Server, conversationId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) SetConversationSenderKeys(ctx context.Context, conversationId string, body SetConversationSenderKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetConversationSenderKeysRequest(c.Server, conversationId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9472,30 +9272,6 @@ func (c *Client) CreateFederationDmWithBody(ctx context.Context, contentType str
 
 func (c *Client) CreateFederationDm(ctx context.Context, body CreateFederationDmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateFederationDmRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationDmMemberChangeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationDmMemberChangeRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationDmMemberChange(ctx context.Context, body CreateFederationDmMemberChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationDmMemberChangeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21152,107 +20928,6 @@ func NewGetConversationRequest(server string, conversationId string) (*http.Requ
 	return req, nil
 }
 
-// NewCreateConversationMemberRequest calls the generic CreateConversationMember builder with application/json body
-func NewCreateConversationMemberRequest(server string, conversationId string, body CreateConversationMemberJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateConversationMemberRequestWithBody(server, conversationId, "application/json", bodyReader)
-}
-
-// NewCreateConversationMemberRequestWithBody generates requests for CreateConversationMember with any type of body
-func NewCreateConversationMemberRequestWithBody(server string, conversationId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "conversation_id", runtime.ParamLocationPath, conversationId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/conversations/%s/members", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteConversationMemberRequest calls the generic DeleteConversationMember builder with application/json body
-func NewDeleteConversationMemberRequest(server string, conversationId string, pubkey string, body DeleteConversationMemberJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewDeleteConversationMemberRequestWithBody(server, conversationId, pubkey, "application/json", bodyReader)
-}
-
-// NewDeleteConversationMemberRequestWithBody generates requests for DeleteConversationMember with any type of body
-func NewDeleteConversationMemberRequestWithBody(server string, conversationId string, pubkey string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "conversation_id", runtime.ParamLocationPath, conversationId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/conversations/%s/members/%s", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewListConversationMessagesRequest generates requests for ListConversationMessages
 func NewListConversationMessagesRequest(server string, conversationId string, params *ListConversationMessagesParams) (*http.Request, error) {
 	var err error
@@ -21363,87 +21038,6 @@ func NewCreateConversationMessageRequestWithBody(server string, conversationId s
 	}
 
 	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewListConversationSenderKeysRequest generates requests for ListConversationSenderKeys
-func NewListConversationSenderKeysRequest(server string, conversationId string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "conversation_id", runtime.ParamLocationPath, conversationId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/conversations/%s/sender-keys", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewSetConversationSenderKeysRequest calls the generic SetConversationSenderKeys builder with application/json body
-func NewSetConversationSenderKeysRequest(server string, conversationId string, body SetConversationSenderKeysJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSetConversationSenderKeysRequestWithBody(server, conversationId, "application/json", bodyReader)
-}
-
-// NewSetConversationSenderKeysRequestWithBody generates requests for SetConversationSenderKeys with any type of body
-func NewSetConversationSenderKeysRequestWithBody(server string, conversationId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "conversation_id", runtime.ParamLocationPath, conversationId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/conversations/%s/sender-keys", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("PUT", queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -22525,46 +22119,6 @@ func NewCreateFederationDmRequestWithBody(server string, contentType string, bod
 	}
 
 	operationPath := fmt.Sprintf("/federation/dm")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewCreateFederationDmMemberChangeRequest calls the generic CreateFederationDmMemberChange builder with application/json body
-func NewCreateFederationDmMemberChangeRequest(server string, body CreateFederationDmMemberChangeJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateFederationDmMemberChangeRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewCreateFederationDmMemberChangeRequestWithBody generates requests for CreateFederationDmMemberChange with any type of body
-func NewCreateFederationDmMemberChangeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/dm-member-change")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -29650,16 +29204,6 @@ type ClientWithResponsesInterface interface {
 	// GetConversationWithResponse request
 	GetConversationWithResponse(ctx context.Context, conversationId string, reqEditors ...RequestEditorFn) (*GetConversationResponse, error)
 
-	// CreateConversationMemberWithBodyWithResponse request with any body
-	CreateConversationMemberWithBodyWithResponse(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateConversationMemberResponse, error)
-
-	CreateConversationMemberWithResponse(ctx context.Context, conversationId string, body CreateConversationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateConversationMemberResponse, error)
-
-	// DeleteConversationMemberWithBodyWithResponse request with any body
-	DeleteConversationMemberWithBodyWithResponse(ctx context.Context, conversationId string, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteConversationMemberResponse, error)
-
-	DeleteConversationMemberWithResponse(ctx context.Context, conversationId string, pubkey string, body DeleteConversationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteConversationMemberResponse, error)
-
 	// ListConversationMessagesWithResponse request
 	ListConversationMessagesWithResponse(ctx context.Context, conversationId string, params *ListConversationMessagesParams, reqEditors ...RequestEditorFn) (*ListConversationMessagesResponse, error)
 
@@ -29667,14 +29211,6 @@ type ClientWithResponsesInterface interface {
 	CreateConversationMessageWithBodyWithResponse(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateConversationMessageResponse, error)
 
 	CreateConversationMessageWithResponse(ctx context.Context, conversationId string, body CreateConversationMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateConversationMessageResponse, error)
-
-	// ListConversationSenderKeysWithResponse request
-	ListConversationSenderKeysWithResponse(ctx context.Context, conversationId string, reqEditors ...RequestEditorFn) (*ListConversationSenderKeysResponse, error)
-
-	// SetConversationSenderKeysWithBodyWithResponse request with any body
-	SetConversationSenderKeysWithBodyWithResponse(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetConversationSenderKeysResponse, error)
-
-	SetConversationSenderKeysWithResponse(ctx context.Context, conversationId string, body SetConversationSenderKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*SetConversationSenderKeysResponse, error)
 
 	// GetCrestWithResponse request
 	GetCrestWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetCrestResponse, error)
@@ -29780,11 +29316,6 @@ type ClientWithResponsesInterface interface {
 	CreateFederationDmWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationDmResponse, error)
 
 	CreateFederationDmWithResponse(ctx context.Context, body CreateFederationDmJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationDmResponse, error)
-
-	// CreateFederationDmMemberChangeWithBodyWithResponse request with any body
-	CreateFederationDmMemberChangeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationDmMemberChangeResponse, error)
-
-	CreateFederationDmMemberChangeWithResponse(ctx context.Context, body CreateFederationDmMemberChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationDmMemberChangeResponse, error)
 
 	// CreateFederationForumChannelPostWithBodyWithResponse request with any body
 	CreateFederationForumChannelPostWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostResponse, error)
@@ -35185,48 +34716,6 @@ func (r GetConversationResponse) StatusCode() int {
 	return 0
 }
 
-type CreateConversationMemberResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateConversationMemberResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateConversationMemberResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteConversationMemberResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteConversationMemberResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteConversationMemberResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type ListConversationMessagesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35265,56 +34754,6 @@ func (r CreateConversationMessageResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r CreateConversationMessageResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type ListConversationSenderKeysResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		CreatedAt        *int64  `json:"created_at,omitempty"`
-		Iteration        *int64  `json:"iteration,omitempty"`
-		SenderKeyVersion *int64  `json:"sender_key_version,omitempty"`
-		SenderPubkey     *string `json:"sender_pubkey,omitempty"`
-		WrapNonceHex     *string `json:"wrap_nonce_hex,omitempty"`
-		WrappedKeyHex    *string `json:"wrapped_key_hex,omitempty"`
-	}
-}
-
-// Status returns HTTPResponse.Status
-func (r ListConversationSenderKeysResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListConversationSenderKeysResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type SetConversationSenderKeysResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r SetConversationSenderKeysResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SetConversationSenderKeysResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -35962,27 +35401,6 @@ func (r CreateFederationDmResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r CreateFederationDmResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateFederationDmMemberChangeResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateFederationDmMemberChangeResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateFederationDmMemberChangeResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -42107,40 +41525,6 @@ func (c *ClientWithResponses) GetConversationWithResponse(ctx context.Context, c
 	return ParseGetConversationResponse(rsp)
 }
 
-// CreateConversationMemberWithBodyWithResponse request with arbitrary body returning *CreateConversationMemberResponse
-func (c *ClientWithResponses) CreateConversationMemberWithBodyWithResponse(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateConversationMemberResponse, error) {
-	rsp, err := c.CreateConversationMemberWithBody(ctx, conversationId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateConversationMemberResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateConversationMemberWithResponse(ctx context.Context, conversationId string, body CreateConversationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateConversationMemberResponse, error) {
-	rsp, err := c.CreateConversationMember(ctx, conversationId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateConversationMemberResponse(rsp)
-}
-
-// DeleteConversationMemberWithBodyWithResponse request with arbitrary body returning *DeleteConversationMemberResponse
-func (c *ClientWithResponses) DeleteConversationMemberWithBodyWithResponse(ctx context.Context, conversationId string, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteConversationMemberResponse, error) {
-	rsp, err := c.DeleteConversationMemberWithBody(ctx, conversationId, pubkey, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteConversationMemberResponse(rsp)
-}
-
-func (c *ClientWithResponses) DeleteConversationMemberWithResponse(ctx context.Context, conversationId string, pubkey string, body DeleteConversationMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteConversationMemberResponse, error) {
-	rsp, err := c.DeleteConversationMember(ctx, conversationId, pubkey, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteConversationMemberResponse(rsp)
-}
-
 // ListConversationMessagesWithResponse request returning *ListConversationMessagesResponse
 func (c *ClientWithResponses) ListConversationMessagesWithResponse(ctx context.Context, conversationId string, params *ListConversationMessagesParams, reqEditors ...RequestEditorFn) (*ListConversationMessagesResponse, error) {
 	rsp, err := c.ListConversationMessages(ctx, conversationId, params, reqEditors...)
@@ -42165,32 +41549,6 @@ func (c *ClientWithResponses) CreateConversationMessageWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseCreateConversationMessageResponse(rsp)
-}
-
-// ListConversationSenderKeysWithResponse request returning *ListConversationSenderKeysResponse
-func (c *ClientWithResponses) ListConversationSenderKeysWithResponse(ctx context.Context, conversationId string, reqEditors ...RequestEditorFn) (*ListConversationSenderKeysResponse, error) {
-	rsp, err := c.ListConversationSenderKeys(ctx, conversationId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListConversationSenderKeysResponse(rsp)
-}
-
-// SetConversationSenderKeysWithBodyWithResponse request with arbitrary body returning *SetConversationSenderKeysResponse
-func (c *ClientWithResponses) SetConversationSenderKeysWithBodyWithResponse(ctx context.Context, conversationId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetConversationSenderKeysResponse, error) {
-	rsp, err := c.SetConversationSenderKeysWithBody(ctx, conversationId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetConversationSenderKeysResponse(rsp)
-}
-
-func (c *ClientWithResponses) SetConversationSenderKeysWithResponse(ctx context.Context, conversationId string, body SetConversationSenderKeysJSONRequestBody, reqEditors ...RequestEditorFn) (*SetConversationSenderKeysResponse, error) {
-	rsp, err := c.SetConversationSenderKeys(ctx, conversationId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetConversationSenderKeysResponse(rsp)
 }
 
 // GetCrestWithResponse request returning *GetCrestResponse
@@ -42530,23 +41888,6 @@ func (c *ClientWithResponses) CreateFederationDmWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseCreateFederationDmResponse(rsp)
-}
-
-// CreateFederationDmMemberChangeWithBodyWithResponse request with arbitrary body returning *CreateFederationDmMemberChangeResponse
-func (c *ClientWithResponses) CreateFederationDmMemberChangeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationDmMemberChangeResponse, error) {
-	rsp, err := c.CreateFederationDmMemberChangeWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationDmMemberChangeResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateFederationDmMemberChangeWithResponse(ctx context.Context, body CreateFederationDmMemberChangeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationDmMemberChangeResponse, error) {
-	rsp, err := c.CreateFederationDmMemberChange(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationDmMemberChangeResponse(rsp)
 }
 
 // CreateFederationForumChannelPostWithBodyWithResponse request with arbitrary body returning *CreateFederationForumChannelPostResponse
@@ -49128,38 +48469,6 @@ func ParseGetConversationResponse(rsp *http.Response) (*GetConversationResponse,
 	return response, nil
 }
 
-// ParseCreateConversationMemberResponse parses an HTTP response from a CreateConversationMemberWithResponse call
-func ParseCreateConversationMemberResponse(rsp *http.Response) (*CreateConversationMemberResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateConversationMemberResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseDeleteConversationMemberResponse parses an HTTP response from a DeleteConversationMemberWithResponse call
-func ParseDeleteConversationMemberResponse(rsp *http.Response) (*DeleteConversationMemberResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteConversationMemberResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
 // ParseListConversationMessagesResponse parses an HTTP response from a ListConversationMessagesWithResponse call
 func ParseListConversationMessagesResponse(rsp *http.Response) (*ListConversationMessagesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -49207,55 +48516,6 @@ func ParseCreateConversationMessageResponse(rsp *http.Response) (*CreateConversa
 		}
 		response.JSON201 = &dest
 
-	}
-
-	return response, nil
-}
-
-// ParseListConversationSenderKeysResponse parses an HTTP response from a ListConversationSenderKeysWithResponse call
-func ParseListConversationSenderKeysResponse(rsp *http.Response) (*ListConversationSenderKeysResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListConversationSenderKeysResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			CreatedAt        *int64  `json:"created_at,omitempty"`
-			Iteration        *int64  `json:"iteration,omitempty"`
-			SenderKeyVersion *int64  `json:"sender_key_version,omitempty"`
-			SenderPubkey     *string `json:"sender_pubkey,omitempty"`
-			WrapNonceHex     *string `json:"wrap_nonce_hex,omitempty"`
-			WrappedKeyHex    *string `json:"wrapped_key_hex,omitempty"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSetConversationSenderKeysResponse parses an HTTP response from a SetConversationSenderKeysWithResponse call
-func ParseSetConversationSenderKeysResponse(rsp *http.Response) (*SetConversationSenderKeysResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SetConversationSenderKeysResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
 	}
 
 	return response, nil
@@ -49873,22 +49133,6 @@ func ParseCreateFederationDmResponse(rsp *http.Response) (*CreateFederationDmRes
 	}
 
 	response := &CreateFederationDmResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseCreateFederationDmMemberChangeResponse parses an HTTP response from a CreateFederationDmMemberChangeWithResponse call
-func ParseCreateFederationDmMemberChangeResponse(rsp *http.Response) (*CreateFederationDmMemberChangeResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateFederationDmMemberChangeResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

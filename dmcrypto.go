@@ -15,7 +15,7 @@ import (
 
 // The key derivations and AEADs behind E2E DMs and voice, byte for byte as in
 // Wavvon-server crates/identity/src/{dm,voice}.rs and pinned by the dm_key_v1,
-// dr_session, group_ratchet, group_key_wrap, voice_key_wrap and voice_packet_*
+// dr_session, voice_key_wrap and voice_packet_*
 // vectors. Secrets and public keys are raw 32-byte X25519 values; every
 // ciphertext is AES-256-GCM with the tag appended. The functions are pure:
 // nonces and ephemeral scalars are arguments.
@@ -199,74 +199,9 @@ func drResponderInit(myStatic, theirStatic key32, convID string, incomingDHR, ep
 	return drInit{rk: rk, cks: cks, ckr: ckr, ephPub: x25519Pub(eph)}, nil
 }
 
-// ---- group sender-key ratchet ----
+// ---- voice ----
 
 func be32(v uint32) []byte { return binary.BigEndian.AppendUint32(nil, v) }
-
-func groupMsgKey(chain key32, iteration uint32) key32 {
-	return hkdf32(chain[:], be32(iteration), "wavvon/group-msg/v1")
-}
-
-func groupNextChainKey(chain key32, iteration uint32) key32 {
-	return hkdf32(chain[:], be32(iteration), "wavvon/group-chain/v1")
-}
-
-func groupNonce(iteration uint32) [12]byte {
-	var n [12]byte
-	binary.BigEndian.PutUint32(n[8:], iteration)
-	return n
-}
-
-// groupMessageSeal returns the ciphertext, the nonce and the chain key for
-// iteration+1; the caller stores that before reusing the chain.
-func groupMessageSeal(chain key32, iteration uint32, plaintext []byte) ([]byte, [12]byte, key32) {
-	n := groupNonce(iteration)
-	return aeadSeal(groupMsgKey(chain, iteration), n, plaintext, nil), n, groupNextChainKey(chain, iteration)
-}
-
-func groupMessageOpen(chain key32, held, iteration uint32, nonce, ciphertext []byte) ([]byte, error) {
-	if iteration < held {
-		return nil, dmErr(ErrDMChainAdvanced, "")
-	}
-	ck := chain
-	for i := held; i < iteration; i++ {
-		ck = groupNextChainKey(ck, i)
-	}
-	return aeadOpen(groupMsgKey(ck, iteration), nonce, ciphertext, nil)
-}
-
-func groupWrapKey(mySecret, peerPub key32, convID string) (key32, error) {
-	shared, err := x25519(mySecret, peerPub)
-	if err != nil {
-		return key32{}, err
-	}
-	return hkdf32(shared[:], []byte(convID), "wavvon/group-key-dist/v1"), nil
-}
-
-func groupKeyWrap(mySecret, recipientPub key32, convID string, chain key32, iteration uint32, nonce [12]byte) ([]byte, error) {
-	k, err := groupWrapKey(mySecret, recipientPub, convID)
-	if err != nil {
-		return nil, err
-	}
-	return aeadSeal(k, nonce, append(chain[:], be32(iteration)...), nil), nil
-}
-
-func groupKeyUnwrap(mySecret, senderPub key32, convID string, nonce, wrapped []byte) (key32, uint32, error) {
-	k, err := groupWrapKey(mySecret, senderPub, convID)
-	if err != nil {
-		return key32{}, 0, err
-	}
-	plain, err := aeadOpen(k, nonce, wrapped, nil)
-	if err != nil {
-		return key32{}, 0, err
-	}
-	if len(plain) < 36 {
-		return key32{}, 0, errors.New("bad wrapped chain key")
-	}
-	return key32(plain[:32]), binary.BigEndian.Uint32(plain[32:36]), nil
-}
-
-// ---- voice ----
 
 func voiceWrapKey(mySecret, peerPub key32, channelID string) (key32, error) {
 	shared, err := x25519(mySecret, peerPub)
