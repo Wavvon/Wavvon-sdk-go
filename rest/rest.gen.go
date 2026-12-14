@@ -661,8 +661,11 @@ type Channel struct {
 	CreatedAt     *int64  `json:"created_at,omitempty"`
 	CreatedBy     *string `json:"created_by,omitempty"`
 	CustomIconSvg *string `json:"custom_icon_svg"`
-	Description   *string `json:"description"`
-	DisplayOrder  *int64  `json:"display_order,omitempty"`
+
+	// DefaultShown Shown on arrival, as set on this row (channel-browse.md, capability `channels.browse`). Null on a channel that inherits its category's; a category always has a value.
+	DefaultShown *bool   `json:"default_shown"`
+	Description  *string `json:"description"`
+	DisplayOrder *int64  `json:"display_order,omitempty"`
 
 	// EventId Auto-spawned squad rooms only (omitted otherwise) — the event the room was made for.
 	EventId *string `json:"event_id,omitempty"`
@@ -683,6 +686,9 @@ type Channel struct {
 	// OwnerPubkey Temp channels only (omitted otherwise) — the joiner who owns the room.
 	OwnerPubkey *string `json:"owner_pubkey,omitempty"`
 	ParentId    *string `json:"parent_id"`
+
+	// Shown Whether the caller shows this channel in the sidebar: their own choice, else the resolved default. Every readable channel is listed either way; hiding is the client's rendering (capability `channels.browse`).
+	Shown *bool `json:"shown,omitempty"`
 
 	// SlowmodeSecs Seconds a member must wait between messages here; 0 is off (capability channels.slowmode)
 	SlowmodeSecs *int `json:"slowmode_secs,omitempty"`
@@ -1488,10 +1494,12 @@ type SurveyAnswerInput struct {
 
 // SurveyChoiceAdmin defines model for SurveyChoiceAdmin.
 type SurveyChoiceAdmin struct {
-	DisplayOrder int64    `json:"display_order"`
-	Id           string   `json:"id"`
-	Label        string   `json:"label"`
-	RoleIds      []string `json:"role_ids"`
+	// ChannelIds Channels this choice shows to whoever picks it (capability `channels.browse`). Applied at submit even when free text sends the answers to review. Not on an application, and not a category.
+	ChannelIds   *[]string `json:"channel_ids,omitempty"`
+	DisplayOrder int64     `json:"display_order"`
+	Id           string    `json:"id"`
+	Label        string    `json:"label"`
+	RoleIds      []string  `json:"role_ids"`
 }
 
 // SurveyQuestionAdmin defines model for SurveyQuestionAdmin.
@@ -2046,6 +2054,7 @@ type SetAdminSurveyJSONBody struct {
 
 // ListAdminSurveyResponsesParams defines parameters for ListAdminSurveyResponses.
 type ListAdminSurveyResponsesParams struct {
+	// Status `pending` keeps members still waiting on approval, which since the survey stopped touching admission is nobody.
 	Status *ListAdminSurveyResponsesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 	Limit  *int64                                `form:"limit,omitempty" json:"limit,omitempty"`
 
@@ -2284,9 +2293,12 @@ type VerifyChallengeJSONBody struct {
 
 // CreateChannelJSONBody defines parameters for CreateChannel.
 type CreateChannelJSONBody struct {
-	BannerFileId        *string `json:"banner_file_id,omitempty"`
-	BannerUrl           *string `json:"banner_url,omitempty"`
-	ChannelType         *string `json:"channel_type,omitempty"`
+	BannerFileId *string `json:"banner_file_id,omitempty"`
+	BannerUrl    *string `json:"banner_url,omitempty"`
+	ChannelType  *string `json:"channel_type,omitempty"`
+
+	// DefaultShown Shown on arrival. Absent or null on a channel inherits its category's; a category takes true when absent.
+	DefaultShown        *bool   `json:"default_shown"`
 	Description         *string `json:"description,omitempty"`
 	IsCategory          *bool   `json:"is_category,omitempty"`
 	Name                string  `json:"name"`
@@ -2306,17 +2318,20 @@ type UpdateChannelJSONBody struct {
 	BannerUrl    *string `json:"banner_url,omitempty"`
 
 	// ChannelType Switch between text and voice; both keep their chat.
-	ChannelType     *UpdateChannelJSONBodyChannelType `json:"channel_type,omitempty"`
-	Color           *string                           `json:"color"`
-	CustomIconSvg   *string                           `json:"custom_icon_svg"`
-	Description     *string                           `json:"description,omitempty"`
-	ForumRequireTag *bool                             `json:"forum_require_tag,omitempty"`
-	Icon            *string                           `json:"icon"`
-	MinTalkPower    *int64                            `json:"min_talk_power,omitempty"`
-	Name            *string                           `json:"name,omitempty"`
-	Nsfw            *bool                             `json:"nsfw,omitempty"`
-	ParentId        *string                           `json:"parent_id"`
-	RetentionDays   *int64                            `json:"retention_days"`
+	ChannelType   *UpdateChannelJSONBodyChannelType `json:"channel_type,omitempty"`
+	Color         *string                           `json:"color"`
+	CustomIconSvg *string                           `json:"custom_icon_svg"`
+
+	// DefaultShown Shown on arrival (capability `channels.browse`). Null makes a channel inherit its category's; a category refuses null with 400. Needs channels.manage.
+	DefaultShown    *bool   `json:"default_shown"`
+	Description     *string `json:"description,omitempty"`
+	ForumRequireTag *bool   `json:"forum_require_tag,omitempty"`
+	Icon            *string `json:"icon"`
+	MinTalkPower    *int64  `json:"min_talk_power,omitempty"`
+	Name            *string `json:"name,omitempty"`
+	Nsfw            *bool   `json:"nsfw,omitempty"`
+	ParentId        *string `json:"parent_id"`
+	RetentionDays   *int64  `json:"retention_days"`
 
 	// SlowmodeSecs Seconds between one member's messages here, 0 to turn slowmode off. Needs channels.manage.
 	SlowmodeSecs *int `json:"slowmode_secs,omitempty"`
@@ -2498,6 +2513,11 @@ type UploadChannelFileMultipartBody struct {
 	// AsFile Keep the original image bytes; download only.
 	AsFile *bool               `json:"as_file,omitempty"`
 	File   *openapi_types.File `json:"file,omitempty"`
+}
+
+// SetChannelVisibilityJSONBody defines parameters for SetChannelVisibility.
+type SetChannelVisibilityJSONBody struct {
+	Shown bool `json:"shown"`
 }
 
 // CreateChannelVoiceMuteJSONBody defines parameters for CreateChannelVoiceMute.
@@ -3219,22 +3239,6 @@ type UpdateRoleJSONBody struct {
 	Priority    *int64    `json:"priority,omitempty"`
 }
 
-// StartScreenshareJSONBody defines parameters for StartScreenshare.
-type StartScreenshareJSONBody struct {
-	ChannelId string `json:"channel_id"`
-	HasAudio  *bool  `json:"has_audio,omitempty"`
-
-	// Kind e.g. screen, webcam, video
-	Kind *string `json:"kind,omitempty"`
-	Mime *string `json:"mime,omitempty"`
-}
-
-// StopScreenshareJSONBody defines parameters for StopScreenshare.
-type StopScreenshareJSONBody struct {
-	ChannelId string `json:"channel_id"`
-	StreamId  string `json:"stream_id"`
-}
-
 // SearchParams defines parameters for Search.
 type SearchParams struct {
 	Q     string `form:"q" json:"q"`
@@ -3585,6 +3589,9 @@ type SetChannelTalkPowerJSONRequestBody SetChannelTalkPowerJSONBody
 // UploadChannelFileMultipartRequestBody defines body for UploadChannelFile for multipart/form-data ContentType.
 type UploadChannelFileMultipartRequestBody UploadChannelFileMultipartBody
 
+// SetChannelVisibilityJSONRequestBody defines body for SetChannelVisibility for application/json ContentType.
+type SetChannelVisibilityJSONRequestBody SetChannelVisibilityJSONBody
+
 // CreateChannelVoiceMuteJSONRequestBody defines body for CreateChannelVoiceMute for application/json ContentType.
 type CreateChannelVoiceMuteJSONRequestBody CreateChannelVoiceMuteJSONBody
 
@@ -3767,12 +3774,6 @@ type ReorderRolesJSONRequestBody ReorderRolesJSONBody
 
 // UpdateRoleJSONRequestBody defines body for UpdateRole for application/json ContentType.
 type UpdateRoleJSONRequestBody UpdateRoleJSONBody
-
-// StartScreenshareJSONRequestBody defines body for StartScreenshare for application/json ContentType.
-type StartScreenshareJSONRequestBody StartScreenshareJSONBody
-
-// StopScreenshareJSONRequestBody defines body for StopScreenshare for application/json ContentType.
-type StopScreenshareJSONRequestBody StopScreenshareJSONBody
 
 // CreateSoundboardSoundMultipartRequestBody defines body for CreateSoundboardSound for multipart/form-data ContentType.
 type CreateSoundboardSoundMultipartRequestBody CreateSoundboardSoundMultipartBody
@@ -4657,6 +4658,14 @@ type ClientInterface interface {
 	// UploadChannelFileWithBody request with any body
 	UploadChannelFileWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ResetChannelVisibility request
+	ResetChannelVisibility(ctx context.Context, channelId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChannelVisibilityWithBody request with any body
+	SetChannelVisibilityWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetChannelVisibility(ctx context.Context, channelId string, body SetChannelVisibilityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// VoiceKick request
 	VoiceKick(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5252,16 +5261,6 @@ type ClientInterface interface {
 
 	// ListRoleMembers request
 	ListRoleMembers(ctx context.Context, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// StartScreenshareWithBody request with any body
-	StartScreenshareWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	StartScreenshare(ctx context.Context, body StartScreenshareJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// StopScreenshareWithBody request with any body
-	StopScreenshareWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	StopScreenshare(ctx context.Context, body StopScreenshareJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// Search request
 	Search(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8634,6 +8633,42 @@ func (c *Client) UploadChannelFileWithBody(ctx context.Context, channelId string
 	return c.Client.Do(req)
 }
 
+func (c *Client) ResetChannelVisibility(ctx context.Context, channelId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResetChannelVisibilityRequest(c.Server, channelId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetChannelVisibilityWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChannelVisibilityRequestWithBody(c.Server, channelId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetChannelVisibility(ctx context.Context, channelId string, body SetChannelVisibilityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChannelVisibilityRequest(c.Server, channelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) VoiceKick(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewVoiceKickRequest(c.Server, channelId, pubkey)
 	if err != nil {
@@ -11252,54 +11287,6 @@ func (c *Client) UpdateRole(ctx context.Context, roleId string, body UpdateRoleJ
 
 func (c *Client) ListRoleMembers(ctx context.Context, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListRoleMembersRequest(c.Server, roleId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) StartScreenshareWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartScreenshareRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) StartScreenshare(ctx context.Context, body StartScreenshareJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStartScreenshareRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) StopScreenshareWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStopScreenshareRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) StopScreenshare(ctx context.Context, body StopScreenshareJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewStopScreenshareRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20510,6 +20497,87 @@ func NewUploadChannelFileRequestWithBody(server string, channelId string, conten
 	return req, nil
 }
 
+// NewResetChannelVisibilityRequest generates requests for ResetChannelVisibility
+func NewResetChannelVisibilityRequest(server string, channelId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/channels/%s/visibility", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetChannelVisibilityRequest calls the generic SetChannelVisibility builder with application/json body
+func NewSetChannelVisibilityRequest(server string, channelId string, body SetChannelVisibilityJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetChannelVisibilityRequestWithBody(server, channelId, "application/json", bodyReader)
+}
+
+// NewSetChannelVisibilityRequestWithBody generates requests for SetChannelVisibility with any type of body
+func NewSetChannelVisibilityRequestWithBody(server string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/channels/%s/visibility", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewVoiceKickRequest generates requests for VoiceKick
 func NewVoiceKickRequest(server string, channelId string, pubkey string) (*http.Request, error) {
 	var err error
@@ -26815,86 +26883,6 @@ func NewListRoleMembersRequest(server string, roleId string) (*http.Request, err
 	return req, nil
 }
 
-// NewStartScreenshareRequest calls the generic StartScreenshare builder with application/json body
-func NewStartScreenshareRequest(server string, body StartScreenshareJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewStartScreenshareRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewStartScreenshareRequestWithBody generates requests for StartScreenshare with any type of body
-func NewStartScreenshareRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/screenshare/start")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewStopScreenshareRequest calls the generic StopScreenshare builder with application/json body
-func NewStopScreenshareRequest(server string, body StopScreenshareJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewStopScreenshareRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewStopScreenshareRequestWithBody generates requests for StopScreenshare with any type of body
-func NewStopScreenshareRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/screenshare/stop")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewSearchRequest generates requests for Search
 func NewSearchRequest(server string, params *SearchParams) (*http.Request, error) {
 	var err error
@@ -29170,6 +29158,14 @@ type ClientWithResponsesInterface interface {
 	// UploadChannelFileWithBodyWithResponse request with any body
 	UploadChannelFileWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadChannelFileResponse, error)
 
+	// ResetChannelVisibilityWithResponse request
+	ResetChannelVisibilityWithResponse(ctx context.Context, channelId string, reqEditors ...RequestEditorFn) (*ResetChannelVisibilityResponse, error)
+
+	// SetChannelVisibilityWithBodyWithResponse request with any body
+	SetChannelVisibilityWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChannelVisibilityResponse, error)
+
+	SetChannelVisibilityWithResponse(ctx context.Context, channelId string, body SetChannelVisibilityJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChannelVisibilityResponse, error)
+
 	// VoiceKickWithResponse request
 	VoiceKickWithResponse(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*VoiceKickResponse, error)
 
@@ -29765,16 +29761,6 @@ type ClientWithResponsesInterface interface {
 
 	// ListRoleMembersWithResponse request
 	ListRoleMembersWithResponse(ctx context.Context, roleId string, reqEditors ...RequestEditorFn) (*ListRoleMembersResponse, error)
-
-	// StartScreenshareWithBodyWithResponse request with any body
-	StartScreenshareWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartScreenshareResponse, error)
-
-	StartScreenshareWithResponse(ctx context.Context, body StartScreenshareJSONRequestBody, reqEditors ...RequestEditorFn) (*StartScreenshareResponse, error)
-
-	// StopScreenshareWithBodyWithResponse request with any body
-	StopScreenshareWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StopScreenshareResponse, error)
-
-	StopScreenshareWithResponse(ctx context.Context, body StopScreenshareJSONRequestBody, reqEditors ...RequestEditorFn) (*StopScreenshareResponse, error)
 
 	// SearchWithResponse request
 	SearchWithResponse(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*SearchResponse, error)
@@ -33342,7 +33328,13 @@ type ListUnreadChannelsResponse struct {
 		// MentionCount Of the unread, those addressed to the caller (mentions
 		// and replies). Capability `notifications.inbox`.
 		MentionCount *int64 `json:"mention_count,omitempty"`
-		UnreadCount  *int64 `json:"unread_count,omitempty"`
+
+		// Shown Whether the caller shows the channel (capability
+		// `channels.browse`). A hidden channel is reported so
+		// Browse channels can mark new activity, but adds
+		// nothing to the hub's total.
+		Shown       *bool  `json:"shown,omitempty"`
+		UnreadCount *int64 `json:"unread_count,omitempty"`
 	}
 }
 
@@ -34483,6 +34475,48 @@ func (r UploadChannelFileResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r UploadChannelFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ResetChannelVisibilityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r ResetChannelVisibilityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResetChannelVisibilityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SetChannelVisibilityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r SetChannelVisibilityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetChannelVisibilityResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -38134,52 +38168,6 @@ func (r ListRoleMembersResponse) StatusCode() int {
 	return 0
 }
 
-type StartScreenshareResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *struct {
-		ChannelId *string `json:"channel_id,omitempty"`
-		StreamId  *string `json:"stream_id,omitempty"`
-	}
-}
-
-// Status returns HTTPResponse.Status
-func (r StartScreenshareResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r StartScreenshareResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type StopScreenshareResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r StopScreenshareResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r StopScreenshareResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type SearchResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -41419,6 +41407,32 @@ func (c *ClientWithResponses) UploadChannelFileWithBodyWithResponse(ctx context.
 	return ParseUploadChannelFileResponse(rsp)
 }
 
+// ResetChannelVisibilityWithResponse request returning *ResetChannelVisibilityResponse
+func (c *ClientWithResponses) ResetChannelVisibilityWithResponse(ctx context.Context, channelId string, reqEditors ...RequestEditorFn) (*ResetChannelVisibilityResponse, error) {
+	rsp, err := c.ResetChannelVisibility(ctx, channelId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResetChannelVisibilityResponse(rsp)
+}
+
+// SetChannelVisibilityWithBodyWithResponse request with arbitrary body returning *SetChannelVisibilityResponse
+func (c *ClientWithResponses) SetChannelVisibilityWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChannelVisibilityResponse, error) {
+	rsp, err := c.SetChannelVisibilityWithBody(ctx, channelId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChannelVisibilityResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetChannelVisibilityWithResponse(ctx context.Context, channelId string, body SetChannelVisibilityJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChannelVisibilityResponse, error) {
+	rsp, err := c.SetChannelVisibility(ctx, channelId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChannelVisibilityResponse(rsp)
+}
+
 // VoiceKickWithResponse request returning *VoiceKickResponse
 func (c *ClientWithResponses) VoiceKickWithResponse(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*VoiceKickResponse, error) {
 	rsp, err := c.VoiceKick(ctx, channelId, pubkey, reqEditors...)
@@ -43327,40 +43341,6 @@ func (c *ClientWithResponses) ListRoleMembersWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseListRoleMembersResponse(rsp)
-}
-
-// StartScreenshareWithBodyWithResponse request with arbitrary body returning *StartScreenshareResponse
-func (c *ClientWithResponses) StartScreenshareWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartScreenshareResponse, error) {
-	rsp, err := c.StartScreenshareWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseStartScreenshareResponse(rsp)
-}
-
-func (c *ClientWithResponses) StartScreenshareWithResponse(ctx context.Context, body StartScreenshareJSONRequestBody, reqEditors ...RequestEditorFn) (*StartScreenshareResponse, error) {
-	rsp, err := c.StartScreenshare(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseStartScreenshareResponse(rsp)
-}
-
-// StopScreenshareWithBodyWithResponse request with arbitrary body returning *StopScreenshareResponse
-func (c *ClientWithResponses) StopScreenshareWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StopScreenshareResponse, error) {
-	rsp, err := c.StopScreenshareWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseStopScreenshareResponse(rsp)
-}
-
-func (c *ClientWithResponses) StopScreenshareWithResponse(ctx context.Context, body StopScreenshareJSONRequestBody, reqEditors ...RequestEditorFn) (*StopScreenshareResponse, error) {
-	rsp, err := c.StopScreenshare(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseStopScreenshareResponse(rsp)
 }
 
 // SearchWithResponse request returning *SearchResponse
@@ -47146,7 +47126,13 @@ func ParseListUnreadChannelsResponse(rsp *http.Response) (*ListUnreadChannelsRes
 			// MentionCount Of the unread, those addressed to the caller (mentions
 			// and replies). Capability `notifications.inbox`.
 			MentionCount *int64 `json:"mention_count,omitempty"`
-			UnreadCount  *int64 `json:"unread_count,omitempty"`
+
+			// Shown Whether the caller shows the channel (capability
+			// `channels.browse`). A hidden channel is reported so
+			// Browse channels can mark new activity, but adds
+			// nothing to the hub's total.
+			Shown       *bool  `json:"shown,omitempty"`
+			UnreadCount *int64 `json:"unread_count,omitempty"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -48236,6 +48222,38 @@ func ParseUploadChannelFileResponse(rsp *http.Response) (*UploadChannelFileRespo
 		}
 		response.JSON201 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseResetChannelVisibilityResponse parses an HTTP response from a ResetChannelVisibilityWithResponse call
+func ParseResetChannelVisibilityResponse(rsp *http.Response) (*ResetChannelVisibilityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResetChannelVisibilityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseSetChannelVisibilityResponse parses an HTTP response from a SetChannelVisibilityWithResponse call
+func ParseSetChannelVisibilityResponse(rsp *http.Response) (*SetChannelVisibilityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetChannelVisibilityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
 	}
 
 	return response, nil
@@ -51680,51 +51698,6 @@ func ParseListRoleMembersResponse(rsp *http.Response) (*ListRoleMembersResponse,
 		}
 		response.JSON200 = &dest
 
-	}
-
-	return response, nil
-}
-
-// ParseStartScreenshareResponse parses an HTTP response from a StartScreenshareWithResponse call
-func ParseStartScreenshareResponse(rsp *http.Response) (*StartScreenshareResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &StartScreenshareResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			ChannelId *string `json:"channel_id,omitempty"`
-			StreamId  *string `json:"stream_id,omitempty"`
-		}
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseStopScreenshareResponse parses an HTTP response from a StopScreenshareWithResponse call
-func ParseStopScreenshareResponse(rsp *http.Response) (*StopScreenshareResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &StopScreenshareResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
 	}
 
 	return response, nil
