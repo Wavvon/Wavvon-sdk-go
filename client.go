@@ -41,9 +41,15 @@ type ClientOptions struct {
 	Identity *Identity
 	// InviteCode admits the program on an invite_only hub.
 	InviteCode string
-	Retry      RetryOptions
+	// Certifications are presented at every login; see AuthOptions.
+	Certifications []json.RawMessage
+	Retry          RetryOptions
 	// HTTPClient defaults to http.DefaultClient.
 	HTTPClient *http.Client
+	// Store keeps DH pins, DM ratchet sessions and group sender chains. It
+	// defaults to a MemoryStore: state is then lost when the process ends,
+	// and with it the DM conversations it belongs to.
+	Store StateStore
 }
 
 // Client is a program's connection to one hub: a session that renews itself,
@@ -67,6 +73,9 @@ type Client struct {
 	state    SessionState
 	handlers map[int]func(SessionState)
 	nextID   int
+
+	store StateStore
+	dms   *Dms
 }
 
 // NewClient builds a Client. It does not contact the hub.
@@ -77,6 +86,10 @@ func NewClient(opts ClientOptions) (*Client, error) {
 		http:     opts.HTTPClient,
 		state:    StateSignedOut,
 		handlers: map[int]func(SessionState){},
+		store:    opts.Store,
+	}
+	if c.store == nil {
+		c.store = &MemoryStore{}
 	}
 	if c.http == nil {
 		c.http = http.DefaultClient
@@ -178,7 +191,7 @@ func (c *Client) relogin(ctx context.Context, stale string) (Session, error) {
 		return *s, nil
 	}
 	c.setState(StateAuthenticating)
-	sess, err := Authenticate(ctx, c.HubURL, c.Identity, AuthOptions{InviteCode: c.opts.InviteCode, Retry: c.opts.Retry, HTTPClient: c.http})
+	sess, err := Authenticate(ctx, c.HubURL, c.Identity, AuthOptions{InviteCode: c.opts.InviteCode, Certifications: c.opts.Certifications, Retry: c.opts.Retry, HTTPClient: c.http})
 	c.mu.Lock()
 	if err != nil {
 		c.session = nil
@@ -293,6 +306,28 @@ func (c *Client) RequireCapability(ctx context.Context, name string) error {
 // AppProfile is the body of PUT /me/app/profile.
 type AppProfile = rest.SetMeAppProfileJSONRequestBody
 
+// AppNeed is one permission a program says it needs to run, with ChannelId
+// set for a channel-scoped one. A declaration only: it grants nothing.
+type AppNeed = rest.AppNeed
+
+// AppNeedStatus is a declared need as the hub reports it back, with whether
+// the program already holds it (in that channel, for a channel-scoped one).
+type AppNeedStatus = rest.AppNeedStatus
+
+// AppRegistration is GET /me/app: this identity's app profile and commands.
+type AppRegistration struct {
+	Pubkey      string       `json:"pubkey"`
+	Name        string       `json:"name"`
+	Commands    []AppCommand `json:"commands"`
+	AvatarUrl   *string      `json:"avatar_url,omitempty"`
+	Description *string      `json:"description,omitempty"`
+	WebhookUrl  *string      `json:"webhook_url,omitempty"`
+	HomepageUrl *string      `json:"homepage_url,omitempty"`
+	// Needs is nil on a hub without the apps.needs capability, which does not
+	// report them; a hub that does reports an empty list when none is declared.
+	Needs *[]AppNeedStatus `json:"needs,omitempty"`
+}
+
 // AppCommand is one slash command in PUT /me/app/commands.
 type AppCommand struct {
 	Name        string `json:"name"`
@@ -315,12 +350,47 @@ type AppSubscription struct {
 // SetAppProfile registers or replaces this identity's app profile. Call it
 // before Connect: the hub decides whether a socket belongs to an app when it
 // connects, and only an app's socket gets hub_event push and resume.
+//
+// Needs declares the permissions the program needs, so an admin sees what is
+// missing; it grants nothing. nil keeps the stored list, a pointer to an
+// empty slice clears it, anything else replaces it. On a hub without
+// apps.needs the field is left out and the rest of the profile is still
+// registered.
 func (c *Client) SetAppProfile(ctx context.Context, profile AppProfile) error {
 	if err := c.RequireCapability(ctx, "apps.register"); err != nil {
 		return err
 	}
+	if profile.Needs != nil {
+		ok, err := c.HasCapability(ctx, "apps.needs")
+		if err != nil {
+			return err
+		}
+		if !ok {
+			profile.Needs = nil
+		}
+	}
 	_, err := Check(c.Rest.SetMeAppProfileWithResponse(ctx, profile))
 	return err
+}
+
+// AppRegistration returns this identity's app profile and commands
+// (GET /me/app), or nil when none is registered.
+func (c *Client) AppRegistration(ctx context.Context) (*AppRegistration, error) {
+	if err := c.RequireCapability(ctx, "apps.register"); err != nil {
+		return nil, err
+	}
+	res, err := c.Rest.GetMeAppWithResponse(ctx)
+	if err == nil && res.StatusCode() == http.StatusNotFound {
+		return nil, nil
+	}
+	if _, err := Check(res, err); err != nil {
+		return nil, err
+	}
+	out := new(AppRegistration)
+	if err := json.Unmarshal(res.Body, out); err != nil {
+		return nil, &HubError{Status: res.StatusCode(), Body: "GET /me/app answered without an app registration"}
+	}
+	return out, nil
 }
 
 // SetAppCommands replaces this app's slash commands.

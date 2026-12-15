@@ -1,8 +1,9 @@
 // Command smoke runs the SDK against a real hub: it authenticates as a fresh
 // identity, registers a slash command, posts a message and sees it come back
 // over the socket, invokes the command, and checks that the verified
-// invocation's reply lands in the channel, and polls the message back from
-// GET /me/events.
+// invocation's reply lands in the channel, polls the message back from
+// GET /me/events, and (on a hub with apps.needs) declares permission needs and
+// reads them back.
 //
 // With WAVVON_SMOKE_HUB set it uses that hub:
 //
@@ -248,10 +249,17 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 	if err := client.SetAppProfile(ctx, wavvon.AppProfile{Name: "SDK smoke", Description: ptr("Wavvon Go SDK smoke test"), WebhookUrl: &webhookURL}); err != nil {
 		return err
 	}
-	if err := client.SetAppCommands(ctx, []wavvon.AppCommand{{Name: "sdksmoke", Description: "Answers pong", CooldownSeconds: ptr[int64](0)}}); err != nil {
+	// A command name belongs to one app per hub, so a fixed one collides with
+	// an earlier run's identity on a hub that is reused between runs.
+	suffix := make([]byte, 3)
+	if _, err := rand.Read(suffix); err != nil {
 		return err
 	}
-	step("registered /sdksmoke -> %s", webhookURL)
+	command := fmt.Sprintf("sdksmoke%x", suffix)
+	if err := client.SetAppCommands(ctx, []wavvon.AppCommand{{Name: command, Description: "Answers pong", CooldownSeconds: ptr[int64](0)}}); err != nil {
+		return err
+	}
+	step("registered /%s -> %s", command, webhookURL)
 
 	// After the profile, so the hub treats this socket as an app's.
 	stream := client.Connect(wavvon.EventStreamOptions{})
@@ -339,7 +347,7 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 	}
 	step("posted a message and saw it come back")
 
-	if err := post("/sdksmoke ping"); err != nil {
+	if err := post("/" + command + " ping"); err != nil {
 		return err
 	}
 	reply, err := waitFor("the slash command reply", func(m wavvon.MessageEvent) bool { return deref(m.Message.Content) == "pong: ping" })
@@ -348,7 +356,7 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 	}
 	select {
 	case inv := <-invocations:
-		if inv.Command != "sdksmoke" || inv.ArgsRaw != "ping" {
+		if inv.Command != command || inv.ArgsRaw != "ping" {
 			return fmt.Errorf("odd invocation %+v", inv)
 		}
 	default:
@@ -377,6 +385,10 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 	}
 	step("polled %d events, ours at seq %d", len(polled), polled[i].Seq)
 
+	if err := smokeNeeds(ctx, client, webhookURL, channelID); err != nil {
+		return err
+	}
+
 	mu.Lock()
 	if len(unknown) > 0 {
 		types := make([]string, 0, len(unknown))
@@ -387,6 +399,77 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 		step("frames this SDK does not model (delivered as unknown): %s", strings.Join(types, ", "))
 	}
 	mu.Unlock()
+	return nil
+}
+
+// smokeNeeds declares a hub-wide and a channel-scoped need, reads them back,
+// and checks that nil keeps them, an unknown permission is a 400 and an empty
+// list clears them.
+func smokeNeeds(ctx context.Context, client *wavvon.Client, webhookURL, channelID string) error {
+	has, err := client.HasCapability(ctx, "apps.needs")
+	if err != nil {
+		return err
+	}
+	if !has {
+		step("hub lacks apps.needs: needs not declared")
+		return nil
+	}
+	profile := wavvon.AppProfile{Name: "SDK smoke", Description: ptr("Wavvon Go SDK smoke test"), WebhookUrl: &webhookURL}
+	readNeeds := func() ([]wavvon.AppNeedStatus, error) {
+		reg, err := client.AppRegistration(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if reg == nil || reg.Needs == nil {
+			return nil, fmt.Errorf("GET /me/app returned no needs: %+v", reg)
+		}
+		return *reg.Needs, nil
+	}
+
+	declare := profile
+	declare.Needs = &[]wavvon.AppNeed{{Permission: "messages.send"}, {Permission: "messages.manage", ChannelId: &channelID}}
+	if err := client.SetAppProfile(ctx, declare); err != nil {
+		return err
+	}
+	declared, err := readNeeds()
+	if err != nil {
+		return err
+	}
+	if len(declared) != 2 || declared[0].Permission != "messages.send" || declared[0].ChannelId != nil ||
+		declared[1].Permission != "messages.manage" || deref(declared[1].ChannelId) != channelID {
+		return fmt.Errorf("needs read back as %+v", declared)
+	}
+	if declared[1].Held {
+		return errors.New("messages.manage reported held: the declaration must grant nothing")
+	}
+
+	if err := client.SetAppProfile(ctx, profile); err != nil {
+		return err
+	}
+	if kept, err := readNeeds(); err != nil || len(kept) != 2 {
+		return fmt.Errorf("omitting needs did not keep them: %+v, %v", kept, err)
+	}
+
+	bad := profile
+	bad.Needs = &[]wavvon.AppNeed{{Permission: "no.such.permission"}}
+	var he *wavvon.HubError
+	if err := client.SetAppProfile(ctx, bad); !errors.As(err, &he) || he.Status != http.StatusBadRequest {
+		return fmt.Errorf("unknown permission answered %v", err)
+	}
+
+	empty := profile
+	empty.Needs = &[]wavvon.AppNeed{}
+	if err := client.SetAppProfile(ctx, empty); err != nil {
+		return err
+	}
+	if left, err := readNeeds(); err != nil || len(left) != 0 {
+		return fmt.Errorf("an empty list did not clear them: %+v, %v", left, err)
+	}
+	held := make([]string, len(declared))
+	for i, n := range declared {
+		held[i] = fmt.Sprintf("%s held=%t", n.Permission, n.Held)
+	}
+	step("declared needs and read them back (%s)", strings.Join(held, ", "))
 	return nil
 }
 

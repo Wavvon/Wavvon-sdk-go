@@ -10,13 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        go: ["1.23", "stable"]
+        go: ["1.25", "stable"]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
           repository: Wavvon/Wavvon-server
-          ref: 78ff4aab3ba905ef4480d02d47f24d63762cc697
+          ref: 42b4741840760d98080c461b6fadfd80b67047ca
           path: wavvon-server
           sparse-checkout: crates/identity/wire-vectors.json
           sparse-checkout-cone-mode: false
@@ -31,3 +31,14 @@ jobs:
         env:
           CI: "true"
           WAVVON_WIRE_VECTORS: ${{ github.workspace }}/wavvon-server/crates/identity/wire-vectors.json
+
+  opus:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libopus-dev libopusfile-dev
+      - run: go vet -tags opus ./...
+      - run: go test -tags opus ./voice/...

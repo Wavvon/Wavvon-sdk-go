@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -22,6 +23,8 @@ type fakeHub struct {
 	flaky        int
 	log          []string
 	events       string
+	profile      string
+	registration string
 }
 
 func (h *fakeHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -51,6 +54,15 @@ func (h *fakeHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	case r.URL.Path == "/me/app/commands":
 		w.WriteHeader(http.StatusOK)
+	case r.URL.Path == "/me/app/profile":
+		b, _ := io.ReadAll(r.Body)
+		h.profile = string(b)
+		w.WriteHeader(http.StatusOK)
+	case r.URL.Path == "/me/app" && h.profile == "":
+		http.Error(w, "no app", http.StatusNotFound)
+	case r.URL.Path == "/me/app":
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(h.registration))
 	case r.URL.Path == "/me/events" && r.URL.Query().Get("cursor") == "1":
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusGone)
@@ -150,6 +162,60 @@ func TestAppRegistrationIsGatedOnTheCapability(t *testing.T) {
 	}
 	if h.count("PUT /me/app/commands") != 1 {
 		t.Fatal("PUT /me/app/commands not sent")
+	}
+}
+
+func TestNeedsAreDeclaredOnlyToAHubThatAdvertisesAppsNeeds(t *testing.T) {
+	ctx := context.Background()
+	channel := "c1"
+	needs := []AppNeed{{Permission: "messages.send"}, {Permission: "messages.manage", ChannelId: &channel}}
+	h := &fakeHub{
+		capabilities: []string{"apps.register", "apps.needs"},
+		registration: `{"pubkey":"me","name":"Echo","commands":[],"needs":[{"permission":"messages.send","held":false}]}`,
+	}
+	c := newTestClient(t, h, fast)
+	if reg, err := c.AppRegistration(ctx); err != nil || reg != nil {
+		t.Fatalf("no profile yet: got %+v, %v", reg, err)
+	}
+	if err := c.SetAppProfile(ctx, AppProfile{Name: "Echo", Needs: &needs}); err != nil {
+		t.Fatal(err)
+	}
+	want := `{"name":"Echo","needs":[{"permission":"messages.send"},{"channel_id":"c1","permission":"messages.manage"}]}`
+	if strings.TrimSpace(h.profile) != want {
+		t.Fatalf("sent %s", h.profile)
+	}
+	reg, err := c.AppRegistration(ctx)
+	if err != nil || reg == nil || reg.Needs == nil || len(*reg.Needs) != 1 || (*reg.Needs)[0].Permission != "messages.send" || (*reg.Needs)[0].Held {
+		t.Fatalf("got %+v, %v", reg, err)
+	}
+	if err := c.SetAppProfile(ctx, AppProfile{Name: "Echo", Needs: &[]AppNeed{}}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(h.profile) != `{"name":"Echo","needs":[]}` {
+		t.Fatalf("an empty list must be sent as [], sent %s", h.profile)
+	}
+	if err := c.SetAppProfile(ctx, AppProfile{Name: "Echo"}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(h.profile) != `{"name":"Echo"}` {
+		t.Fatalf("nil needs must be left out, sent %s", h.profile)
+	}
+
+	old := &fakeHub{capabilities: []string{"apps.register"}, registration: `{"pubkey":"me","name":"Echo","commands":[]}`}
+	oc := newTestClient(t, old, fast)
+	if err := oc.SetAppProfile(ctx, AppProfile{Name: "Echo", Needs: &needs}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(old.profile) != `{"name":"Echo"}` {
+		t.Fatalf("a hub without apps.needs got %s", old.profile)
+	}
+	if reg, err := oc.AppRegistration(ctx); err != nil || reg == nil || reg.Needs != nil {
+		t.Fatalf("an older hub's answer: got %+v, %v", reg, err)
+	}
+
+	var ue *UnsupportedByHubError
+	if _, err := newTestClient(t, &fakeHub{}, fast).AppRegistration(ctx); !errors.As(err, &ue) || ue.Capability != "apps.register" {
+		t.Fatalf("got %v", err)
 	}
 }
 

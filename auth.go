@@ -101,7 +101,11 @@ type Session struct {
 type AuthOptions struct {
 	// InviteCode admits the program on an invite_only hub. Ignored for members.
 	InviteCode string
-	Retry      RetryOptions
+	// Certifications are certificates to present, from issuers the hub
+	// trusts, for its fast lane past the lobby and approval. The hub confirms
+	// each one with its issuer.
+	Certifications []json.RawMessage
+	Retry          RetryOptions
 	// HTTPClient defaults to http.DefaultClient.
 	HTTPClient *http.Client
 }
@@ -167,13 +171,16 @@ func Authenticate(ctx context.Context, hubURL string, id *Identity, opts AuthOpt
 		if err != nil {
 			return nil, &permanentError{err}
 		}
-		verify := map[string]string{
+		verify := map[string]any{
 			"public_key": id.PublicKey,
 			"challenge":  c.Challenge,
 			"signature":  hex.EncodeToString(id.Sign(msg)),
 		}
 		if opts.InviteCode != "" {
 			verify["invite_code"] = opts.InviteCode
+		}
+		if len(opts.Certifications) > 0 {
+			verify["certifications"] = opts.Certifications
 		}
 		return post(ctx, "/auth/verify", verify)
 	})
