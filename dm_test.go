@@ -2,9 +2,9 @@ package wavvon
 
 import (
 	"bytes"
-	"crypto/ed25519"
 	"encoding/hex"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -20,15 +20,6 @@ func ratchetPair(t *testing.T) (alice, bob *drSession) {
 		t.Fatal(err)
 	}
 	return alice, bob
-}
-
-func clone(s *drSession) *drSession {
-	c := *s
-	c.MKSkipped = map[string]string{}
-	for k, v := range s.MKSkipped {
-		c.MKSkipped[k] = v
-	}
-	return &c
 }
 
 type sentMsg struct {
@@ -73,11 +64,11 @@ func TestRatchetRoundTripsOutOfOrderAndAcrossAReply(t *testing.T) {
 func TestRatchetRefusesReplayAndTamperAndHugeGaps(t *testing.T) {
 	alice, bob := ratchetPair(t)
 	m := sealN(t, alice, "once")
-	before := clone(bob)
+	before := bob.clone()
 	if _, err := bob.open(m.dh, m.idx, m.prev, m.ct); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := clone(bob).open(m.dh, m.idx, m.prev, m.ct); !errors.Is(err, ErrDMDecryptionFailed) {
+	if _, err := bob.clone().open(m.dh, m.idx, m.prev, m.ct); !errors.Is(err, ErrDMDecryptionFailed) {
 		t.Fatalf("replay: %v", err)
 	}
 	bad := bytes.Clone(m.ct)
@@ -92,21 +83,32 @@ func TestRatchetRefusesReplayAndTamperAndHugeGaps(t *testing.T) {
 }
 
 func TestEnvelopeNotSignedByItsNamedSenderIsRefused(t *testing.T) {
-	priv := ed25519.NewKeyFromSeed(bytes.Repeat([]byte{7}, 32))
-	sender := hex.EncodeToString(priv.Public().(ed25519.PublicKey))
-	sig := ed25519.Sign(priv, DREnvelopeSigningBytes("c", 1, 0, "aa", "bb"))
-	env := envelope{
-		"sender_pubkey": sender, "v": float64(2), "message_index": float64(1), "prev_count": float64(0),
-		"ciphertext_hex": "aa", "dh_pubkey_hex": "bb", "signature_hex": hex.EncodeToString(sig),
-	}
-	if err := verifyEnvelope("c", env, sender); err != nil {
+	id, err := IdentityFromSeed(bytes.Repeat([]byte{7}, 32))
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := verifyEnvelope("other-conv", env, sender); !errors.Is(err, ErrDMNotSignedBySender) {
+	cert := buildSubkeyCert(id.master, id.PublicKey, "", 1, nil)
+	env := DMEnvelopeV3{
+		V: 3, ConvID: "c", MessageID: "m", SenderPubkey: id.PublicKey, SenderDeviceID: strings.Repeat("0", 32),
+		BodyNonceHex: "aa", BodyCtHex: "bb", Slots: []DMSlot{{DeviceID: strings.Repeat("1", 32), DHPubkeyHex: "cc", KeyCtHex: "dd"}},
+	}
+	env.SignatureHex = hex.EncodeToString(id.Sign(env.SigningBytes()))
+	if signer, master, err := verifyEnvelope("c", &env, id.PublicKey); err != nil || signer != id.PublicKey || master != "" {
+		t.Fatalf("signed by the sender: %s %s %v", signer, master, err)
+	}
+	env.SignerCert = &cert
+	if signer, master, err := verifyEnvelope("c", &env, id.PublicKey); err != nil || signer != id.PublicKey || master != id.MasterPublicKey() {
+		t.Fatalf("through the cert: %s %s %v", signer, master, err)
+	}
+	if _, _, err := verifyEnvelope("other-conv", &env, id.PublicKey); !errors.Is(err, ErrDMNotSignedBySender) {
 		t.Fatalf("other conversation: %v", err)
 	}
-	if err := verifyEnvelope("c", env, "someone-else"); !errors.Is(err, ErrDMNotSignedBySender) {
+	if _, _, err := verifyEnvelope("c", &env, "someone-else"); !errors.Is(err, ErrDMNotSignedBySender) {
 		t.Fatalf("other sender: %v", err)
+	}
+	env.Slots[0].MessageIndex = 1
+	if _, _, err := verifyEnvelope("c", &env, id.PublicKey); !errors.Is(err, ErrDMNotSignedBySender) {
+		t.Fatalf("changed slot: %v", err)
 	}
 }
 

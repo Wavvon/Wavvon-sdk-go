@@ -8,8 +8,9 @@ import (
 	"sort"
 )
 
-// The signing bytes of the DM and DH-key envelopes (wire-format.md). Each is
-// pinned by a vector in Wavvon-server's wire-vectors.json.
+// The signing bytes of the DM envelopes and the identity records
+// (wire-format.md). Each is pinned by a vector in Wavvon-server's
+// wire-vectors.json.
 
 type wbuf []byte
 
@@ -21,37 +22,6 @@ func (b *wbuf) strs(v []string) {
 	for _, s := range v {
 		b.str(s)
 	}
-}
-
-// DHKeyRecordSigningBytes is what a public key signs to publish its X25519 key.
-func DHKeyRecordSigningBytes(pubkey, dhPubkeyHex string) []byte {
-	b := wbuf("wavvon/dh-key/v1\x00")
-	b.str(pubkey)
-	b.str(dhPubkeyHex)
-	return b
-}
-
-// DMEnvelopeSigningBytes is the signing input of a v1 1:1 envelope
-// (dm-ciphertext/v1). Ciphertext and nonce are their hex strings.
-func DMEnvelopeSigningBytes(convID, ciphertextHex, nonceHex, dhPubkeyHex string) []byte {
-	b := wbuf("wavvon/dm-ciphertext/v1\x00")
-	b.str(convID)
-	b.str(ciphertextHex)
-	b.str(nonceHex)
-	b.str(dhPubkeyHex)
-	return b
-}
-
-// DREnvelopeSigningBytes is the signing input of a double-ratchet envelope
-// (dm-ciphertext/v2).
-func DREnvelopeSigningBytes(convID string, messageIndex, prevCount uint32, ciphertextHex, dhPubkeyHex string) []byte {
-	b := wbuf("wavvon/dm-ciphertext/v2\x00")
-	b.str(convID)
-	b.u32(messageIndex)
-	b.u32(prevCount)
-	b.str(ciphertextHex)
-	b.str(dhPubkeyHex)
-	return b
 }
 
 // FederatedPlaintextDMSigningBytes is the v1 signing input of a plaintext DM.
@@ -87,12 +57,14 @@ func FederatedPlaintextDMV2SigningBytes(convID, convType, content, messageID str
 
 // SubkeyCert is a master key's certificate for a device subkey.
 type SubkeyCert struct {
-	MasterPubkey string   `json:"master_pubkey"`
-	SubkeyPubkey string   `json:"subkey_pubkey"`
-	DeviceLabel  string   `json:"device_label"`
-	IssuedAt     uint64   `json:"issued_at"`
-	NotAfter     *uint64  `json:"not_after"`
-	FallbackHubs []string `json:"fallback_hubs"`
+	MasterPubkey string  `json:"master_pubkey"`
+	SubkeyPubkey string  `json:"subkey_pubkey"`
+	DeviceLabel  string  `json:"device_label"`
+	IssuedAt     uint64  `json:"issued_at"`
+	NotAfter     *uint64 `json:"not_after"`
+	// FallbackHubs is omitted when empty: the hub reads a missing list as
+	// empty but refuses null.
+	FallbackHubs []string `json:"fallback_hubs,omitempty"`
 	Signature    string   `json:"signature"`
 }
 

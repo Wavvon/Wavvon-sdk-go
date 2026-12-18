@@ -27,12 +27,15 @@ const (
 	authChallengeLen      = 32
 )
 
-// Identity is a keypair the program holds. The private key never leaves it:
-// only signatures do.
+// Identity is a keypair the program holds. The private keys never leave it:
+// only signatures do. The seed is the account entropy: the signing key is
+// subkey 0 (the canonical key hubs know) and the master, which certifies it
+// and signs the home hub list, is derived from it (wavvon/master/v1).
 type Identity struct {
 	// PublicKey is the Ed25519 public key, lowercase hex.
 	PublicKey string
 	key       ed25519.PrivateKey
+	master    ed25519.PrivateKey
 }
 
 // IdentityFromSeed builds an Identity from a 32-byte Ed25519 seed that the
@@ -42,8 +45,19 @@ func IdentityFromSeed(seed []byte) (*Identity, error) {
 		return nil, fmt.Errorf("wavvon: an Ed25519 seed is 32 bytes, got %d", len(seed))
 	}
 	key := ed25519.NewKeyFromSeed(seed)
-	return &Identity{PublicKey: hex.EncodeToString(key.Public().(ed25519.PublicKey)), key: key}, nil
+	master := ed25519.NewKeyFromSeed(masterSeedFromEntropy(seed))
+	return &Identity{PublicKey: hex.EncodeToString(key.Public().(ed25519.PublicKey)), key: key, master: master}, nil
 }
+
+// masterSeedFromEntropy is HKDF-SHA256(entropy, no salt, info
+// wavvon/master/v1): the master's Ed25519 seed (vector master_from_entropy).
+func masterSeedFromEntropy(entropy []byte) []byte {
+	return hkdfBytes(entropy, nil, "wavvon/master/v1", 32)
+}
+
+// MasterPublicKey is the master this identity belongs to, lowercase hex: the
+// key its devices chain to and its home hub list is signed by.
+func (id *Identity) MasterPublicKey() string { return pubHex(id.master) }
 
 // IdentityFromHexSeed is IdentityFromSeed for a seed written as 64 hex characters.
 func IdentityFromHexSeed(seed string) (*Identity, error) {

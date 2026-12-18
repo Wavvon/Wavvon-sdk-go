@@ -1,13 +1,17 @@
 package wavvon
 
 // Asserts every DM and voice vector of Wavvon-server's wire-vectors.json
-// (sdk-dm.md section 6, sdk-voice.md section 2): the signing bytes and
+// (sdk-dm.md section 5, sdk-voice.md section 2) and the identity records the
+// device layer signs: the signing bytes and
 // signatures, and the encryption itself.
 
 import (
 	"bytes"
+	"crypto/ed25519"
 	"encoding/hex"
+	"slices"
 	"strconv"
+	"strings"
 	"testing"
 )
 
@@ -49,11 +53,6 @@ func same(t *testing.T, what string, got []byte, want string) {
 	}
 }
 
-func seedOf(t *testing.T, hexSeed string) []byte {
-	t.Helper()
-	return unhex(t, hexSeed)
-}
-
 func signs(t *testing.T, v vector, signing []byte) {
 	t.Helper()
 	same(t, "signing bytes", signing, v.s("signing_bytes"))
@@ -64,30 +63,36 @@ func signs(t *testing.T, v vector, signing []byte) {
 	same(t, "signature", id.Sign(signing), v.s("signature"))
 }
 
+func (v vector) cert(t *testing.T) SubkeyCert {
+	t.Helper()
+	in := v["inputs"].(map[string]any)
+	if in["not_after"] != nil {
+		t.Fatal("vector has an expiry; this test covers none")
+	}
+	return SubkeyCert{
+		MasterPubkey: v.s("inputs", "master_pubkey"), SubkeyPubkey: v.s("inputs", "subkey_pubkey"),
+		DeviceLabel: v.s("inputs", "device_label"), IssuedAt: v.u("inputs", "issued_at"),
+		FallbackHubs: v.strs("inputs", "fallback_hubs"), Signature: v.s("signature"),
+	}
+}
+
+func keyOf(t *testing.T, seedHex string) ed25519.PrivateKey {
+	t.Helper()
+	return ed25519.NewKeyFromSeed(unhex(t, seedHex))
+}
+
 func TestConformanceDMAndVoice(t *testing.T) {
 	vec := loadVectors(t)
 
-	t.Run("master_dh_pubkey", func(t *testing.T) {
-		v := vec("master_dh_pubkey")
-		id, _ := IdentityFromHexSeed(v.s("inputs", "seed"))
-		if id.DHPublicKeyHex() != v.s("dh_pubkey") {
-			t.Fatalf("got %s", id.DHPublicKeyHex())
+	t.Run("master_from_entropy", func(t *testing.T) {
+		v := vec("master_from_entropy")
+		id, err := IdentityFromHexSeed(v.s("inputs", "entropy"))
+		if err != nil {
+			t.Fatal(err)
 		}
-	})
-
-	t.Run("dh_key_record", func(t *testing.T) {
-		v := vec("dh_key_record")
-		signs(t, v, DHKeyRecordSigningBytes(v.s("inputs", "pubkey"), v.s("inputs", "dh_pubkey")))
-	})
-
-	t.Run("dm_envelope", func(t *testing.T) {
-		v := vec("dm_envelope")
-		signs(t, v, DMEnvelopeSigningBytes(v.s("inputs", "conversation_id"), v.s("inputs", "ciphertext"), v.s("inputs", "nonce"), v.s("inputs", "sender_dh_pubkey")))
-	})
-
-	t.Run("dr_envelope", func(t *testing.T) {
-		v := vec("dr_envelope")
-		signs(t, v, DREnvelopeSigningBytes(v.s("inputs", "conversation_id"), uint32(v.u("inputs", "message_index")), uint32(v.u("inputs", "prev_count")), v.s("inputs", "ciphertext"), v.s("inputs", "dh_pubkey")))
+		if id.MasterPublicKey() != v.s("public_key") {
+			t.Fatalf("got %s", id.MasterPublicKey())
+		}
 	})
 
 	t.Run("federated_plaintext_dm", func(t *testing.T) {
@@ -102,14 +107,11 @@ func TestConformanceDMAndVoice(t *testing.T) {
 
 	t.Run("subkey_cert", func(t *testing.T) {
 		v := vec("subkey_cert")
-		in := v["inputs"].(map[string]any)
-		if in["not_after"] != nil {
-			t.Fatal("vector has an expiry; this test covers none")
-		}
-		signs(t, v, SubkeyCertSigningBytes(v.s("inputs", "master_pubkey"), v.s("inputs", "subkey_pubkey"), v.s("inputs", "device_label"), v.u("inputs", "issued_at"), nil, v.strs("inputs", "fallback_hubs")))
-		cert := SubkeyCert{
-			MasterPubkey: v.s("inputs", "master_pubkey"), SubkeyPubkey: v.s("inputs", "subkey_pubkey"),
-			DeviceLabel: v.s("inputs", "device_label"), IssuedAt: v.u("inputs", "issued_at"), Signature: v.s("signature"),
+		cert := v.cert(t)
+		signs(t, v, SubkeyCertSigningBytes(cert.MasterPubkey, cert.SubkeyPubkey, cert.DeviceLabel, cert.IssuedAt, nil, cert.FallbackHubs))
+		built := buildSubkeyCert(keyOf(t, v.s("inputs", "signer_seed")), cert.SubkeyPubkey, cert.DeviceLabel, cert.IssuedAt, cert.FallbackHubs)
+		if built.Signature != cert.Signature || built.MasterPubkey != cert.MasterPubkey {
+			t.Fatalf("built %+v", built)
 		}
 		if err := cert.Verify(); err != nil {
 			t.Fatal(err)
@@ -120,30 +122,87 @@ func TestConformanceDMAndVoice(t *testing.T) {
 		}
 	})
 
-	t.Run("dm_key_v1", func(t *testing.T) {
-		v := vec("dm_key_v1")
-		a, b := dhSecretFromSeed(seedOf(t, v.s("inputs", "alice_seed"))), dhSecretFromSeed(seedOf(t, v.s("inputs", "bob_seed")))
-		conv := v.s("inputs", "conversation_id")
-		key, err := dmKeyV1(a, x25519Pub(b), conv)
-		if err != nil {
-			t.Fatal(err)
-		}
-		same(t, "key", key[:], v.s("key"))
-		other, _ := dmKeyV1(b, x25519Pub(a), conv)
-		if other != key {
-			t.Fatal("the key is not symmetric")
-		}
-		nonce := [12]byte(unhex(t, v.s("inputs", "nonce")))
-		ct := aeadSeal(key, nonce, []byte(v.s("inputs", "plaintext")), nil)
-		same(t, "ciphertext", ct, v.s("ciphertext"))
-		if out, err := aeadOpen(key, nonce[:], ct, nil); err != nil || string(out) != v.s("inputs", "plaintext") {
-			t.Fatalf("open: %q, %v", out, err)
+	t.Run("home_hub_list", func(t *testing.T) {
+		v := vec("home_hub_list")
+		hubs := v.strs("inputs", "hubs")
+		signs(t, v, HomeHubListSigningBytes(v.s("inputs", "master_pubkey"), hubs, v.u("inputs", "issued_at"), v.u("inputs", "sequence")))
+		l := buildHomeHubList(keyOf(t, v.s("inputs", "signer_seed")), hubs, v.u("inputs", "issued_at"), v.u("inputs", "sequence"))
+		if l.Signature != v.s("signature") || l.Verify() != nil {
+			t.Fatalf("built %+v", l)
 		}
 	})
 
-	t.Run("dr_session", func(t *testing.T) {
-		v := vec("dr_session")
-		aSec, bSec := dhSecretFromSeed(seedOf(t, v.s("inputs", "alice_seed"))), dhSecretFromSeed(seedOf(t, v.s("inputs", "bob_seed")))
+	t.Run("revocation", func(t *testing.T) {
+		v := vec("revocation")
+		signs(t, v, RevocationSigningBytes(v.s("inputs", "master_pubkey"), v.s("inputs", "subkey_pubkey"), v.u("inputs", "revoked_at")))
+		e := buildRevocation(keyOf(t, v.s("inputs", "signer_seed")), v.s("inputs", "subkey_pubkey"), v.u("inputs", "revoked_at"))
+		if e.Signature != v.s("signature") {
+			t.Fatalf("built %+v", e)
+		}
+	})
+
+	var record DeviceKeyRecord
+	t.Run("device_dh_key", func(t *testing.T) {
+		v := vec("device_dh_key")
+		if v.s("inputs", "signer_cert") != "subkey_cert" {
+			t.Fatal("the record's cert is no longer the subkey_cert vector")
+		}
+		cert := vec("subkey_cert").cert(t)
+		signs(t, v, DeviceKeyRecordSigningBytes(v.s("inputs", "master_pubkey"), v.s("inputs", "device_id"), v.s("inputs", "signer_pubkey"), v.s("inputs", "dh_pubkey"), v.s("inputs", "label"), v.u("inputs", "issued_at")))
+		record = buildDeviceKeyRecord(keyOf(t, v.s("inputs", "signer_seed")), cert, v.s("inputs", "device_id"), v.s("inputs", "dh_pubkey"), v.s("inputs", "label"), v.u("inputs", "issued_at"))
+		if record.Signature != v.s("signature") || record.SignerPubkey != v.s("inputs", "signer_pubkey") {
+			t.Fatalf("built %+v", record)
+		}
+		if err := record.Verify(); err != nil {
+			t.Fatal(err)
+		}
+		bad := record
+		bad.DHPubkeyHex = strings.Repeat("ab", 32)
+		if bad.Verify() == nil {
+			t.Fatal("a record with another key verified")
+		}
+		bad = record
+		bad.SignerCert.SubkeyPubkey = v.s("inputs", "master_pubkey")
+		if bad.Verify() == nil {
+			t.Fatal("a record whose cert names another subkey verified")
+		}
+	})
+
+	t.Run("device_retire", func(t *testing.T) {
+		v := vec("device_retire")
+		master, id, at := v.s("inputs", "master_pubkey"), v.s("inputs", "device_id"), v.u("inputs", "retired_at")
+		signs(t, v, DeviceKeyRetirementSigningBytes(master, id, at))
+		byMaster := buildDeviceRetirement(keyOf(t, v.s("inputs", "signer_seed")), master, id, at)
+		byDevice := buildDeviceRetirement(keyOf(t, v.s("inputs", "device_signer_seed")), master, id, at)
+		if byMaster.Signature != v.s("signature") || byDevice.Signature != v.s("signature_by_device") {
+			t.Fatal("signatures differ")
+		}
+		if byMaster.Verify(nil) != nil || byDevice.Verify(&record) != nil {
+			t.Fatal("a valid retirement did not verify")
+		}
+		if byDevice.Verify(nil) == nil {
+			t.Fatal("a device retirement verified without the device's record")
+		}
+	})
+
+	t.Run("device_idle", func(t *testing.T) {
+		v := vec("device_idle")
+		master, id := v.s("inputs", "master_pubkey"), v.s("inputs", "device_id")
+		days, seq, at := uint32(v.u("inputs", "max_idle_days")), v.u("inputs", "sequence"), v.u("inputs", "issued_at")
+		signs(t, v, DeviceIdlePolicySigningBytes(master, id, days, seq, at))
+		byDevice := buildDeviceIdlePolicy(keyOf(t, v.s("inputs", "device_signer_seed")), master, id, days, seq, at)
+		if byDevice.Signature != v.s("signature_by_device") || byDevice.Verify(&record) != nil {
+			t.Fatal("the device's policy does not match or verify")
+		}
+		byDevice.MaxIdleDays = 0
+		if byDevice.Verify(&record) == nil {
+			t.Fatal("a changed policy verified")
+		}
+	})
+
+	t.Run("dr_session_v3", func(t *testing.T) {
+		v := vec("dr_session_v3")
+		aSec, bSec := v.k(t, "inputs", "alice_device_scalar"), v.k(t, "inputs", "bob_device_scalar")
 		aEph, bEph := v.k(t, "inputs", "alice_eph_secret"), v.k(t, "inputs", "bob_eph_secret")
 		conv := v.s("inputs", "conversation_id")
 		rk0, _ := drRootKey(aSec, x25519Pub(bSec), conv)
@@ -190,32 +249,60 @@ func TestConformanceDMAndVoice(t *testing.T) {
 		}
 	})
 
-	t.Run("voice_key_wrap", func(t *testing.T) {
-		v := vec("voice_key_wrap")
-		sender, _ := IdentityFromHexSeed(v.s("inputs", "sender_seed"))
-		recipient, _ := IdentityFromHexSeed(v.s("inputs", "recipient_seed"))
+	t.Run("dm_envelope_v3", func(t *testing.T) {
+		v := vec("dm_envelope_v3")
+		conv, msgID := v.s("inputs", "conversation_id"), v.s("inputs", "message_id")
+		k := v.k(t, "inputs", "message_key")
+		nonce := [12]byte(unhex(t, v.s("inputs", "body_nonce")))
+		body := dmV3BodySeal(k, nonce, conv, msgID, []byte(v.s("inputs", "plaintext")))
+		same(t, "body_ciphertext", body, v.s("body_ciphertext"))
+		if out, err := dmV3BodyOpen(k, nonce[:], conv, msgID, body); err != nil || string(out) != v.s("inputs", "plaintext") {
+			t.Fatalf("open: %q, %v", out, err)
+		}
+		if _, err := dmV3BodyOpen(k, nonce[:], conv, "another-id", body); err == nil {
+			t.Fatal("a body opened under another message id")
+		}
+		wantCts := v["slot_key_ciphertexts"].([]any)
+		var slots []DMSlot
+		for i, raw := range v["inputs"].(map[string]any)["slots"].([]any) {
+			s := vector(raw.(map[string]any))
+			mk := mustHex32(t, s.s("message_key"))
+			keyCt := drMessageSeal(mk, k[:])
+			same(t, "slot key_ct", keyCt, wantCts[i].(string))
+			if out, err := drMessageOpen(mk, keyCt); err != nil || !bytes.Equal(out, k[:]) {
+				t.Fatalf("slot open: %v", err)
+			}
+			slots = append(slots, DMSlot{
+				DeviceID: s.s("device_id"), DHPubkeyHex: s.s("dh_pubkey"),
+				MessageIndex: uint32(s.u("message_index")), PrevCount: uint32(s.u("prev_count")), KeyCtHex: hex.EncodeToString(keyCt),
+			})
+		}
+		env := DMEnvelopeV3{
+			V: 3, ConvID: conv, MessageID: msgID, SenderDeviceID: v.s("inputs", "sender_device_id"),
+			BodyNonceHex: hex.EncodeToString(nonce[:]), BodyCtHex: hex.EncodeToString(body), Slots: slots,
+		}
+		signs(t, v, env.SigningBytes())
+		slices.Reverse(env.Slots)
+		same(t, "signing bytes, slots in another order", env.SigningBytes(), v.s("signing_bytes"))
+	})
+
+	t.Run("voice_key_wrap_v2", func(t *testing.T) {
+		v := vec("voice_key_wrap_v2")
+		sender, recipient := v.k(t, "inputs", "sender_device_scalar"), v.k(t, "inputs", "recipient_device_scalar")
 		key, salt := v.k(t, "inputs", "sender_key"), [4]byte(unhex(t, v.s("inputs", "nonce_salt")))
 		nonce, keyID := [12]byte(unhex(t, v.s("inputs", "wrap_nonce"))), uint32(v.u("inputs", "key_id"))
 		channel := v.s("inputs", "channel_id")
-		recipientDH := x25519Pub(recipient.dhSecret())
-		ct, err := voiceKeyWrapWithNonce(sender.key.Seed(), recipientDH, channel, key, salt, keyID, nonce)
+		ct, err := voiceKeyWrapWithNonce(sender, x25519Pub(recipient), channel, key, salt, keyID, nonce)
 		if err != nil {
 			t.Fatal(err)
 		}
 		same(t, "ciphertext", ct, v.s("ciphertext"))
-		gotKey, gotSalt, gotID, err := VoiceKeyUnwrap(recipient, x25519Pub(sender.dhSecret()), channel, ct, nonce[:])
+		gotKey, gotSalt, gotID, err := voiceKeyUnwrap(recipient, x25519Pub(sender), channel, ct, nonce[:])
 		if err != nil || gotKey != key || gotSalt != salt || gotID != keyID {
 			t.Fatalf("unwrap: %x %x %d, %v", gotKey, gotSalt, gotID, err)
 		}
-		if _, _, _, err := VoiceKeyUnwrap(recipient, x25519Pub(sender.dhSecret()), "another-channel", ct, nonce[:]); err == nil {
+		if _, _, _, err := voiceKeyUnwrap(recipient, x25519Pub(sender), "another-channel", ct, nonce[:]); err == nil {
 			t.Fatal("a wrap opened on the wrong channel")
-		}
-		ct2, nonce2, err := VoiceKeyWrap(sender, recipientDH, channel, key, salt, keyID)
-		if err != nil || nonce2 == nonce {
-			t.Fatalf("VoiceKeyWrap: %v", err)
-		}
-		if k, _, _, err := VoiceKeyUnwrap(recipient, x25519Pub(sender.dhSecret()), channel, ct2, nonce2[:]); err != nil || k != key {
-			t.Fatalf("round trip: %v", err)
 		}
 	})
 
