@@ -140,7 +140,7 @@ func local(ctx context.Context) error {
 		fmt.Sprintf("WAVVON_VOICE_UDP_PORT=%d", port+1),
 		"WAVVON_PUBLIC_URL="+hubURL,
 		"WAVVON_OWNER_PUBKEY="+owner.Identity.PublicKey,
-		"WAVVON_WEB_CLIENT_DIR=",
+		"WAVVON_WEB_CLIENT=",
 	)
 	if err := cmd.Start(); err != nil {
 		return err
