@@ -89,6 +89,12 @@ type DMMemberChanged struct {
 	Removed        []string `json:"removed"`
 }
 
+// DMDevicesChanged says a device of Master was added, retired or detached;
+// Devices.HandleEvent fetches its list again.
+type DMDevicesChanged struct {
+	Master string `json:"master"`
+}
+
 // HubEvent is the one envelope for live push, replay and outgoing webhooks
 // (apps.md §5).
 type HubEvent struct {
@@ -167,6 +173,7 @@ func (*ReactionsUpdated) EventType() string  { return "reactions_updated" }
 func (*TypingEvent) EventType() string       { return "typing" }
 func (*DMEvent) EventType() string           { return "dm" }
 func (*DMMemberChanged) EventType() string   { return "dm_member_changed" }
+func (*DMDevicesChanged) EventType() string  { return "dm_devices_changed" }
 func (*HubEvent) EventType() string          { return "hub_event" }
 func (*ReplayComplete) EventType() string    { return "replay_complete" }
 func (*ReplayUnavailable) EventType() string { return "replay_unavailable" }
@@ -189,6 +196,7 @@ var frameTypes = map[string]func() Event{
 	"typing":             func() Event { return new(TypingEvent) },
 	"dm":                 func() Event { return new(DMEvent) },
 	"dm_member_changed":  func() Event { return new(DMMemberChanged) },
+	"dm_devices_changed": func() Event { return new(DMDevicesChanged) },
 	"hub_event":          func() Event { return new(HubEvent) },
 	"replay_complete":    func() Event { return new(ReplayComplete) },
 	"replay_unavailable": func() Event { return new(ReplayUnavailable) },

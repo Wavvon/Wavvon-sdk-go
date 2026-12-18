@@ -35,6 +35,13 @@ const (
 	AppCommandDefScopeHub     AppCommandDefScope = "hub"
 )
 
+// Defines values for ApplicationStatusState.
+const (
+	ApplicationStatusStateNone      ApplicationStatusState = "none"
+	ApplicationStatusStateRejected  ApplicationStatusState = "rejected"
+	ApplicationStatusStateSubmitted ApplicationStatusState = "submitted"
+)
+
 // Defines values for AttachmentRefKind.
 const (
 	AttachmentRefKindFile  AttachmentRefKind = "file"
@@ -59,10 +66,40 @@ const (
 	BadgeDefRequestRuleVoice      BadgeDefRequestRule = "voice"
 )
 
+// Defines values for BanlistFlagStatus.
+const (
+	BanlistFlagStatusDismissed BanlistFlagStatus = "dismissed"
+	BanlistFlagStatusPending   BanlistFlagStatus = "pending"
+)
+
+// Defines values for BanlistOverrideOverrideType.
+const (
+	BanlistOverrideOverrideTypeBlacklist BanlistOverrideOverrideType = "blacklist"
+	BanlistOverrideOverrideTypeWhitelist BanlistOverrideOverrideType = "whitelist"
+)
+
+// Defines values for BanlistSourcePolicy.
+const (
+	BanlistSourcePolicyHardReject BanlistSourcePolicy = "hard-reject"
+	BanlistSourcePolicySoftFlag   BanlistSourcePolicy = "soft-flag"
+)
+
+// Defines values for CertIssuanceStanding.
+const (
+	CertIssuanceStandingGood    CertIssuanceStanding = "good"
+	CertIssuanceStandingRevoked CertIssuanceStanding = "revoked"
+)
+
 // Defines values for CertPayloadStanding.
 const (
-	Good    CertPayloadStanding = "good"
-	Revoked CertPayloadStanding = "revoked"
+	CertPayloadStandingGood    CertPayloadStanding = "good"
+	CertPayloadStandingRevoked CertPayloadStanding = "revoked"
+)
+
+// Defines values for CertSettingsCertOthers.
+const (
+	CertSettingsCertOthersLobby  CertSettingsCertOthers = "lobby"
+	CertSettingsCertOthersRefuse CertSettingsCertOthers = "refuse"
 )
 
 // Defines values for ChallengePromptMode.
@@ -90,6 +127,25 @@ const (
 	CrestPolicyPolicyNone   CrestPolicyPolicy = "none"
 )
 
+// Defines values for DmEnvelopeV3V.
+const (
+	N3 DmEnvelopeV3V = 3
+)
+
+// Defines values for EventDetailMyRsvp.
+const (
+	EventDetailMyRsvpGoing    EventDetailMyRsvp = "going"
+	EventDetailMyRsvpMaybe    EventDetailMyRsvp = "maybe"
+	EventDetailMyRsvpNotGoing EventDetailMyRsvp = "not_going"
+)
+
+// Defines values for EventRsvpStatus.
+const (
+	EventRsvpStatusGoing    EventRsvpStatus = "going"
+	EventRsvpStatusMaybe    EventRsvpStatus = "maybe"
+	EventRsvpStatusNotGoing EventRsvpStatus = "not_going"
+)
+
 // Defines values for HubEventType.
 const (
 	HubEventTypeHubEvent HubEventType = "hub_event"
@@ -109,18 +165,29 @@ const (
 	HubInfoChallengeModePuzzle HubInfoChallengeMode = "puzzle"
 )
 
+// Defines values for HubSettingsChallengeDifficulty.
+const (
+	Easy   HubSettingsChallengeDifficulty = "easy"
+	Medium HubSettingsChallengeDifficulty = "medium"
+)
+
 // Defines values for InviteStatus.
 const (
-	Expired InviteStatus = "expired"
-	Live    InviteStatus = "live"
-	UsedUp  InviteStatus = "used_up"
+	InviteStatusExpired InviteStatus = "expired"
+	InviteStatusLive    InviteStatus = "live"
+	InviteStatusUsedUp  InviteStatus = "used_up"
+)
+
+// Defines values for InviteClientKind.
+const (
+	InviteClientKindApp InviteClientKind = "app"
+	InviteClientKindWeb InviteClientKind = "web"
 )
 
 // Defines values for LobbyStatusStatus.
 const (
-	LobbyStatusStatusLobby    LobbyStatusStatus = "lobby"
-	LobbyStatusStatusMember   LobbyStatusStatus = "member"
-	LobbyStatusStatusPromoted LobbyStatusStatus = "promoted"
+	LobbyStatusStatusLobby  LobbyStatusStatus = "lobby"
+	LobbyStatusStatusMember LobbyStatusStatus = "member"
 )
 
 // Defines values for MeInfoApprovalStatus.
@@ -129,10 +196,67 @@ const (
 	MeInfoApprovalStatusPending  MeInfoApprovalStatus = "pending"
 )
 
+// Defines values for MemberExitKind.
+const (
+	MemberExitKindBanned MemberExitKind = "banned"
+	MemberExitKindKicked MemberExitKind = "kicked"
+	MemberExitKindLeft   MemberExitKind = "left"
+)
+
 // Defines values for MessageComponentType.
 const (
-	Button MessageComponentType = "button"
-	Select MessageComponentType = "select"
+	MessageComponentTypeButton MessageComponentType = "button"
+	MessageComponentTypeSelect MessageComponentType = "select"
+)
+
+// Defines values for ModerationHistoryEntryPolicy.
+const (
+	ModerationHistoryEntryPolicyHardReject ModerationHistoryEntryPolicy = "hard-reject"
+	ModerationHistoryEntryPolicySoftFlag   ModerationHistoryEntryPolicy = "soft-flag"
+)
+
+// Defines values for NotificationKind.
+const (
+	NotificationKindEveryone NotificationKind = "everyone"
+	NotificationKindMention  NotificationKind = "mention"
+	NotificationKindReply    NotificationKind = "reply"
+	NotificationKindRole     NotificationKind = "role"
+)
+
+// Defines values for PairingStatusState.
+const (
+	PairingStatusStateClaimed  PairingStatusState = "claimed"
+	PairingStatusStateComplete PairingStatusState = "complete"
+	PairingStatusStateExpired  PairingStatusState = "expired"
+	PairingStatusStatePending  PairingStatusState = "pending"
+)
+
+// Defines values for PermissionCatalogueEntryScope.
+const (
+	PermissionCatalogueEntryScopeHub           PermissionCatalogueEntryScope = "hub"
+	PermissionCatalogueEntryScopeHubAndChannel PermissionCatalogueEntryScope = "hub_and_channel"
+)
+
+// Defines values for PermissionSourceKind.
+const (
+	Allow    PermissionSourceKind = "allow"
+	Baseline PermissionSourceKind = "baseline"
+	Deny     PermissionSourceKind = "deny"
+)
+
+// Defines values for RotationRequestStatus.
+const (
+	RotationRequestStatusPending        RotationRequestStatus = "pending"
+	RotationRequestStatusReadyForReview RotationRequestStatus = "ready_for_review"
+)
+
+// Defines values for RotationRequestBundleStatus.
+const (
+	RotationRequestBundleStatusApproved       RotationRequestBundleStatus = "approved"
+	RotationRequestBundleStatusExpired        RotationRequestBundleStatus = "expired"
+	RotationRequestBundleStatusPending        RotationRequestBundleStatus = "pending"
+	RotationRequestBundleStatusReadyForReview RotationRequestBundleStatus = "ready_for_review"
+	RotationRequestBundleStatusRejected       RotationRequestBundleStatus = "rejected"
 )
 
 // Defines values for StickerState.
@@ -140,6 +264,14 @@ const (
 	StickerStateEvicted StickerState = "evicted"
 	StickerStateOk      StickerState = "ok"
 	StickerStateRemoved StickerState = "removed"
+)
+
+// Defines values for SurveyQuestionKind.
+const (
+	SurveyQuestionKindChoice  SurveyQuestionKind = "choice"
+	SurveyQuestionKindConsent SurveyQuestionKind = "consent"
+	SurveyQuestionKindMulti   SurveyQuestionKind = "multi"
+	SurveyQuestionKindText    SurveyQuestionKind = "text"
 )
 
 // Defines values for SurveyQuestionAdminKind.
@@ -150,12 +282,30 @@ const (
 	SurveyQuestionAdminKindText    SurveyQuestionAdminKind = "text"
 )
 
-// Defines values for WidgetLang.
+// Defines values for SurveySubmitResultNextState.
 const (
-	WidgetLangDe WidgetLang = "de"
-	WidgetLangEn WidgetLang = "en"
-	WidgetLangEs WidgetLang = "es"
-	WidgetLangIt WidgetLang = "it"
+	SurveySubmitResultNextStateApproved SurveySubmitResultNextState = "approved"
+	SurveySubmitResultNextStatePending  SurveySubmitResultNextState = "pending"
+)
+
+// Defines values for WidgetAlign.
+const (
+	WidgetAlignCenter WidgetAlign = "center"
+	WidgetAlignLeft   WidgetAlign = "left"
+)
+
+// Defines values for WidgetButtonPlace.
+const (
+	WidgetButtonPlaceBelowCompact WidgetButtonPlace = "below_compact"
+	WidgetButtonPlaceBelowFull    WidgetButtonPlace = "below_full"
+	WidgetButtonPlaceHeader       WidgetButtonPlace = "header"
+)
+
+// Defines values for WidgetDensity.
+const (
+	WidgetDensityCompact WidgetDensity = "compact"
+	WidgetDensityNormal  WidgetDensity = "normal"
+	WidgetDensityRoomy   WidgetDensity = "roomy"
 )
 
 // Defines values for WidgetMode.
@@ -165,6 +315,13 @@ const (
 	WidgetModeVoice  WidgetMode = "voice"
 )
 
+// Defines values for WidgetOrder.
+const (
+	WidgetOrderButton WidgetOrder = "button"
+	WidgetOrderHeader WidgetOrder = "header"
+	WidgetOrderWho    WidgetOrder = "who"
+)
+
 // Defines values for WidgetTheme.
 const (
 	WidgetThemeAuto  WidgetTheme = "auto"
@@ -172,19 +329,38 @@ const (
 	WidgetThemeLight WidgetTheme = "light"
 )
 
-// Defines values for WidgetInputLang.
+// Defines values for WidgetInputAlign.
 const (
-	WidgetInputLangDe WidgetInputLang = "de"
-	WidgetInputLangEn WidgetInputLang = "en"
-	WidgetInputLangEs WidgetInputLang = "es"
-	WidgetInputLangIt WidgetInputLang = "it"
+	Center WidgetInputAlign = "center"
+	Left   WidgetInputAlign = "left"
+)
+
+// Defines values for WidgetInputButtonPlace.
+const (
+	WidgetInputButtonPlaceBelowCompact WidgetInputButtonPlace = "below_compact"
+	WidgetInputButtonPlaceBelowFull    WidgetInputButtonPlace = "below_full"
+	WidgetInputButtonPlaceHeader       WidgetInputButtonPlace = "header"
+)
+
+// Defines values for WidgetInputDensity.
+const (
+	WidgetInputDensityCompact WidgetInputDensity = "compact"
+	WidgetInputDensityNormal  WidgetInputDensity = "normal"
+	WidgetInputDensityRoomy   WidgetInputDensity = "roomy"
 )
 
 // Defines values for WidgetInputMode.
 const (
-	Counts WidgetInputMode = "counts"
-	Names  WidgetInputMode = "names"
-	Voice  WidgetInputMode = "voice"
+	WidgetInputModeCounts WidgetInputMode = "counts"
+	WidgetInputModeNames  WidgetInputMode = "names"
+	WidgetInputModeVoice  WidgetInputMode = "voice"
+)
+
+// Defines values for WidgetInputOrder.
+const (
+	Button WidgetInputOrder = "button"
+	Header WidgetInputOrder = "header"
+	Who    WidgetInputOrder = "who"
 )
 
 // Defines values for WidgetInputTheme.
@@ -202,8 +378,8 @@ const (
 
 // Defines values for CreateAdminBanlistOverrideJSONBodyOverrideType.
 const (
-	Blacklist CreateAdminBanlistOverrideJSONBodyOverrideType = "blacklist"
-	Whitelist CreateAdminBanlistOverrideJSONBodyOverrideType = "whitelist"
+	CreateAdminBanlistOverrideJSONBodyOverrideTypeBlacklist CreateAdminBanlistOverrideJSONBodyOverrideType = "blacklist"
+	CreateAdminBanlistOverrideJSONBodyOverrideTypeWhitelist CreateAdminBanlistOverrideJSONBodyOverrideType = "whitelist"
 )
 
 // Defines values for UpdateAdminBanlistSourcesJSONBodyPolicy.
@@ -224,6 +400,18 @@ const (
 	PutCrestJSONBodyLevelsKindImage  PutCrestJSONBodyLevelsKind = "image"
 )
 
+// Defines values for CreateInviteClientJSONBodyKind.
+const (
+	CreateInviteClientJSONBodyKindApp CreateInviteClientJSONBodyKind = "app"
+	CreateInviteClientJSONBodyKindWeb CreateInviteClientJSONBodyKind = "web"
+)
+
+// Defines values for UpdateInviteClientJSONBodyKind.
+const (
+	App UpdateInviteClientJSONBodyKind = "app"
+	Web UpdateInviteClientJSONBodyKind = "web"
+)
+
 // Defines values for ListAdminReportsParamsStatus.
 const (
 	ListAdminReportsParamsStatusPending  ListAdminReportsParamsStatus = "pending"
@@ -239,8 +427,8 @@ const (
 
 // Defines values for UpdateAdminSettingsCertsJSONBodyCertOthers.
 const (
-	Lobby  UpdateAdminSettingsCertsJSONBodyCertOthers = "lobby"
-	Refuse UpdateAdminSettingsCertsJSONBodyCertOthers = "refuse"
+	UpdateAdminSettingsCertsJSONBodyCertOthersLobby  UpdateAdminSettingsCertsJSONBodyCertOthers = "lobby"
+	UpdateAdminSettingsCertsJSONBodyCertOthersRefuse UpdateAdminSettingsCertsJSONBodyCertOthers = "refuse"
 )
 
 // Defines values for PatchAdminSettingsChallengeJSONBodyChallengeMode.
@@ -286,8 +474,8 @@ const (
 
 // Defines values for ListBanlistFlagsParamsStatus.
 const (
-	Dismissed ListBanlistFlagsParamsStatus = "dismissed"
-	Pending   ListBanlistFlagsParamsStatus = "pending"
+	ListBanlistFlagsParamsStatusDismissed ListBanlistFlagsParamsStatus = "dismissed"
+	ListBanlistFlagsParamsStatusPending   ListBanlistFlagsParamsStatus = "pending"
 )
 
 // Defines values for PutPushSubscriptionJSONBodyNotifyChannels.
@@ -339,36 +527,85 @@ type AdminApp struct {
 
 // AdminSticker defines model for AdminSticker.
 type AdminSticker struct {
-	CreatedAt     *int64  `json:"created_at,omitempty"`
-	Height        *int    `json:"height,omitempty"`
-	Id            *string `json:"id,omitempty"`
-	LastUsedAt    *int64  `json:"last_used_at,omitempty"`
-	MessageCount  *int64  `json:"message_count,omitempty"`
-	Name          *string `json:"name,omitempty"`
+	CreatedAt     int64   `json:"created_at"`
+	Height        int     `json:"height"`
+	Id            string  `json:"id"`
+	LastUsedAt    int64   `json:"last_used_at"`
+	MessageCount  int64   `json:"message_count"`
+	Name          string  `json:"name"`
 	OriginHubName *string `json:"origin_hub_name"`
 	OriginHubUrl  *string `json:"origin_hub_url"`
 
 	// PackId Null for a copy
-	PackId    *string            `json:"pack_id"`
-	Sha256    *string            `json:"sha256,omitempty"`
-	SizeBytes *int64             `json:"size_bytes,omitempty"`
-	State     *AdminStickerState `json:"state,omitempty"`
-	Uploader  *string            `json:"uploader,omitempty"`
-	Width     *int               `json:"width,omitempty"`
+	PackId    *string           `json:"pack_id"`
+	Sha256    string            `json:"sha256"`
+	SizeBytes int64             `json:"size_bytes"`
+	State     AdminStickerState `json:"state"`
+	Uploader  string            `json:"uploader"`
+	Width     int               `json:"width"`
 }
 
 // AdminStickerState defines model for AdminSticker.State.
 type AdminStickerState string
 
+// AllianceDetail defines model for AllianceDetail.
+type AllianceDetail struct {
+	CreatedAt int64            `json:"created_at"`
+	CreatedBy string           `json:"created_by"`
+	Id        string           `json:"id"`
+	Members   []AllianceMember `json:"members"`
+	Name      string           `json:"name"`
+
+	// PeopleVisible Whether this hub shows its people to the alliance.
+	PeopleVisible *bool `json:"people_visible,omitempty"`
+}
+
 // AllianceInfo defines model for AllianceInfo.
 type AllianceInfo struct {
-	CreatedAt *int64  `json:"created_at,omitempty"`
-	CreatedBy *string `json:"created_by,omitempty"`
-	Id        *string `json:"id,omitempty"`
+	CreatedAt int64  `json:"created_at"`
+	CreatedBy string `json:"created_by"`
+	Id        string `json:"id"`
 
 	// MemberHubNames Names of the alliance's member hubs other than this one, oldest member first. Empty on a just-created alliance. Capability `links.names`.
 	MemberHubNames *[]string `json:"member_hub_names,omitempty"`
-	Name           *string   `json:"name,omitempty"`
+	Name           string    `json:"name"`
+}
+
+// AllianceInvite defines model for AllianceInvite.
+type AllianceInvite struct {
+	AllianceId   string `json:"alliance_id"`
+	AllianceName string `json:"alliance_name"`
+	HubUrl       string `json:"hub_url"`
+	Token        string `json:"token"`
+}
+
+// AllianceManager defines model for AllianceManager.
+type AllianceManager struct {
+	AllianceId string `json:"alliance_id"`
+	GrantedAt  int64  `json:"granted_at"`
+	GrantedBy  string `json:"granted_by"`
+	RoleId     string `json:"role_id"`
+	RoleName   string `json:"role_name"`
+}
+
+// AllianceMember defines model for AllianceMember.
+type AllianceMember struct {
+	HubName      string `json:"hub_name"`
+	HubPublicKey string `json:"hub_public_key"`
+	HubUrl       string `json:"hub_url"`
+	JoinedAt     int64  `json:"joined_at"`
+}
+
+// AlliancePerson defines model for AlliancePerson.
+type AlliancePerson struct {
+	Avatar      *string `json:"avatar"`
+	DisplayName *string `json:"display_name"`
+
+	// MasterPubkey Master key, for DM routing
+	MasterPubkey string `json:"master_pubkey"`
+
+	// PublicKey Roster pubkey on the owning hub
+	PublicKey string `json:"public_key"`
 }
 
 // AllianceRole defines model for AllianceRole.
@@ -393,6 +630,39 @@ type AllianceRoleEntry struct {
 
 	// UpdatedAt Milliseconds; last write wins
 	UpdatedAt int64 `json:"updated_at"`
+}
+
+// AllianceRoleHolder defines model for AllianceRoleHolder.
+type AllianceRoleHolder struct {
+	DisplayName *string `json:"display_name"`
+	PublicKey   string  `json:"public_key"`
+}
+
+// AllianceRolePermissions defines model for AllianceRolePermissions.
+type AllianceRolePermissions struct {
+	AllianceId   string               `json:"alliance_id"`
+	AllianceName string               `json:"alliance_name"`
+	Builtin      bool                 `json:"builtin"`
+	Effective    []string             `json:"effective"`
+	Inherited    []string             `json:"inherited"`
+	Overwrites   PermissionOverwrites `json:"overwrites"`
+	RoleId       string               `json:"role_id"`
+	RoleName     string               `json:"role_name"`
+}
+
+// AllianceSharedChannel defines model for AllianceSharedChannel.
+type AllianceSharedChannel struct {
+	ChannelId   string `json:"channel_id"`
+	ChannelName string `json:"channel_name"`
+
+	// ChannelType `text`, `voice`, `forum`, `banner` or `spawner`.
+	ChannelType string `json:"channel_type"`
+	HubName     string `json:"hub_name"`
+
+	// HubPublicKey The hub that owns the channel.
+	HubPublicKey string  `json:"hub_public_key"`
+	IsCategory   bool    `json:"is_category"`
+	ParentId     *string `json:"parent_id"`
 }
 
 // AllianceVoiceGrant defines model for AllianceVoiceGrant.
@@ -438,6 +708,22 @@ type AppCommandDef struct {
 
 // AppCommandDefScope defines model for AppCommandDef.Scope.
 type AppCommandDefScope string
+
+// AppCommandSummary defines model for AppCommandSummary.
+type AppCommandSummary struct {
+	Description string `json:"description"`
+	Name        string `json:"name"`
+}
+
+// AppListEntry defines model for AppListEntry.
+type AppListEntry struct {
+	AvatarUrl   *string             `json:"avatar_url,omitempty"`
+	Commands    []AppCommandSummary `json:"commands"`
+	Description *string             `json:"description,omitempty"`
+	Game        *GameLaunchCard     `json:"game,omitempty"`
+	Name        string              `json:"name"`
+	Pubkey      string              `json:"pubkey"`
+}
 
 // AppNeed One permission a program says it needs. A declaration only: it grants nothing. `channel_id` is allowed only on a permission with a channel dimension (`scope: hub_and_channel` in GET /permissions).
 type AppNeed struct {
@@ -485,6 +771,18 @@ type AppSubscription struct {
 	Event    string    `json:"event"`
 }
 
+// ApplicationStatus defines model for ApplicationStatus.
+type ApplicationStatus struct {
+	Reason *string `json:"reason,omitempty"`
+
+	// RetryAfter Unix seconds from which a rejected applicant may apply again.
+	RetryAfter *int64                 `json:"retry_after,omitempty"`
+	State      ApplicationStatusState `json:"state"`
+}
+
+// ApplicationStatusState defines model for ApplicationStatus.State.
+type ApplicationStatusState string
+
 // Attachment An inline DM attachment. Channel messages, posts and replies use `attachment_ids` instead.
 type Attachment struct {
 	DataB64 string `json:"data_b64"`
@@ -517,10 +815,41 @@ type AttachmentRefKind string
 // AttachmentRefState `removed` by a moderator, `expired` by retention, the disk budget or the migration.
 type AttachmentRefState string
 
+// AttachmentsUsage Disk used by attachment blobs.
+type AttachmentsUsage struct {
+	CapBytes int64 `json:"cap_bytes"`
+
+	// Evictions Blobs evicted for space since the hub started.
+	Evictions int64 `json:"evictions"`
+	UsedBytes int64 `json:"used_bytes"`
+	Warning   bool  `json:"warning"`
+}
+
 // AttestationInput defines model for AttestationInput.
 type AttestationInput struct {
 	Attester  string `json:"attester"`
 	Signature string `json:"signature"`
+}
+
+// AuditLogEntry defines model for AuditLogEntry.
+type AuditLogEntry struct {
+	ActorPubkey *string `json:"actor_pubkey"`
+	At          int64   `json:"at"`
+	ChannelId   *string `json:"channel_id"`
+	EventType   string  `json:"event_type"`
+
+	// OriginHubPubkey Present on an entry by a visitor from an allied hub: the hub they acted from.
+	OriginHubPubkey *string                `json:"origin_hub_pubkey,omitempty"`
+	Payload         map[string]interface{} `json:"payload"`
+	Seq             int64                  `json:"seq"`
+	TargetPubkey    *string                `json:"target_pubkey"`
+}
+
+// BadgeAward defines model for BadgeAward.
+type BadgeAward struct {
+	AwardedAt     int64  `json:"awarded_at"`
+	Level         int    `json:"level"`
+	SubjectPubkey string `json:"subject_pubkey"`
 }
 
 // BadgeDef defines model for BadgeDef.
@@ -577,43 +906,168 @@ type BadgePayload struct {
 	ExpiresAt *string `json:"expires_at"`
 
 	// IssuedAt ISO-8601 timestamp
-	IssuedAt      *string `json:"issued_at,omitempty"`
-	IssuerPubkey  *string `json:"issuer_pubkey,omitempty"`
-	IssuerUrl     *string `json:"issuer_url,omitempty"`
-	Label         *string `json:"label,omitempty"`
-	SubjectPubkey *string `json:"subject_pubkey,omitempty"`
+	IssuedAt      string `json:"issued_at"`
+	IssuerPubkey  string `json:"issuer_pubkey"`
+	IssuerUrl     string `json:"issuer_url"`
+	Label         string `json:"label"`
+	SubjectPubkey string `json:"subject_pubkey"`
 }
+
+// BadgeSummary defines model for BadgeSummary.
+type BadgeSummary struct {
+	// Hidden Only present, and true, on the holder's own read of a badge they hid from others. Everyone else's read omits hidden badges. Behind the `badges.hide` capability.
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// Icon The badge's icon, when it has one.
+	Icon *string `json:"icon,omitempty"`
+
+	// Id The catalogue badge id (`GET /badges/defs`), stable across levels: the id `PATCH /me` `hidden_badges` names.
+	Id string `json:"id"`
+
+	// Label The name of the level held, else the badge's name.
+	Label string `json:"label"`
+
+	// ProgramPubkey The program that owns the badge, when a program made it.
+	ProgramPubkey *string `json:"program_pubkey,omitempty"`
+}
+
+// Ban defines model for Ban.
+type Ban struct {
+	BannedBy  string `json:"banned_by"`
+	CreatedAt int64  `json:"created_at"`
+
+	// ExpiresAt Unix seconds; null for a permanent ban.
+	ExpiresAt       *int64  `json:"expires_at"`
+	Reason          *string `json:"reason"`
+	TargetPublicKey string  `json:"target_public_key"`
+}
+
+// BanlistFlag defines model for BanlistFlag.
+type BanlistFlag struct {
+	Id string `json:"id"`
+
+	// ListedAt When the source listed them
+	ListedAt        int64   `json:"listed_at"`
+	RaisedAt        int64   `json:"raised_at"`
+	Reason          *string `json:"reason"`
+	SourceHubPubkey string  `json:"source_hub_pubkey"`
+
+	// SourceName The followed source's hub name, while it is followed and a sync has reached it. Capability `moderation.pages`.
+	SourceName    *string           `json:"source_name"`
+	Status        BanlistFlagStatus `json:"status"`
+	SubjectPubkey string            `json:"subject_pubkey"`
+}
+
+// BanlistFlagStatus defines model for BanlistFlag.Status.
+type BanlistFlagStatus string
+
+// BanlistOverride defines model for BanlistOverride.
+type BanlistOverride struct {
+	CreatedAt    int64                       `json:"created_at"`
+	OverrideType BanlistOverrideOverrideType `json:"override_type"`
+	Reason       *string                     `json:"reason"`
+	TargetPubkey string                      `json:"target_pubkey"`
+}
+
+// BanlistOverrideOverrideType defines model for BanlistOverride.OverrideType.
+type BanlistOverrideOverrideType string
+
+// BanlistSettings defines model for BanlistSettings.
+type BanlistSettings struct {
+	PublishBanlist bool            `json:"publish_banlist"`
+	Sources        []BanlistSource `json:"sources"`
+}
+
+// BanlistSource defines model for BanlistSource.
+type BanlistSource struct {
+	AddedAt int64 `json:"added_at"`
+
+	// EntryCount Entries this source's last sync left. Capability `moderation.pages`.
+	EntryCount   *int64  `json:"entry_count,omitempty"`
+	IssuerPubkey *string `json:"issuer_pubkey"`
+
+	// Name The source hub's name from its `/info`, refreshed on each sync; null until a sync has reached it. Capability `moderation.pages`.
+	Name   *string             `json:"name"`
+	Policy BanlistSourcePolicy `json:"policy"`
+	Url    string              `json:"url"`
+}
+
+// BanlistSourcePolicy defines model for BanlistSource.Policy.
+type BanlistSourcePolicy string
+
+// BlockedSticker defines model for BlockedSticker.
+type BlockedSticker struct {
+	BlockedBy string  `json:"blocked_by"`
+	CreatedAt int64   `json:"created_at"`
+	Reason    *string `json:"reason"`
+	Sha256    string  `json:"sha256"`
+}
+
+// CertIssuance defines model for CertIssuance.
+type CertIssuance struct {
+	ExpiresAt   int64  `json:"expires_at"`
+	Id          string `json:"id"`
+	IssuedAt    int64  `json:"issued_at"`
+	MemberSince int64  `json:"member_since"`
+
+	// Payload Canonical certification payload signed by the issuing hub.
+	Payload       CertPayload          `json:"payload"`
+	PowLevel      *int64               `json:"pow_level"`
+	RevokedAt     *int64               `json:"revoked_at"`
+	Standing      CertIssuanceStanding `json:"standing"`
+	SubjectPubkey string               `json:"subject_pubkey"`
+}
+
+// CertIssuanceStanding defines model for CertIssuance.Standing.
+type CertIssuanceStanding string
 
 // CertPayload Canonical certification payload signed by the issuing hub.
 type CertPayload struct {
-	Capabilities *[]string `json:"capabilities,omitempty"`
+	Capabilities []string `json:"capabilities"`
 
 	// CertType A type from the issuer's catalogue. Absent on a plain standing cert and on every badge.
 	CertType *string `json:"cert_type,omitempty"`
 
 	// Description Omitted unless set.
 	Description *string `json:"description,omitempty"`
-	ExpiresAt   *int64  `json:"expires_at,omitempty"`
+	ExpiresAt   int64   `json:"expires_at"`
 
 	// Icon Emoji or short icon for the badge. Omitted unless set.
 	Icon         *string `json:"icon,omitempty"`
-	IssuedAt     *int64  `json:"issued_at,omitempty"`
-	IssuerPubkey *string `json:"issuer_pubkey,omitempty"`
-	IssuerUrl    *string `json:"issuer_url,omitempty"`
+	IssuedAt     int64   `json:"issued_at"`
+	IssuerPubkey string  `json:"issuer_pubkey"`
+	IssuerUrl    string  `json:"issuer_url"`
 
 	// Label Badge display name; present means this cert is an achievement badge. Omitted unless set.
-	Label       *string              `json:"label,omitempty"`
-	MemberSince *int64               `json:"member_since,omitempty"`
-	PowLevel    *int                 `json:"pow_level"`
-	Standing    *CertPayloadStanding `json:"standing,omitempty"`
+	Label       *string             `json:"label,omitempty"`
+	MemberSince int64               `json:"member_since"`
+	PowLevel    *int                `json:"pow_level"`
+	Standing    CertPayloadStanding `json:"standing"`
 
 	// SubjectKind Always 'user'
-	SubjectKind   *string `json:"subject_kind,omitempty"`
-	SubjectPubkey *string `json:"subject_pubkey,omitempty"`
+	SubjectKind   string `json:"subject_kind"`
+	SubjectPubkey string `json:"subject_pubkey"`
 }
 
 // CertPayloadStanding defines model for CertPayload.Standing.
 type CertPayloadStanding string
+
+// CertSettings defines model for CertSettings.
+type CertSettings struct {
+	CertAutoIssue bool `json:"cert_auto_issue"`
+
+	// CertIssuerUrls Issuer pubkey to base URL, for the issuers this hub can pull a portfolio from during admission. Sparse: trust does not require an address, and an issuer without one still has its pushed certs honoured.
+	CertIssuerUrls     *map[string]string      `json:"cert_issuer_urls,omitempty"`
+	CertMinAgeDays     int64                   `json:"cert_min_age_days"`
+	CertOthers         *CertSettingsCertOthers `json:"cert_others,omitempty"`
+	CertReplacesInvite *bool                   `json:"cert_replaces_invite,omitempty"`
+	CertTrustedIssuers []string                `json:"cert_trusted_issuers"`
+	CertTrustedTypes   *[]TrustedCertType      `json:"cert_trusted_types,omitempty"`
+	CertValidityDays   int64                   `json:"cert_validity_days"`
+}
+
+// CertSettingsCertOthers defines model for CertSettings.CertOthers.
+type CertSettingsCertOthers string
 
 // CertType defines model for CertType.
 type CertType struct {
@@ -631,9 +1085,9 @@ type Certification struct {
 
 // ChallengePrompt defines model for ChallengePrompt.
 type ChallengePrompt struct {
-	ExpiresAt *int64               `json:"expires_at,omitempty"`
-	Id        *string              `json:"id,omitempty"`
-	Mode      *ChallengePromptMode `json:"mode,omitempty"`
+	ExpiresAt int64               `json:"expires_at"`
+	Id        string              `json:"id"`
+	Mode      ChallengePromptMode `json:"mode"`
 
 	// PromptSvg SVG puzzle image, present when mode includes puzzle
 	PromptSvg *string `json:"prompt_svg"`
@@ -641,6 +1095,17 @@ type ChallengePrompt struct {
 
 // ChallengePromptMode defines model for ChallengePrompt.Mode.
 type ChallengePromptMode string
+
+// ChallengeResult Absent fields do not apply: `token` and `expires_at` come with a right answer, `next_challenge` and `attempts_remaining` with a wrong one.
+type ChallengeResult struct {
+	AttemptsRemaining *int             `json:"attempts_remaining,omitempty"`
+	ExpiresAt         *int64           `json:"expires_at,omitempty"`
+	NextChallenge     *ChallengePrompt `json:"next_challenge,omitempty"`
+	Ok                bool             `json:"ok"`
+
+	// Token One-time token for `POST /auth/verify`.
+	Token *string `json:"token,omitempty"`
+}
 
 // Channel defines model for Channel.
 type Channel struct {
@@ -654,18 +1119,18 @@ type Channel struct {
 	CanMoveMembers *bool `json:"can_move_members,omitempty"`
 
 	// ChannelType `text`, `voice`, `forum`, `banner` or `spawner`. Always `text` for categories. On hubs with the `channels.voice` capability only a `voice` channel can be joined for voice; it has a chat as well, and a spawner's rooms are `voice`.
-	ChannelType *string `json:"channel_type,omitempty"`
+	ChannelType string  `json:"channel_type"`
 	Color       *string `json:"color"`
 
 	// CreatedAt Unix timestamp
-	CreatedAt     *int64  `json:"created_at,omitempty"`
-	CreatedBy     *string `json:"created_by,omitempty"`
+	CreatedAt     int64   `json:"created_at"`
+	CreatedBy     string  `json:"created_by"`
 	CustomIconSvg *string `json:"custom_icon_svg"`
 
 	// DefaultShown Shown on arrival, as set on this row (channel-browse.md, capability `channels.browse`). Null on a channel that inherits its category's; a category always has a value.
 	DefaultShown *bool   `json:"default_shown"`
 	Description  *string `json:"description"`
-	DisplayOrder *int64  `json:"display_order,omitempty"`
+	DisplayOrder int64   `json:"display_order"`
 
 	// EventId Auto-spawned squad rooms only (omitted otherwise) — the event the room was made for.
 	EventId *string `json:"event_id,omitempty"`
@@ -673,12 +1138,12 @@ type Channel struct {
 	// ForumRequireTag Forum channels — posts must carry at least one tag. Always false elsewhere.
 	ForumRequireTag *bool   `json:"forum_require_tag,omitempty"`
 	Icon            *string `json:"icon"`
-	Id              *string `json:"id,omitempty"`
-	IsCategory      *bool   `json:"is_category,omitempty"`
+	Id              string  `json:"id"`
+	IsCategory      bool    `json:"is_category"`
 
 	// IsTemporary True for a join-to-create room spawned from a spawner channel.
-	IsTemporary *bool   `json:"is_temporary,omitempty"`
-	Name        *string `json:"name,omitempty"`
+	IsTemporary bool   `json:"is_temporary"`
+	Name        string `json:"name"`
 
 	// Nsfw NSFW flag for this channel specifically
 	Nsfw *bool `json:"nsfw,omitempty"`
@@ -697,6 +1162,31 @@ type Channel struct {
 	SpawnerNameTemplate *string `json:"spawner_name_template,omitempty"`
 }
 
+// ChannelBan defines model for ChannelBan.
+type ChannelBan struct {
+	BannedAt  int64   `json:"banned_at"`
+	BannedBy  string  `json:"banned_by"`
+	ChannelId string  `json:"channel_id"`
+	Pubkey    string  `json:"pubkey"`
+	Reason    *string `json:"reason"`
+}
+
+// ChannelPermissions defines model for ChannelPermissions.
+type ChannelPermissions struct {
+	// AllianceRoles For each alliance this channel is shared into: the base role "Alleati" (`builtin`) and the alliance's roles, each with the same fields as a role above plus `alliance_id` and `alliance_name`. Visitors from allied hubs get exactly what these grant, never `@everyone`'s.
+	AllianceRoles *[]AllianceRolePermissions `json:"alliance_roles,omitempty"`
+	ChannelId     string                     `json:"channel_id"`
+	Roles         []RolePermissions          `json:"roles"`
+}
+
+// ChannelVoiceMute defines model for ChannelVoiceMute.
+type ChannelVoiceMute struct {
+	ChannelId string `json:"channel_id"`
+	MutedAt   int64  `json:"muted_at"`
+	MutedBy   string `json:"muted_by"`
+	Pubkey    string `json:"pubkey"`
+}
+
 // ComponentRow defines model for ComponentRow.
 type ComponentRow struct {
 	Components []MessageComponent `json:"components"`
@@ -708,11 +1198,11 @@ type ComponentRowType string
 
 // Conversation defines model for Conversation.
 type Conversation struct {
-	ConvType       *string   `json:"conv_type,omitempty"`
-	CreatedAt      *int64    `json:"created_at,omitempty"`
-	Id             *string   `json:"id,omitempty"`
-	LastActivityAt *int64    `json:"last_activity_at,omitempty"`
-	Members        *[]string `json:"members,omitempty"`
+	ConvType       string   `json:"conv_type"`
+	CreatedAt      int64    `json:"created_at"`
+	Id             string   `json:"id"`
+	LastActivityAt int64    `json:"last_activity_at"`
+	Members        []string `json:"members"`
 }
 
 // CreateSlotRequest defines model for CreateSlotRequest.
@@ -720,6 +1210,16 @@ type CreateSlotRequest struct {
 	// Capacity Omit or null = unlimited
 	Capacity *int64 `json:"capacity"`
 	Name     string `json:"name"`
+}
+
+// CreatedOutgoingWebhook defines model for CreatedOutgoingWebhook.
+type CreatedOutgoingWebhook struct {
+	DisplayName *string `json:"display_name"`
+	Id          string  `json:"id"`
+
+	// Secret Shown once. Never persisted or returned again.
+	Secret string `json:"secret"`
+	Url    string `json:"url"`
 }
 
 // Crest defines model for Crest.
@@ -772,6 +1272,92 @@ type CrestPolicy struct {
 // CrestPolicyPolicy defines model for CrestPolicy.Policy.
 type CrestPolicyPolicy string
 
+// DeviceIdlePolicy How long one device may go unused before its home hubs detach it. `max_idle_days` 0 is never; the highest `sequence` wins. Signed by the master or by the device's own subkey.
+type DeviceIdlePolicy struct {
+	DeviceId     string `json:"device_id"`
+	IssuedAt     int64  `json:"issued_at"`
+	MasterPubkey string `json:"master_pubkey"`
+	MaxIdleDays  int32  `json:"max_idle_days"`
+	Sequence     int64  `json:"sequence"`
+	Signature    string `json:"signature"`
+	SignerPubkey string `json:"signer_pubkey"`
+}
+
+// DeviceKeyRecord A device's own DM and voice key, signed by the device's subkey and chained to the master by `signer_cert` (wire-format.md, DeviceKeyRecord). A client verifies it; a hub only stores it.
+type DeviceKeyRecord struct {
+	// DeviceId 16 random bytes as 32 lowercase hex characters.
+	DeviceId string `json:"device_id"`
+
+	// DhPubkeyHex The device's X25519 public key. It never changes for a device_id.
+	DhPubkeyHex  string     `json:"dh_pubkey_hex"`
+	IssuedAt     int64      `json:"issued_at"`
+	Label        string     `json:"label"`
+	MasterPubkey string     `json:"master_pubkey"`
+	Signature    string     `json:"signature"`
+	SignerCert   SubkeyCert `json:"signer_cert"`
+	SignerPubkey string     `json:"signer_pubkey"`
+}
+
+// DeviceKeyRetirement Signed by the master (any device holding the phrase) or by the retiring device's own subkey. Final: the device_id is never listed again.
+type DeviceKeyRetirement struct {
+	DeviceId     string `json:"device_id"`
+	MasterPubkey string `json:"master_pubkey"`
+	RetiredAt    int64  `json:"retired_at"`
+	Signature    string `json:"signature"`
+	SignerPubkey string `json:"signer_pubkey"`
+}
+
+// DeviceKeys defines model for DeviceKeys.
+type DeviceKeys struct {
+	// Detached Devices the hub detached for being unused, so the owner sees why.
+	Detached []struct {
+		DetachedAt int64 `json:"detached_at"`
+
+		// IdlePolicy How long one device may go unused before its home hubs detach it. `max_idle_days` 0 is never; the highest `sequence` wins. Signed by the master or by the device's own subkey.
+		IdlePolicy *DeviceIdlePolicy `json:"idle_policy,omitempty"`
+
+		// Record A device's own DM and voice key, signed by the device's subkey and chained to the master by `signer_cert` (wire-format.md, DeviceKeyRecord). A client verifies it; a hub only stores it.
+		Record DeviceKeyRecord `json:"record"`
+	} `json:"detached"`
+
+	// Devices Live records: not retired, not detached, signer not revoked.
+	Devices []struct {
+		// IdlePolicy How long one device may go unused before its home hubs detach it. `max_idle_days` 0 is never; the highest `sequence` wins. Signed by the master or by the device's own subkey.
+		IdlePolicy *DeviceIdlePolicy `json:"idle_policy,omitempty"`
+
+		// LastSeenAt Only in the answer to the owner's own session.
+		LastSeenAt *int64 `json:"last_seen_at,omitempty"`
+
+		// Record A device's own DM and voice key, signed by the device's subkey and chained to the master by `signer_cert` (wire-format.md, DeviceKeyRecord). A client verifies it; a hub only stores it.
+		Record DeviceKeyRecord `json:"record"`
+	} `json:"devices"`
+	Retirements []DeviceKeyRetirement `json:"retirements"`
+}
+
+// DirectorySignature defines model for DirectorySignature.
+type DirectorySignature struct {
+	CanonicalPayload string `json:"canonical_payload"`
+	HubPubkey        string `json:"hub_pubkey"`
+	Signature        string `json:"signature"`
+}
+
+// DmEnvelopeV3 One body sealed once, its key wrapped per device. `message_id` is a fresh UUID chosen by the sender and becomes the message id. The hub stores it verbatim and checks only its shape, the signature and the device set.
+type DmEnvelopeV3 struct {
+	BodyCtHex      string             `json:"body_ct_hex"`
+	BodyNonceHex   string             `json:"body_nonce_hex"`
+	ConvId         string             `json:"conv_id"`
+	MessageId      openapi_types.UUID `json:"message_id"`
+	SenderDeviceId string             `json:"sender_device_id"`
+	SenderPubkey   string             `json:"sender_pubkey"`
+	SignatureHex   string             `json:"signature_hex"`
+	SignerCert     *SubkeyCert        `json:"signer_cert,omitempty"`
+	Slots          []DmSlot           `json:"slots"`
+	V              DmEnvelopeV3V      `json:"v"`
+}
+
+// DmEnvelopeV3V defines model for DmEnvelopeV3.V.
+type DmEnvelopeV3V int
+
 // DmMessage defines model for DmMessage.
 type DmMessage struct {
 	Attachments    []Attachment `json:"attachments"`
@@ -780,29 +1366,25 @@ type DmMessage struct {
 	CreatedAt      int64        `json:"created_at"`
 	DeliveryFailed bool         `json:"delivery_failed"`
 
-	// EncryptedEnvelope 1-on-1 encrypted envelope (docs/wire-format.md).
-	EncryptedEnvelope *struct {
-		CiphertextHex string `json:"ciphertext_hex"`
-		ConvId        string `json:"conv_id"`
-		DhPubkeyHex   string `json:"dh_pubkey_hex"`
+	// EncryptedEnvelope 1-on-1 encrypted envelope, v3 (wire-format.md).
+	EncryptedEnvelope *DmEnvelopeV3 `json:"encrypted_envelope"`
+	Id                string        `json:"id"`
+	IsEncrypted       bool          `json:"is_encrypted"`
+	Sender            string        `json:"sender"`
+	SenderName        *string       `json:"sender_name"`
+}
 
-		// MessageIndex Omitted unless set.
-		MessageIndex *int   `json:"message_index,omitempty"`
-		NonceHex     string `json:"nonce_hex"`
+// DmSlot One wrap of the message key for one device.
+type DmSlot struct {
+	DeviceId string `json:"device_id"`
 
-		// PrevCount Omitted unless set.
-		PrevCount    *int   `json:"prev_count,omitempty"`
-		SenderPubkey string `json:"sender_pubkey"`
-		SignatureHex string `json:"signature_hex"`
+	// DhPubkeyHex The ratchet public key of the pair session the slot was sealed in.
+	DhPubkeyHex string `json:"dh_pubkey_hex"`
 
-		// SignerCert Device subkey cert when a subkey signed. Omitted unless set.
-		SignerCert *map[string]interface{} `json:"signer_cert,omitempty"`
-		V          int                     `json:"v"`
-	} `json:"encrypted_envelope"`
-	Id          string  `json:"id"`
-	IsEncrypted bool    `json:"is_encrypted"`
-	Sender      string  `json:"sender"`
-	SenderName  *string `json:"sender_name"`
+	// KeyCtHex 48 bytes, lowercase hex.
+	KeyCtHex     string `json:"key_ct_hex"`
+	MessageIndex int32  `json:"message_index"`
+	PrevCount    int32  `json:"prev_count"`
 }
 
 // Embed defines model for Embed.
@@ -829,35 +1411,122 @@ type EmbedFooter struct {
 	Text string `json:"text"`
 }
 
-// EncryptedDmEnvelope defines model for EncryptedDmEnvelope.
-type EncryptedDmEnvelope struct {
-	CiphertextHex string      `json:"ciphertext_hex"`
-	ConvId        string      `json:"conv_id"`
-	DhPubkeyHex   string      `json:"dh_pubkey_hex"`
-	MessageIndex  *int        `json:"message_index,omitempty"`
-	NonceHex      string      `json:"nonce_hex"`
-	PrevCount     *int        `json:"prev_count,omitempty"`
-	SenderPubkey  string      `json:"sender_pubkey"`
-	SignatureHex  string      `json:"signature_hex"`
-	SignerCert    *SubkeyCert `json:"signer_cert,omitempty"`
-	V             *int        `json:"v,omitempty"`
+// Emoji defines model for Emoji.
+type Emoji struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Url Path to /emojis/{id}/image
+	Url string `json:"url"`
+}
+
+// Event defines model for Event.
+type Event struct {
+	ChannelId           string  `json:"channel_id"`
+	CreatedAt           int64   `json:"created_at"`
+	CreatorPubkey       string  `json:"creator_pubkey"`
+	Description         string  `json:"description"`
+	EndsAt              *int64  `json:"ends_at"`
+	HubWide             *bool   `json:"hub_wide,omitempty"`
+	Id                  string  `json:"id"`
+	Location            *string `json:"location"`
+	PropagateToChildren *bool   `json:"propagate_to_children,omitempty"`
+	ReminderMinutes     *int64  `json:"reminder_minutes"`
+	ReminderSentAt      *int64  `json:"reminder_sent_at"`
+	StartsAt            int64   `json:"starts_at"`
+	Title               string  `json:"title"`
+}
+
+// EventDetail defines model for EventDetail.
+type EventDetail struct {
+	ChannelId     string  `json:"channel_id"`
+	CreatedAt     int64   `json:"created_at"`
+	CreatorPubkey string  `json:"creator_pubkey"`
+	Description   string  `json:"description"`
+	EndsAt        *int64  `json:"ends_at"`
+	HubWide       *bool   `json:"hub_wide,omitempty"`
+	Id            string  `json:"id"`
+	Location      *string `json:"location"`
+
+	// MyRsvp The caller's own RSVP; absent when they have none.
+	MyRsvp              *EventDetailMyRsvp `json:"my_rsvp,omitempty"`
+	PropagateToChildren *bool              `json:"propagate_to_children,omitempty"`
+	ReminderMinutes     *int64             `json:"reminder_minutes"`
+	ReminderSentAt      *int64             `json:"reminder_sent_at"`
+	RsvpCounts          RsvpCounts         `json:"rsvp_counts"`
+	Slots               []EventSlot        `json:"slots"`
+	StartsAt            int64              `json:"starts_at"`
+	Title               string             `json:"title"`
+}
+
+// EventDetailMyRsvp The caller's own RSVP; absent when they have none.
+type EventDetailMyRsvp string
+
+// EventMoveAssignment defines model for EventMoveAssignment.
+type EventMoveAssignment struct {
+	AssignedBy      string `json:"assigned_by"`
+	CreatedAt       int64  `json:"created_at"`
+	TargetChannelId string `json:"target_channel_id"`
+	UserPubkey      string `json:"user_pubkey"`
+
+	// VoiceOnly Computed per row, not stored: the member lacks `read_messages` on the target, so a move would land them in voice-only presence. The client cannot see another member's permissions, so the hub resolves it.
+	VoiceOnly bool `json:"voice_only"`
+}
+
+// EventRsvp defines model for EventRsvp.
+type EventRsvp struct {
+	Status     EventRsvpStatus `json:"status"`
+	UserPubkey string          `json:"user_pubkey"`
+}
+
+// EventRsvpStatus defines model for EventRsvp.Status.
+type EventRsvpStatus string
+
+// EventSlot defines model for EventSlot.
+type EventSlot struct {
+	Capacity  *int64   `json:"capacity"`
+	Claimants []string `json:"claimants"`
+	Claimed   int64    `json:"claimed"`
+	Id        string   `json:"id"`
+	Name      string   `json:"name"`
+	Position  int64    `json:"position"`
 }
 
 // FavoriteHub defines model for FavoriteHub.
 type FavoriteHub struct {
-	Icon *string `json:"icon,omitempty"`
+	Icon *string `json:"icon"`
 	Name string  `json:"name"`
 	Url  string  `json:"url"`
 }
 
+// FederatedBan defines model for FederatedBan.
+type FederatedBan struct {
+	AddedAt int64 `json:"added_at"`
+
+	// Policy The policy of the source that listed it.
+	Policy             *string `json:"policy,omitempty"`
+	Reason             *string `json:"reason"`
+	SourceHubPubkey    string  `json:"source_hub_pubkey"`
+	SyncedAt           int64   `json:"synced_at"`
+	TargetMasterPubkey string  `json:"target_master_pubkey"`
+}
+
 // ForumTag defines model for ForumTag.
 type ForumTag struct {
-	ChannelId *string `json:"channel_id,omitempty"`
+	ChannelId string  `json:"channel_id"`
 	Color     *string `json:"color"`
-	CreatedAt *int64  `json:"created_at,omitempty"`
-	Id        *string `json:"id,omitempty"`
-	Label     *string `json:"label,omitempty"`
-	Position  *int64  `json:"position,omitempty"`
+	CreatedAt int64   `json:"created_at"`
+	Id        string  `json:"id"`
+	Label     string  `json:"label"`
+	Position  int64   `json:"position"`
+}
+
+// Friend defines model for Friend.
+type Friend struct {
+	DisplayName *string `json:"display_name"`
+	HubUrl      *string `json:"hub_url"`
+	PublicKey   string  `json:"public_key"`
+	Since       int64   `json:"since"`
 }
 
 // GameLaunchCard defines model for GameLaunchCard.
@@ -866,6 +1535,30 @@ type GameLaunchCard struct {
 	EntryUrl     string  `json:"entry_url"`
 	Name         string  `json:"name"`
 	ThumbnailUrl *string `json:"thumbnail_url,omitempty"`
+}
+
+// HeldBadge A badge this hub accepted from another.
+type HeldBadge struct {
+	AcceptedAt int64  `json:"accepted_at"`
+	Id         string `json:"id"`
+
+	// IssuerName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
+	IssuerName   *string `json:"issuer_name"`
+	IssuerPubkey string  `json:"issuer_pubkey"`
+	IssuerUrl    string  `json:"issuer_url"`
+	Label        string  `json:"label"`
+
+	// Payload Canonical badge payload signed by the issuing hub.
+	Payload BadgePayload `json:"payload"`
+}
+
+// HomeHubList Signed by the master key (wire-format.md).
+type HomeHubList struct {
+	Hubs         []string `json:"hubs"`
+	IssuedAt     int64    `json:"issued_at"`
+	MasterPubkey string   `json:"master_pubkey"`
+	Sequence     int64    `json:"sequence"`
+	Signature    string   `json:"signature"`
 }
 
 // HubEvent One envelope for live push, replay, polling and outgoing webhooks (docs/apps.md).
@@ -877,10 +1570,12 @@ type HubEvent struct {
 	At int64 `json:"at"`
 
 	// ChannelId Absent when empty. Live, replay and webhooks.
-	ChannelId *string                `json:"channel_id,omitempty"`
-	Event     string                 `json:"event"`
-	HubUrl    string                 `json:"hub_url"`
-	Payload   map[string]interface{} `json:"payload"`
+	ChannelId *string `json:"channel_id,omitempty"`
+	Event     string  `json:"event"`
+
+	// HubUrl The hub's own public URL (its public address, else the `hub_url` setting), without a trailing slash. Empty when the hub knows neither; never a made-up host.
+	HubUrl  string                 `json:"hub_url"`
+	Payload map[string]interface{} `json:"payload"`
 
 	// Replayed Set on events read back from the audit log (Resume and polling).
 	Replayed *bool `json:"replayed,omitempty"`
@@ -899,6 +1594,15 @@ type HubEvent struct {
 
 // HubEventType defines model for HubEvent.Type.
 type HubEventType string
+
+// HubIcon defines model for HubIcon.
+type HubIcon struct {
+	CreatedAt  int64  `json:"created_at"`
+	Id         string `json:"id"`
+	Name       string `json:"name"`
+	SvgContent string `json:"svg_content"`
+	UploadedBy string `json:"uploaded_by"`
+}
 
 // HubInfo `GET /info`. Additive by rule: ignore fields you do not recognise.
 type HubInfo struct {
@@ -1046,6 +1750,70 @@ type HubLanguages struct {
 	Packs []HubLanguagePack `json:"packs"`
 }
 
+// HubListing defines model for HubListing.
+type HubListing struct {
+	Description *string `json:"description"`
+	HubUrl      string  `json:"hub_url"`
+	Listed      bool    `json:"listed"`
+
+	// MemberCountApprox Rounded down to the nearest 10
+	MemberCountApprox int64    `json:"member_count_approx"`
+	Name              string   `json:"name"`
+	PublicKey         string   `json:"public_key"`
+	Tags              []string `json:"tags"`
+}
+
+// HubSelfTags defines model for HubSelfTags.
+type HubSelfTags struct {
+	// Emoji Optional emoji per tag, keyed by tag (`hub.tagemoji`).
+	Emoji *map[string]string `json:"emoji,omitempty"`
+	Nsfw  *bool              `json:"nsfw,omitempty"`
+	Tags  []string           `json:"tags"`
+}
+
+// HubSettings defines model for HubSettings.
+type HubSettings struct {
+	AfkChannelId             *string `json:"afk_channel_id"`
+	AfkTimeoutSecs           *int    `json:"afk_timeout_secs,omitempty"`
+	AttachmentsCapBytes      *int64  `json:"attachments_cap_bytes,omitempty"`
+	AttachmentsRetentionDays *int64  `json:"attachments_retention_days,omitempty"`
+
+	// AttachmentsUsage Disk used by attachment blobs.
+	AttachmentsUsage       *AttachmentsUsage               `json:"attachments_usage,omitempty"`
+	AttachmentsWarnPercent *int64                          `json:"attachments_warn_percent,omitempty"`
+	BirthdaysEnabled       *bool                           `json:"birthdays_enabled,omitempty"`
+	ChallengeDifficulty    *HubSettingsChallengeDifficulty `json:"challenge_difficulty,omitempty"`
+	DefaultInviteRoleId    *string                         `json:"default_invite_role_id"`
+	InviteOnly             bool                            `json:"invite_only"`
+
+	// Landing How the invite landing looks (hubs advertising `hub.landing`). Each field is omitted when unset.
+	Landing                  *Landing `json:"landing,omitempty"`
+	LobbyEnabled             *bool    `json:"lobby_enabled,omitempty"`
+	MaxAttachmentBytes       *int64   `json:"max_attachment_bytes,omitempty"`
+	MaxAttachmentsPerMessage *int64   `json:"max_attachments_per_message,omitempty"`
+	MaxChannelDepth          int      `json:"max_channel_depth"`
+	MaxPreviewImageBytes     *int64   `json:"max_preview_image_bytes,omitempty"`
+	MaxUploadBytes           *int64   `json:"max_upload_bytes,omitempty"`
+	MinSecurityLevel         int      `json:"min_security_level"`
+	NameColorMode            *string  `json:"name_color_mode,omitempty"`
+	RequireApproval          bool     `json:"require_approval"`
+	StickerPacksPerHub       *int64   `json:"sticker_packs_per_hub,omitempty"`
+	StickersCopiesCapBytes   *int64   `json:"stickers_copies_cap_bytes,omitempty"`
+	StickersExport           *bool    `json:"stickers_export,omitempty"`
+	StickersMaxFileBytes     *int64   `json:"stickers_max_file_bytes,omitempty"`
+	StickersOrphanGcDays     *int64   `json:"stickers_orphan_gc_days,omitempty"`
+	StickersPacksCapBytes    *int64   `json:"stickers_packs_cap_bytes,omitempty"`
+	StickersPacksWarnPercent *int64   `json:"stickers_packs_warn_percent,omitempty"`
+	StickersPerPack          *int64   `json:"stickers_per_pack,omitempty"`
+
+	// StreamLimits The most a screen share or camera may declare in `screen_share_start` (hubs advertising `screenshare.limits`). Each field is omitted when uncapped. Read-only on `/info` and `GET /hub/settings`; in `PATCH /hub` the object replaces all four, and a field left out or 0 clears it.
+	StreamLimits *StreamLimits `json:"stream_limits,omitempty"`
+	Timezone     *string       `json:"timezone"`
+}
+
+// HubSettingsChallengeDifficulty defines model for HubSettings.ChallengeDifficulty.
+type HubSettingsChallengeDifficulty string
+
 // HubTheme defines model for HubTheme.
 type HubTheme struct {
 	HasPreview bool `json:"has_preview"`
@@ -1071,9 +1839,9 @@ type HubTheme struct {
 type Invite struct {
 	// BoundPubkey The one identity this invite admits, or null for a bearer code. Advertised as the `invites.bound` capability.
 	BoundPubkey *string `json:"bound_pubkey"`
-	Code        *string `json:"code,omitempty"`
-	CreatedAt   *int64  `json:"created_at,omitempty"`
-	CreatedBy   *string `json:"created_by,omitempty"`
+	Code        string  `json:"code"`
+	CreatedAt   int64   `json:"created_at"`
+	CreatedBy   string  `json:"created_by"`
 	ExpiresAt   *int64  `json:"expires_at"`
 
 	// GrantRoleId Role granted on redemption besides everyone
@@ -1082,11 +1850,58 @@ type Invite struct {
 
 	// Status Whether this invite can still admit anyone, and if not, which of the two ways it retired.
 	Status *InviteStatus `json:"status,omitempty"`
-	Uses   *int64        `json:"uses,omitempty"`
+	Uses   int64         `json:"uses"`
 }
 
 // InviteStatus Whether this invite can still admit anyone, and if not, which of the two ways it retired.
 type InviteStatus string
+
+// InviteClient defines model for InviteClient.
+type InviteClient struct {
+	// Address The client's http(s) address for a `web` entry; empty for an `app` entry.
+	Address string `json:"address"`
+	Id      string `json:"id"`
+
+	// Kind `web` opens `<address>?invite=<the full invite link>`. `app` opens the
+	// `wavvon://<hub>/<code>` form of the link in an installed client.
+	Kind InviteClientKind `json:"kind"`
+	Name string           `json:"name"`
+
+	// Position Order the admin gave, from 0.
+	Position    int64 `json:"position"`
+	Recommended bool  `json:"recommended"`
+}
+
+// InviteClientKind `web` opens `<address>?invite=<the full invite link>`. `app` opens the
+// `wavvon://<hub>/<code>` form of the link in an installed client.
+type InviteClientKind string
+
+// InvitePreview defines model for InvitePreview.
+type InvitePreview struct {
+	Code        *string `json:"code,omitempty"`
+	Description *string `json:"description"`
+	HubName     string  `json:"hub_name"`
+
+	// Landing How the invite landing looks (hubs advertising `hub.landing`). Each field is omitted when unset.
+	Landing     *Landing `json:"landing,omitempty"`
+	MemberCount *int64   `json:"member_count,omitempty"`
+
+	// OnlineCount Connected members, not counting invisible ones.
+	OnlineCount *int64 `json:"online_count,omitempty"`
+}
+
+// IssuedBadge A badge this hub gave to another.
+type IssuedBadge struct {
+	ExpiresAt *int64 `json:"expires_at"`
+	Id        string `json:"id"`
+	IssuedAt  int64  `json:"issued_at"`
+	Label     string `json:"label"`
+
+	// Payload Canonical badge payload signed by the issuing hub.
+	Payload            BadgePayload `json:"payload"`
+	RecipientHubPubkey string       `json:"recipient_hub_pubkey"`
+	RecipientHubUrl    string       `json:"recipient_hub_url"`
+}
 
 // Landing How the invite landing looks (hubs advertising `hub.landing`). Each field is omitted when unset.
 type Landing struct {
@@ -1096,17 +1911,42 @@ type Landing struct {
 	Image *string `json:"image,omitempty"`
 }
 
-// LobbyStatus defines model for LobbyStatus.
-type LobbyStatus struct {
-	CurrentLevel  *int               `json:"current_level,omitempty"`
-	EnteredAt     *int64             `json:"entered_at"`
-	RequiredLevel *int               `json:"required_level,omitempty"`
-	Status        *LobbyStatusStatus `json:"status,omitempty"`
-	WelcomeMd     *string            `json:"welcome_md"`
+// LinkPreview defines model for LinkPreview.
+type LinkPreview struct {
+	Description *string `json:"description"`
+
+	// ImageUrl The page's image as fetched and served by this hub (`/preview/image/{id}` under its public URL), so readers never contact the third-party host. Null when the page has no PNG/JPEG/GIF/WebP/AVIF image of at most 1 MB, or the hub has no public URL.
+	ImageUrl *string `json:"image_url"`
+	Title    *string `json:"title"`
+	Url      string  `json:"url"`
 }
 
-// LobbyStatusStatus defines model for LobbyStatus.Status.
+// LobbyPowResult defines model for LobbyPowResult.
+type LobbyPowResult struct {
+	NewLevel int  `json:"new_level"`
+	Promoted bool `json:"promoted"`
+}
+
+// LobbyStatus defines model for LobbyStatus.
+type LobbyStatus struct {
+	CurrentLevel  int    `json:"current_level"`
+	EnteredAt     *int64 `json:"entered_at"`
+	RequiredLevel int    `json:"required_level"`
+
+	// Status `lobby` while the session is confined to the lobby and the level is unmet; `member` otherwise. It follows the session's scope: asking with the level met (or the floor lowered) releases a confined session, so a client never sees `member` while member routes still answer 403 `lobby_scope_confined`.
+	Status    LobbyStatusStatus `json:"status"`
+	WelcomeMd *string           `json:"welcome_md"`
+}
+
+// LobbyStatusStatus `lobby` while the session is confined to the lobby and the level is unmet; `member` otherwise. It follows the session's scope: asking with the level met (or the floor lowered) releases a confined session, so a client never sees `member` while member routes still answer 403 `lobby_scope_confined`.
 type LobbyStatusStatus string
+
+// LobbyWelcome defines model for LobbyWelcome.
+type LobbyWelcome struct {
+	HubName       string `json:"hub_name"`
+	RequiredLevel int    `json:"required_level"`
+	WelcomeMd     string `json:"welcome_md"`
+}
 
 // LockdownSettings defines model for LockdownSettings.
 type LockdownSettings struct {
@@ -1186,15 +2026,28 @@ type MemberAdminInfo struct {
 	Roles       []Role  `json:"roles"`
 }
 
+// MemberExit How the membership ended. Present only for a former member, and only to a caller who may kick or ban.
+type MemberExit struct {
+	At   int64          `json:"at"`
+	By   *string        `json:"by"`
+	Kind MemberExitKind `json:"kind"`
+
+	// Reason The ban reason, while the ban stands
+	Reason *string `json:"reason"`
+}
+
+// MemberExitKind defines model for MemberExit.Kind.
+type MemberExitKind string
+
 // Message defines model for Message.
 type Message struct {
-	Attachments *[]AttachmentRef `json:"attachments,omitempty"`
-	ChannelId   *string          `json:"channel_id,omitempty"`
+	Attachments []AttachmentRef `json:"attachments"`
+	ChannelId   string          `json:"channel_id"`
 
 	// Components Omitted unless set. Buttons and selects authored by an app; a click is sent back as `component_interaction` (docs/apps.md).
 	Components *[]ComponentRow `json:"components,omitempty"`
-	Content    *string         `json:"content,omitempty"`
-	CreatedAt  *int64          `json:"created_at,omitempty"`
+	Content    string          `json:"content"`
+	CreatedAt  int64           `json:"created_at"`
 	EditedAt   *int64          `json:"edited_at"`
 
 	// Embeds Omitted unless set. Rich embeds authored by an app (docs/apps.md).
@@ -1202,16 +2055,16 @@ type Message struct {
 
 	// Game Omitted unless set. Game-modal launch card authored by an app (docs/apps.md).
 	Game *GameLaunchCard `json:"game,omitempty"`
-	Id   *string         `json:"id,omitempty"`
+	Id   string          `json:"id"`
 
 	// Masquerade Omitted unless set. A name and avatar to show instead of the sender's own (a bridge relaying someone from another network, or a webhook's `username`). `sender` and `sender_name` stay the real author, and clients show both.
 	Masquerade *Masquerade `json:"masquerade,omitempty"`
-	Reactions  *[]Reaction `json:"reactions,omitempty"`
+	Reactions  []Reaction  `json:"reactions"`
 
 	// ReplyCount Number of direct replies; non-zero only on thread roots.
-	ReplyCount *int64           `json:"reply_count,omitempty"`
+	ReplyCount int64            `json:"reply_count"`
 	ReplyTo    *Message_ReplyTo `json:"reply_to"`
-	Sender     *string          `json:"sender,omitempty"`
+	Sender     string           `json:"sender"`
 	SenderName *string          `json:"sender_name"`
 
 	// Sticker Omitted unless set. The sticker sent with this message, held by this hub (stickers.md). A removed or evicted one carries its `state` so a client renders a sentence rather than a gap.
@@ -1242,16 +2095,130 @@ type MessageComponent struct {
 // MessageComponentType defines model for MessageComponent.Type.
 type MessageComponentType string
 
+// MintedVoiceGrant defines model for MintedVoiceGrant.
+type MintedVoiceGrant struct {
+	ChannelName string `json:"channel_name"`
+
+	// Grant Present verbatim as auth/verify's alliance_voice_grant
+	Grant          map[string]interface{} `json:"grant"`
+	OwnerHubPubkey string                 `json:"owner_hub_pubkey"`
+	OwnerHubUrl    string                 `json:"owner_hub_url"`
+}
+
+// ModerationHistoryEntry defines model for ModerationHistoryEntry.
+type ModerationHistoryEntry struct {
+	AddedAt         int64                        `json:"added_at"`
+	Policy          ModerationHistoryEntryPolicy `json:"policy"`
+	Reason          *string                      `json:"reason,omitempty"`
+	SourceHubPubkey string                       `json:"source_hub_pubkey"`
+}
+
+// ModerationHistoryEntryPolicy defines model for ModerationHistoryEntry.Policy.
+type ModerationHistoryEntryPolicy string
+
+// Mute A mute when `expires_at` is null, a timeout otherwise.
+type Mute struct {
+	CreatedAt       int64   `json:"created_at"`
+	ExpiresAt       *int64  `json:"expires_at"`
+	MutedBy         string  `json:"muted_by"`
+	Reason          *string `json:"reason"`
+	TargetPublicKey string  `json:"target_public_key"`
+}
+
+// MyChannelPermissions defines model for MyChannelPermissions.
+type MyChannelPermissions struct {
+	ChannelId string `json:"channel_id"`
+
+	// IsOwner The hub's owner: every check passes.
+	IsOwner     *bool    `json:"is_owner,omitempty"`
+	Permissions []string `json:"permissions"`
+}
+
+// MyRotationRequest defines model for MyRotationRequest.
+type MyRotationRequest struct {
+	AttestationCount int64  `json:"attestation_count"`
+	CreatedAt        int64  `json:"created_at"`
+	Id               string `json:"id"`
+	NewPubkey        string `json:"new_pubkey"`
+	Status           string `json:"status"`
+	Threshold        int64  `json:"threshold"`
+}
+
+// Notification defines model for Notification.
+type Notification struct {
+	ChannelId   string `json:"channel_id"`
+	ChannelName string `json:"channel_name"`
+
+	// CreatedAt Unix milliseconds
+	CreatedAt int64 `json:"created_at"`
+
+	// Excerpt The first 200 characters of the message
+	Excerpt string `json:"excerpt"`
+	Id      string `json:"id"`
+
+	// Kind Why it is addressed to the caller; one per message,
+	// the most personal reason. `role` and `everyone` need
+	// the capability `mentions.roles`.
+	Kind      NotificationKind `json:"kind"`
+	MessageId string           `json:"message_id"`
+	Read      bool             `json:"read"`
+
+	// ReplyExcerpt The first 200 characters of the message this one answers; null when it is not a reply or that message is gone
+	ReplyExcerpt *string `json:"reply_excerpt"`
+
+	// RoleName For kind `role`, the name of the caller's role the message mentions, while the caller still holds it
+	RoleName   *string `json:"role_name"`
+	Sender     string  `json:"sender"`
+	SenderName *string `json:"sender_name"`
+}
+
+// NotificationKind Why it is addressed to the caller; one per message,
+// the most personal reason. `role` and `everyone` need
+// the capability `mentions.roles`.
+type NotificationKind string
+
+// OutgoingWebhook defines model for OutgoingWebhook.
+type OutgoingWebhook struct {
+	Active            bool    `json:"active"`
+	CreatedAt         int64   `json:"created_at"`
+	CreatedByPubkey   string  `json:"created_by_pubkey"`
+	DisplayName       *string `json:"display_name"`
+	FailureCount      int64   `json:"failure_count"`
+	Id                string  `json:"id"`
+	LastDeliveryAt    *int64  `json:"last_delivery_at"`
+	LastFailureAt     *int64  `json:"last_failure_at"`
+	SubscriptionCount int64   `json:"subscription_count"`
+	Url               string  `json:"url"`
+}
+
+// PairingStatus `claimed` carries `subkey_pubkey` and `device_label`; `complete` carries `cert`, `wrapped_blob_key_hex` and, when the enrolling device sent its history, `wrapped_history_key_hex` and `history_sha256`.
+type PairingStatus struct {
+	Cert        *SubkeyCert `json:"cert,omitempty"`
+	DeviceLabel *string     `json:"device_label,omitempty"`
+
+	// HistorySha256 Lowercase hex SHA-256 of the uploaded bundle ciphertext.
+	HistorySha256     *string            `json:"history_sha256"`
+	State             PairingStatusState `json:"state"`
+	SubkeyPubkey      *string            `json:"subkey_pubkey,omitempty"`
+	WrappedBlobKeyHex *string            `json:"wrapped_blob_key_hex,omitempty"`
+
+	// WrappedHistoryKeyHex The key of the history bundle, ECIES-wrapped to the new subkey.
+	WrappedHistoryKeyHex *string `json:"wrapped_history_key_hex"`
+}
+
+// PairingStatusState defines model for PairingStatus.State.
+type PairingStatusState string
+
 // PendingAllianceInvite An alliance invite another hub pushed here, waiting for an admin. `member_hub_names` and `shared_channel_count` are what the inviter stated when it sent the invite (this hub is not a member yet, so it cannot ask the alliance); null when the inviter did not send them. Capability `links.names`.
 type PendingAllianceInvite struct {
-	AllianceId       *string `json:"alliance_id,omitempty"`
-	AllianceName     *string `json:"alliance_name,omitempty"`
-	CreatedAt        *int64  `json:"created_at,omitempty"`
-	FromHubName      *string `json:"from_hub_name,omitempty"`
-	FromHubPublicKey *string `json:"from_hub_public_key,omitempty"`
-	FromHubUrl       *string `json:"from_hub_url,omitempty"`
-	Id               *string `json:"id,omitempty"`
-	InviteToken      *string `json:"invite_token,omitempty"`
+	AllianceId       string `json:"alliance_id"`
+	AllianceName     string `json:"alliance_name"`
+	CreatedAt        int64  `json:"created_at"`
+	FromHubName      string `json:"from_hub_name"`
+	FromHubPublicKey string `json:"from_hub_public_key"`
+	FromHubUrl       string `json:"from_hub_url"`
+	Id               string `json:"id"`
+	InviteToken      string `json:"invite_token"`
 
 	// MemberHubNames Every member hub of the alliance when the invite was sent, oldest first; the inviter is one of them.
 	MemberHubNames *[]string `json:"member_hub_names"`
@@ -1259,6 +2226,160 @@ type PendingAllianceInvite struct {
 
 	// SharedChannelCount Channels the members share into the alliance (categories not counted), summed over every member the inviter could reach.
 	SharedChannelCount *int64 `json:"shared_channel_count"`
+}
+
+// PendingBadge A badge another hub offers this one.
+type PendingBadge struct {
+	CreatedAt int64 `json:"created_at"`
+
+	// FromHubName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
+	FromHubName   *string `json:"from_hub_name"`
+	FromHubPubkey string  `json:"from_hub_pubkey"`
+	FromHubUrl    string  `json:"from_hub_url"`
+	Id            string  `json:"id"`
+	Label         string  `json:"label"`
+	Note          *string `json:"note"`
+
+	// Payload Canonical badge payload signed by the issuing hub.
+	Payload BadgePayload `json:"payload"`
+}
+
+// PendingRotationRequest defines model for PendingRotationRequest.
+type PendingRotationRequest struct {
+	AttestationCount int64   `json:"attestation_count"`
+	CreatedAt        int64   `json:"created_at"`
+	Id               string  `json:"id"`
+	NewPubkey        string  `json:"new_pubkey"`
+	OldPubkey        string  `json:"old_pubkey"`
+	Reason           *string `json:"reason"`
+	Status           string  `json:"status"`
+
+	// Threshold Attestations the old key's recovery contacts must give, the number `attestation_count` is measured against; 0 when the old key has no recovery settings. Capability `settings.readback`.
+	Threshold *int64 `json:"threshold,omitempty"`
+}
+
+// PendingUser Someone waiting for a moderator's approval.
+type PendingUser struct {
+	// BanEvasionMatch The banned identity whose last address this joiner arrived from, when that is why they wait. Approving clears it. Present on hubs advertising `admission.banevasion`.
+	BanEvasionMatch *string `json:"ban_evasion_match"`
+	DisplayName     *string `json:"display_name"`
+	FirstSeenAt     int64   `json:"first_seen_at"`
+
+	// HasApplication Whether they filled the join application.
+	HasApplication *bool  `json:"has_application,omitempty"`
+	PublicKey      string `json:"public_key"`
+}
+
+// PermissionCatalogueEntry defines model for PermissionCatalogueEntry.
+type PermissionCatalogueEntry struct {
+	// Category The section a roles screen shows it under: messages, voice, moderation, members, channels, events, hub, integrations, federation. Hubs advertising `permissions.categories`.
+	Category *string `json:"category,omitempty"`
+
+	// Group Dotted prefix, for grouping without re-splitting the id.
+	Group string `json:"group"`
+	Id    string `json:"id"`
+
+	// Scope `hub_and_channel` may also be set as a channel overwrite. Offering a `hub` entry there is a 400.
+	Scope PermissionCatalogueEntryScope `json:"scope"`
+}
+
+// PermissionCatalogueEntryScope `hub_and_channel` may also be set as a channel overwrite. Offering a `hub` entry there is a 400.
+type PermissionCatalogueEntryScope string
+
+// PermissionExplanation defines model for PermissionExplanation.
+type PermissionExplanation struct {
+	Allowed    bool               `json:"allowed"`
+	ChannelId  *string            `json:"channel_id,omitempty"`
+	IsOwner    bool               `json:"is_owner"`
+	Permission string             `json:"permission"`
+	PublicKey  string             `json:"public_key"`
+	Sources    []PermissionSource `json:"sources"`
+}
+
+// PermissionOverwrites defines model for PermissionOverwrites.
+type PermissionOverwrites struct {
+	Allow []string `json:"allow"`
+	Deny  []string `json:"deny"`
+}
+
+// PermissionSource defines model for PermissionSource.
+type PermissionSource struct {
+	ChannelId *string              `json:"channel_id,omitempty"`
+	Kind      PermissionSourceKind `json:"kind"`
+	RoleId    string               `json:"role_id"`
+	RoleName  string               `json:"role_name"`
+}
+
+// PermissionSourceKind defines model for PermissionSource.Kind.
+type PermissionSourceKind string
+
+// PinnedMessage defines model for PinnedMessage.
+type PinnedMessage struct {
+	Message struct {
+		Content    string  `json:"content"`
+		CreatedAt  int64   `json:"created_at"`
+		Id         string  `json:"id"`
+		Sender     string  `json:"sender"`
+		SenderName *string `json:"sender_name"`
+	} `json:"message"`
+	MessageId string `json:"message_id"`
+	PinnedAt  int64  `json:"pinned_at"`
+	PinnedBy  string `json:"pinned_by"`
+}
+
+// Poll defines model for Poll.
+type Poll struct {
+	ChannelId     string `json:"channel_id"`
+	CreatedAt     int64  `json:"created_at"`
+	CreatorPubkey string `json:"creator_pubkey"`
+	EndsAt        *int64 `json:"ends_at"`
+	Id            string `json:"id"`
+	MaxChoices    int64  `json:"max_choices"`
+
+	// Options JSON-encoded array of {id, text}
+	Options  string `json:"options"`
+	Question string `json:"question"`
+}
+
+// PollDetail defines model for PollDetail.
+type PollDetail struct {
+	ChannelId     string `json:"channel_id"`
+	CreatedAt     int64  `json:"created_at"`
+	CreatorPubkey string `json:"creator_pubkey"`
+	EndsAt        *int64 `json:"ends_at"`
+	Id            string `json:"id"`
+	MaxChoices    int64  `json:"max_choices"`
+
+	// Options JSON-encoded array of {id, text}
+	Options  string `json:"options"`
+	Question string `json:"question"`
+
+	// Totals option_id → vote count
+	Totals   map[string]int `json:"totals"`
+	YourVote *[]string      `json:"your_vote"`
+}
+
+// PollListItem defines model for PollListItem.
+type PollListItem struct {
+	ChannelId  string           `json:"channel_id"`
+	CreatedAt  int64            `json:"created_at"`
+	CreatedBy  string           `json:"created_by"`
+	EndsAt     *int64           `json:"ends_at"`
+	Id         string           `json:"id"`
+	IsDeleted  bool             `json:"is_deleted"`
+	Options    []PollListOption `json:"options"`
+	Question   string           `json:"question"`
+	TotalVotes int64            `json:"total_votes"`
+}
+
+// PollListOption defines model for PollListOption.
+type PollListOption struct {
+	Id        string `json:"id"`
+	Text      string `json:"text"`
+	VoteCount int64  `json:"vote_count"`
+
+	// Voted The caller voted for it.
+	Voted bool `json:"voted"`
 }
 
 // PollOption defines model for PollOption.
@@ -1269,7 +2390,7 @@ type PollOption struct {
 
 // PostDetail defines model for PostDetail.
 type PostDetail struct {
-	Attachments *[]AttachmentRef `json:"attachments,omitempty"`
+	Attachments []AttachmentRef `json:"attachments"`
 
 	// AuthorHub Origin hub public key (hex) when the post came in through the alliance forum write-proxy. Hub-asserted, not proven: render it as mediated ("via HubName"). Omitted for local posts.
 	AuthorHub *string `json:"author_hub,omitempty"`
@@ -1277,22 +2398,22 @@ type PostDetail struct {
 	// AuthorPubkey Null on tombstoned posts for non-moderators
 	AuthorPubkey *string `json:"author_pubkey"`
 	Body         *string `json:"body"`
-	ChannelId    *string `json:"channel_id,omitempty"`
-	CreatedAt    *int64  `json:"created_at,omitempty"`
+	ChannelId    string  `json:"channel_id"`
+	CreatedAt    int64   `json:"created_at"`
 
 	// EditedAt Omitted when never edited
 	EditedAt *int64 `json:"edited_at,omitempty"`
 
 	// Excerpt The body on one line, at most 240 characters and an ellipsis when cut. Omitted on a deleted post.
-	Excerpt        *string      `json:"excerpt,omitempty"`
-	Id             *string      `json:"id,omitempty"`
-	IsDeleted      *bool        `json:"is_deleted,omitempty"`
-	IsLocked       *bool        `json:"is_locked,omitempty"`
-	IsPinned       *bool        `json:"is_pinned,omitempty"`
-	LastActivityAt *int64       `json:"last_activity_at,omitempty"`
-	Reactions      *[]Reaction  `json:"reactions,omitempty"`
-	Replies        *[]ReplyView `json:"replies,omitempty"`
-	ReplyCount     *int64       `json:"reply_count,omitempty"`
+	Excerpt        *string     `json:"excerpt,omitempty"`
+	Id             string      `json:"id"`
+	IsDeleted      bool        `json:"is_deleted"`
+	IsLocked       bool        `json:"is_locked"`
+	IsPinned       bool        `json:"is_pinned"`
+	LastActivityAt int64       `json:"last_activity_at"`
+	Reactions      []Reaction  `json:"reactions"`
+	Replies        []ReplyView `json:"replies"`
+	ReplyCount     int64       `json:"reply_count"`
 
 	// ReplyCursor Omitted when there are no more replies
 	ReplyCursor *string `json:"reply_cursor,omitempty"`
@@ -1308,30 +2429,39 @@ type PostDetail struct {
 	UnreadReplyCount *int64 `json:"unread_reply_count,omitempty"`
 }
 
+// PostSearchHit defines model for PostSearchHit.
+type PostSearchHit struct {
+	BodySnippet  string  `json:"body_snippet"`
+	IsReply      bool    `json:"is_reply"`
+	PostId       string  `json:"post_id"`
+	ReplyId      *string `json:"reply_id,omitempty"`
+	TitleSnippet string  `json:"title_snippet"`
+}
+
 // PostSummary defines model for PostSummary.
 type PostSummary struct {
-	Attachments *[]AttachmentRef `json:"attachments,omitempty"`
+	Attachments []AttachmentRef `json:"attachments"`
 
 	// AuthorHub Origin hub public key (hex) when the post came in through the alliance forum write-proxy. Hub-asserted, not proven: render it as mediated ("via HubName"). Omitted for local posts.
 	AuthorHub *string `json:"author_hub,omitempty"`
 
 	// AuthorPubkey Null on tombstoned posts for non-moderators
 	AuthorPubkey *string `json:"author_pubkey"`
-	ChannelId    *string `json:"channel_id,omitempty"`
-	CreatedAt    *int64  `json:"created_at,omitempty"`
+	ChannelId    string  `json:"channel_id"`
+	CreatedAt    int64   `json:"created_at"`
 
 	// EditedAt Omitted when never edited
 	EditedAt *int64 `json:"edited_at,omitempty"`
 
 	// Excerpt The body on one line, at most 240 characters and an ellipsis when cut. Omitted on a deleted post.
-	Excerpt        *string     `json:"excerpt,omitempty"`
-	Id             *string     `json:"id,omitempty"`
-	IsDeleted      *bool       `json:"is_deleted,omitempty"`
-	IsLocked       *bool       `json:"is_locked,omitempty"`
-	IsPinned       *bool       `json:"is_pinned,omitempty"`
-	LastActivityAt *int64      `json:"last_activity_at,omitempty"`
-	Reactions      *[]Reaction `json:"reactions,omitempty"`
-	ReplyCount     *int64      `json:"reply_count,omitempty"`
+	Excerpt        *string    `json:"excerpt,omitempty"`
+	Id             string     `json:"id"`
+	IsDeleted      bool       `json:"is_deleted"`
+	IsLocked       bool       `json:"is_locked"`
+	IsPinned       bool       `json:"is_pinned"`
+	LastActivityAt int64      `json:"last_activity_at"`
+	Reactions      []Reaction `json:"reactions"`
+	ReplyCount     int64      `json:"reply_count"`
 	Tags           *[]struct {
 		// Color Omitted unless set.
 		Color *string `json:"color,omitempty"`
@@ -1351,18 +2481,49 @@ type PublicHubEntry struct {
 	JoinedAt int64  `json:"joined_at"`
 }
 
+// PublicHubProfile Signed by its owner (wire-format.md).
+type PublicHubProfile struct {
+	Avatar      *string          `json:"avatar"`
+	DisplayName string           `json:"display_name"`
+	IssuedAt    int64            `json:"issued_at"`
+	Pubkey      string           `json:"pubkey"`
+	PublicHubs  []PublicHubEntry `json:"public_hubs"`
+	Signature   string           `json:"signature"`
+}
+
+// RaisedHand defines model for RaisedHand.
+type RaisedHand struct {
+	ChannelId   string `json:"channel_id"`
+	Id          string `json:"id"`
+	Pubkey      string `json:"pubkey"`
+	RequestedAt int64  `json:"requested_at"`
+}
+
 // Reaction defines model for Reaction.
 type Reaction struct {
-	Count *int64  `json:"count,omitempty"`
-	Emoji *string `json:"emoji,omitempty"`
-	Me    *bool   `json:"me,omitempty"`
+	Count int64  `json:"count"`
+	Emoji string `json:"emoji"`
+	Me    bool   `json:"me"`
+}
+
+// RecoveryContact defines model for RecoveryContact.
+type RecoveryContact struct {
+	AddedAt int64  `json:"added_at"`
+	Pubkey  string `json:"pubkey"`
+}
+
+// RecoveryContacts defines model for RecoveryContacts.
+type RecoveryContacts struct {
+	Contacts    []RecoveryContact `json:"contacts"`
+	OwnerPubkey string            `json:"owner_pubkey"`
+	Threshold   int64             `json:"threshold"`
 }
 
 // ReplyContext defines model for ReplyContext.
 type ReplyContext struct {
-	ContentPreview *string `json:"content_preview,omitempty"`
-	MessageId      *string `json:"message_id,omitempty"`
-	Sender         *string `json:"sender,omitempty"`
+	ContentPreview string  `json:"content_preview"`
+	MessageId      string  `json:"message_id"`
+	Sender         string  `json:"sender"`
 	SenderName     *string `json:"sender_name"`
 }
 
@@ -1389,32 +2550,139 @@ type ReplyView struct {
 	ReplyToId *string `json:"reply_to_id,omitempty"`
 }
 
+// Report defines model for Report.
+type Report struct {
+	ChannelId string `json:"channel_id"`
+	Id        string `json:"id"`
+
+	// MessageAuthorPubkey Who wrote the reported message. Capability `moderation.pages`.
+	MessageAuthorPubkey *string `json:"message_author_pubkey,omitempty"`
+	MessageContent      *string `json:"message_content"`
+	MessageId           string  `json:"message_id"`
+	Reason              string  `json:"reason"`
+	ReportedAt          int64   `json:"reported_at"`
+	ReporterPubkey      string  `json:"reporter_pubkey"`
+	Status              string  `json:"status"`
+}
+
+// RevocationEntry Signed by the master key (wire-format.md).
+type RevocationEntry struct {
+	MasterPubkey string `json:"master_pubkey"`
+	RevokedAt    int64  `json:"revoked_at"`
+	Signature    string `json:"signature"`
+	SubkeyPubkey string `json:"subkey_pubkey"`
+}
+
 // Role defines model for Role.
 type Role struct {
 	CategoryId        *string `json:"category_id"`
 	Color             *string `json:"color"`
-	CreatedAt         *int64  `json:"created_at,omitempty"`
-	DisplaySeparately *bool   `json:"display_separately,omitempty"`
+	CreatedAt         int64   `json:"created_at"`
+	DisplaySeparately bool    `json:"display_separately"`
 	Icon              *string `json:"icon"`
-	Id                *string `json:"id,omitempty"`
+	Id                string  `json:"id"`
 
 	// Mentionable Members may mention it as `@Name` (the whole name,
 	// case-insensitive), notifying its holders who can read the
 	// channel. Capability `mentions.roles`.
-	Mentionable *bool     `json:"mentionable,omitempty"`
-	Name        *string   `json:"name,omitempty"`
-	Permissions *[]string `json:"permissions,omitempty"`
-	Priority    *int64    `json:"priority,omitempty"`
+	Mentionable *bool    `json:"mentionable,omitempty"`
+	Name        string   `json:"name"`
+	Permissions []string `json:"permissions"`
+	Priority    int64    `json:"priority"`
+
+	// TalkPower What this role adds to its holders' talk power. A voice channel
+	// with a `min_talk_power` lets a member transmit when the highest
+	// value across their roles reaches it. Capability
+	// `roles.talkpower`; an older hub omits it.
+	TalkPower *int64 `json:"talk_power,omitempty"`
 }
 
 // RoleCategory defines model for RoleCategory.
 type RoleCategory struct {
 	Color     *string `json:"color"`
-	CreatedAt *int64  `json:"created_at,omitempty"`
+	CreatedAt int64   `json:"created_at"`
 	Icon      *string `json:"icon"`
-	Id        *string `json:"id,omitempty"`
-	Name      *string `json:"name,omitempty"`
-	Position  *int64  `json:"position,omitempty"`
+	Id        string  `json:"id"`
+	Name      string  `json:"name"`
+	Position  int64   `json:"position"`
+}
+
+// RolePermissions A role's permissions on one channel.
+type RolePermissions struct {
+	Effective  []string             `json:"effective"`
+	Inherited  []string             `json:"inherited"`
+	Overwrites PermissionOverwrites `json:"overwrites"`
+	RoleId     string               `json:"role_id"`
+	RoleName   string               `json:"role_name"`
+}
+
+// RoleSummary defines model for RoleSummary.
+type RoleSummary struct {
+	CategoryId *string `json:"category_id"`
+	Color      *string `json:"color"`
+	Icon       *string `json:"icon"`
+	Id         string  `json:"id"`
+	Name       string  `json:"name"`
+}
+
+// RotationRequest defines model for RotationRequest.
+type RotationRequest struct {
+	AttestationCount int64  `json:"attestation_count"`
+	CreatedAt        int64  `json:"created_at"`
+	Id               string `json:"id"`
+	NewPubkey        string `json:"new_pubkey"`
+
+	// Nonce What a contact signs to attest.
+	Nonce     *string               `json:"nonce,omitempty"`
+	OldPubkey string                `json:"old_pubkey"`
+	Status    RotationRequestStatus `json:"status"`
+}
+
+// RotationRequestStatus defines model for RotationRequest.Status.
+type RotationRequestStatus string
+
+// RotationRequestBundle defines model for RotationRequestBundle.
+type RotationRequestBundle struct {
+	AttestationCount int64                       `json:"attestation_count"`
+	HubPubkey        string                      `json:"hub_pubkey"`
+	Id               string                      `json:"id"`
+	NewPubkey        string                      `json:"new_pubkey"`
+	Nonce            string                      `json:"nonce"`
+	OldPubkey        string                      `json:"old_pubkey"`
+	Status           RotationRequestBundleStatus `json:"status"`
+	Threshold        int64                       `json:"threshold"`
+}
+
+// RotationRequestBundleStatus defines model for RotationRequestBundle.Status.
+type RotationRequestBundleStatus string
+
+// RotationRequestToAttest defines model for RotationRequestToAttest.
+type RotationRequestToAttest struct {
+	AttestationCount int64   `json:"attestation_count"`
+	CreatedAt        int64   `json:"created_at"`
+	Id               string  `json:"id"`
+	NewPubkey        string  `json:"new_pubkey"`
+	OldPubkey        string  `json:"old_pubkey"`
+	Reason           *string `json:"reason"`
+	Threshold        int64   `json:"threshold"`
+}
+
+// RsvpCounts defines model for RsvpCounts.
+type RsvpCounts struct {
+	Going    int64 `json:"going"`
+	Maybe    int64 `json:"maybe"`
+	NotGoing int64 `json:"not_going"`
+}
+
+// SearchResult defines model for SearchResult.
+type SearchResult struct {
+	ChannelId      string  `json:"channel_id"`
+	ChannelName    string  `json:"channel_name"`
+	ContentPreview string  `json:"content_preview"`
+	CreatedAt      int64   `json:"created_at"`
+	MessageId      string  `json:"message_id"`
+	Sender         string  `json:"sender"`
+	SenderName     *string `json:"sender_name"`
 }
 
 // SelectOption defines model for SelectOption.
@@ -1424,37 +2692,86 @@ type SelectOption struct {
 	Value       string  `json:"value"`
 }
 
+// SignedPrefsBlob Signed by the master key (wire-format.md).
+type SignedPrefsBlob struct {
+	BlobVersion   int64  `json:"blob_version"`
+	CiphertextHex string `json:"ciphertext_hex"`
+	MasterPubkey  string `json:"master_pubkey"`
+	Signature     string `json:"signature"`
+}
+
+// SoundboardClip defines model for SoundboardClip.
+type SoundboardClip struct {
+	CreatedAt  int64   `json:"created_at"`
+	DurationMs int64   `json:"duration_ms"`
+	Emoji      *string `json:"emoji"`
+	Id         string  `json:"id"`
+	Name       string  `json:"name"`
+	SizeBytes  int64   `json:"size_bytes"`
+
+	// Uploader Pubkey of the member who uploaded it; empty for a clip the hub ships with
+	Uploader string `json:"uploader"`
+}
+
+// SoundboardSettings defines model for SoundboardSettings.
+type SoundboardSettings struct {
+	// MaxClipBytes Largest clip file, following max_clip_secs at 512 KB per 10 s
+	MaxClipBytes int64 `json:"max_clip_bytes"`
+
+	// MaxClipSecs Longest clip, in seconds; default 10
+	MaxClipSecs int64 `json:"max_clip_secs"`
+}
+
 // Sticker A sticker this hub holds (stickers.md). `url` is relative to the hub that holds it, which is the only hub a reader fetches from.
 type Sticker struct {
-	Height        *int    `json:"height,omitempty"`
-	Id            *string `json:"id,omitempty"`
-	Name          *string `json:"name,omitempty"`
+	Height        int     `json:"height"`
+	Id            string  `json:"id"`
+	Name          string  `json:"name"`
 	OriginHubName *string `json:"origin_hub_name"`
 
 	// OriginHubUrl The hub whose pack it came from; null for this hub's own pack stickers. Verified: this hub fetched the hash from there.
 	OriginHubUrl *string `json:"origin_hub_url"`
 
 	// Sha256 Hash of the stored WebP, computed by this hub
-	Sha256 *string `json:"sha256,omitempty"`
+	Sha256 string `json:"sha256"`
 
 	// State `removed`: a moderator deleted it. `evicted`: space was needed; sending it again re-fetches it from its origin.
-	State *StickerState `json:"state,omitempty"`
+	State StickerState `json:"state"`
 
 	// Url `/stickers/{sha256}`
-	Url   *string `json:"url,omitempty"`
-	Width *int    `json:"width,omitempty"`
+	Url   string `json:"url"`
+	Width int    `json:"width"`
 }
 
 // StickerState `removed`: a moderator deleted it. `evicted`: space was needed; sending it again re-fetches it from its origin.
 type StickerState string
 
+// StickerBudget defines model for StickerBudget.
+type StickerBudget struct {
+	Bytes    int64 `json:"bytes"`
+	CapBytes int64 `json:"cap_bytes"`
+	Count    int64 `json:"count"`
+}
+
 // StickerPack defines model for StickerPack.
 type StickerPack struct {
-	CreatedAt *int64     `json:"created_at,omitempty"`
-	CreatedBy *string    `json:"created_by,omitempty"`
-	Id        *string    `json:"id,omitempty"`
-	Name      *string    `json:"name,omitempty"`
-	Stickers  *[]Sticker `json:"stickers,omitempty"`
+	CreatedAt int64     `json:"created_at"`
+	CreatedBy string    `json:"created_by"`
+	Id        string    `json:"id"`
+	Name      string    `json:"name"`
+	Stickers  []Sticker `json:"stickers"`
+}
+
+// StickerUsage defines model for StickerUsage.
+type StickerUsage struct {
+	Copies StickerBudget `json:"copies"`
+
+	// Evictions Copies whose bytes were dropped for space and have not come back
+	Evictions int64         `json:"evictions"`
+	Packs     StickerBudget `json:"packs"`
+
+	// PacksWarning Packs are at or past `stickers_packs_warn_percent` of their cap
+	PacksWarning bool `json:"packs_warning"`
 }
 
 // StreamLimits The most a screen share or camera may declare in `screen_share_start` (hubs advertising `screenshare.limits`). Each field is omitted when uncapped. Read-only on `/info` and `GET /hub/settings`; in `PATCH /hub` the object replaces all four, and a field left out or 0 clears it.
@@ -1471,9 +2788,24 @@ type SubkeyCert struct {
 	FallbackHubs *[]string `json:"fallback_hubs,omitempty"`
 	IssuedAt     int64     `json:"issued_at"`
 	MasterPubkey string    `json:"master_pubkey"`
-	NotAfter     *int64    `json:"not_after,omitempty"`
+	NotAfter     *int64    `json:"not_after"`
 	Signature    string    `json:"signature"`
 	SubkeyPubkey string    `json:"subkey_pubkey"`
+}
+
+// Survey The onboarding survey, or the join application, as the person answering it sees it.
+type Survey struct {
+	// Answered Whether the caller has already answered; only on the survey of hubs advertising `survey.answered`.
+	Answered  *bool            `json:"answered,omitempty"`
+	Id        string           `json:"id"`
+	Questions []SurveyQuestion `json:"questions"`
+}
+
+// SurveyAdmin defines model for SurveyAdmin.
+type SurveyAdmin struct {
+	Enabled   bool                  `json:"enabled"`
+	Id        string                `json:"id"`
+	Questions []SurveyQuestionAdmin `json:"questions"`
 }
 
 // SurveyAnswerInput One answer; the field used follows the question's `kind`.
@@ -1492,6 +2824,13 @@ type SurveyAnswerInput struct {
 	TextAnswer *string `json:"text_answer,omitempty"`
 }
 
+// SurveyChoice defines model for SurveyChoice.
+type SurveyChoice struct {
+	DisplayOrder int64  `json:"display_order"`
+	Id           string `json:"id"`
+	Label        string `json:"label"`
+}
+
 // SurveyChoiceAdmin defines model for SurveyChoiceAdmin.
 type SurveyChoiceAdmin struct {
 	// ChannelIds Channels this choice shows to whoever picks it (capability `channels.browse`). Applied at submit even when free text sends the answers to review. Not on an application, and not a category.
@@ -1501,6 +2840,26 @@ type SurveyChoiceAdmin struct {
 	Label        string    `json:"label"`
 	RoleIds      []string  `json:"role_ids"`
 }
+
+// SurveyQuestion A question as the person answering it sees it.
+type SurveyQuestion struct {
+	Choices      *[]SurveyChoice `json:"choices,omitempty"`
+	DisplayOrder int64           `json:"display_order"`
+	Help         *string         `json:"help,omitempty"`
+	Id           string          `json:"id"`
+
+	// Kind A required `consent` must be checked; an unchecked one is refused with 422 `consent_refused:<question id>`.
+	Kind       SurveyQuestionKind `json:"kind"`
+	MaxChoices *int32             `json:"max_choices,omitempty"`
+	MaxLen     *int32             `json:"max_len,omitempty"`
+	MinChoices *int32             `json:"min_choices,omitempty"`
+	Multiline  *bool              `json:"multiline,omitempty"`
+	Prompt     string             `json:"prompt"`
+	Required   bool               `json:"required"`
+}
+
+// SurveyQuestionKind A required `consent` must be checked; an unchecked one is refused with 422 `consent_refused:<question id>`.
+type SurveyQuestionKind string
 
 // SurveyQuestionAdmin defines model for SurveyQuestionAdmin.
 type SurveyQuestionAdmin struct {
@@ -1514,13 +2873,50 @@ type SurveyQuestionAdmin struct {
 	MaxChoices *int32                  `json:"max_choices,omitempty"`
 	MaxLen     *int32                  `json:"max_len,omitempty"`
 	MinChoices *int32                  `json:"min_choices,omitempty"`
-	Multiline  *bool                   `json:"multiline,omitempty"`
-	Prompt     string                  `json:"prompt"`
-	Required   bool                    `json:"required"`
+
+	// Multiline False when left out of a request.
+	Multiline *bool  `json:"multiline,omitempty"`
+	Prompt    string `json:"prompt"`
+	Required  bool   `json:"required"`
 }
 
 // SurveyQuestionAdminKind A required `consent` must be checked; an unchecked one is refused with 422 `consent_refused:<question id>`.
 type SurveyQuestionAdminKind string
+
+// SurveyResponse defines model for SurveyResponse.
+type SurveyResponse struct {
+	Answers     []SurveyResponseAnswer `json:"answers"`
+	DisplayName *string                `json:"display_name"`
+	Pubkey      string                 `json:"pubkey"`
+	ResponseId  string                 `json:"response_id"`
+	SubmittedAt int64                  `json:"submitted_at"`
+}
+
+// SurveyResponseAnswer defines model for SurveyResponseAnswer.
+type SurveyResponseAnswer struct {
+	// Checked On `consent` questions only.
+	Checked     *bool   `json:"checked,omitempty"`
+	ChoiceLabel *string `json:"choice_label"`
+	Prompt      string  `json:"prompt"`
+	QuestionId  string  `json:"question_id"`
+	TextAnswer  *string `json:"text_answer"`
+}
+
+// SurveySubmitResult defines model for SurveySubmitResult.
+type SurveySubmitResult struct {
+	// AppliedRoles Ids of the roles the answers gave.
+	AppliedRoles []string                    `json:"applied_roles"`
+	NextState    SurveySubmitResultNextState `json:"next_state"`
+}
+
+// SurveySubmitResultNextState defines model for SurveySubmitResult.NextState.
+type SurveySubmitResultNextState string
+
+// TalkPower defines model for TalkPower.
+type TalkPower struct {
+	ChannelId    string `json:"channel_id"`
+	MinTalkPower int64  `json:"min_talk_power"`
+}
 
 // TrustedCertType defines model for TrustedCertType.
 type TrustedCertType struct {
@@ -1529,6 +2925,22 @@ type TrustedCertType struct {
 
 	// Issuer Issuer hub pubkey.
 	Issuer string `json:"issuer"`
+}
+
+// UnreadCount defines model for UnreadCount.
+type UnreadCount struct {
+	ChannelId string `json:"channel_id"`
+
+	// MentionCount Of the unread, those addressed to the caller (mentions
+	// and replies). Capability `notifications.inbox`.
+	MentionCount *int64 `json:"mention_count,omitempty"`
+
+	// Shown Whether the caller shows the channel (capability
+	// `channels.browse`). A hidden channel is reported so
+	// Browse channels can mark new activity, but adds
+	// nothing to the hub's total.
+	Shown       *bool `json:"shown,omitempty"`
+	UnreadCount int64 `json:"unread_count"`
 }
 
 // UserInfo A member as listed by `GET /users`.
@@ -1555,24 +2967,119 @@ type UserInfo struct {
 	StatusCustom *string `json:"status_custom,omitempty"`
 }
 
+// UserProfile defines model for UserProfile.
+type UserProfile struct {
+	AccentColor *string `json:"accent_color"`
+	Activities  *string `json:"activities"`
+	Avatar      *string `json:"avatar"`
+
+	// Badges The member's active catalogue badges on this hub (an award whose certificate is neither revoked nor expired, of a badge an admin has not hidden), oldest award first. Behind the `badges.earned` capability; an older hub listed hub-to-hub badges here, which never matched a member.
+	Badges   []BadgeSummary `json:"badges"`
+	Bio      *string        `json:"bio"`
+	Birthday *string        `json:"birthday"`
+	Cover    *string        `json:"cover"`
+
+	// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
+	Crest       *WornCrest `json:"crest,omitempty"`
+	DisplayName *string    `json:"display_name"`
+
+	// Exit How the membership ended. Present only for a former member, and only to a caller who may kick or ban.
+	Exit         *MemberExit    `json:"exit,omitempty"`
+	FavoriteHubs *[]FavoriteHub `json:"favorite_hubs,omitempty"`
+
+	// FormerMember Left, kicked or banned. Every field but the name is then empty. Behind the `members.former` capability.
+	FormerMember  *bool         `json:"former_member,omitempty"`
+	JoinedAt      int64         `json:"joined_at"`
+	NameColor     *string       `json:"name_color"`
+	Pronouns      *string       `json:"pronouns"`
+	PublicKey     string        `json:"public_key"`
+	Roles         []RoleSummary `json:"roles"`
+	ShowHubs      *bool         `json:"show_hubs,omitempty"`
+	StatusMessage *string       `json:"status_message"`
+}
+
+// VoiceMute defines model for VoiceMute.
+type VoiceMute struct {
+	CreatedAt       int64   `json:"created_at"`
+	MutedBy         string  `json:"muted_by"`
+	Reason          *string `json:"reason"`
+	TargetPublicKey string  `json:"target_public_key"`
+}
+
+// VoiceParticipant defines model for VoiceParticipant.
+type VoiceParticipant struct {
+	Deafened    *bool   `json:"deafened,omitempty"`
+	DisplayName *string `json:"display_name"`
+
+	// Muted Capability `voice.mute.state`.
+	Muted     *bool  `json:"muted,omitempty"`
+	PublicKey string `json:"public_key"`
+
+	// VisitingFrom The visitor's own hub; omitted for a member.
+	VisitingFrom *string `json:"visiting_from,omitempty"`
+}
+
+// Webhook defines model for Webhook.
+type Webhook struct {
+	ChannelId   string  `json:"channel_id"`
+	ChannelName *string `json:"channel_name"`
+	CreatedAt   int64   `json:"created_at"`
+	CreatedBy   string  `json:"created_by"`
+	DisplayName string  `json:"display_name"`
+	Id          string  `json:"id"`
+
+	// WebhookUrl Base URL only; the token is stored hashed and cannot be recovered. Regenerate to get a working URL.
+	WebhookUrl string `json:"webhook_url"`
+}
+
+// WebhookDelivery defines model for WebhookDelivery.
+type WebhookDelivery struct {
+	AttemptNumber int64   `json:"attempt_number"`
+	AttemptedAt   int64   `json:"attempted_at"`
+	ErrorMsg      *string `json:"error_msg"`
+	EventSeq      *int64  `json:"event_seq"`
+	EventType     string  `json:"event_type"`
+	Id            string  `json:"id"`
+	StatusCode    *int64  `json:"status_code"`
+	Success       bool    `json:"success"`
+	WebhookId     string  `json:"webhook_id"`
+}
+
+// WebhookSecretUrl defines model for WebhookSecretUrl.
+type WebhookSecretUrl struct {
+	DisplayName string `json:"display_name"`
+	Id          string `json:"id"`
+
+	// WebhookUrl URL including the secret token. Built on the hub's public URL; a hub that has none answers a path relative to the address it was reached at (starting with /webhooks/).
+	WebhookUrl string `json:"webhook_url"`
+}
+
 // WebhookSubscriptionDto defines model for WebhookSubscriptionDto.
 type WebhookSubscriptionDto struct {
-	Channels *[]string `json:"channels,omitempty"`
+	// Channels `null`, absent or `[]`: the whole hub, which `message.*` events refuse.
+	Channels *[]string `json:"channels"`
 	Event    string    `json:"event"`
 }
 
 // Widget A saved widget, one full configuration.
 type Widget struct {
 	// Accent Button colour; null is the default amber `#d99a2b`.
-	Accent  *string `json:"accent"`
-	Avatars bool    `json:"avatars"`
+	Accent  *string     `json:"accent"`
+	Align   WidgetAlign `json:"align"`
+	Avatars bool        `json:"avatars"`
 
-	// ButtonLabel Null uses the page's own word for Join.
+	// ButtonLabel Null shows "Join".
 	ButtonLabel *string `json:"button_label"`
+
+	// ButtonPlace Under the parts at full width or at its own width, or on the header row beside the hub's name (then its place in `order` is ignored).
+	ButtonPlace WidgetButtonPlace `json:"button_place"`
 
 	// CreatedAt Unix seconds.
 	CreatedAt int64 `json:"created_at"`
-	Height    int   `json:"height"`
+
+	// Density The space around and between the parts.
+	Density WidgetDensity `json:"density"`
+	Height  int           `json:"height"`
 
 	// Id Ten URL-safe characters; the widget's public address is `/widget/{id}`.
 	Id string `json:"id"`
@@ -1580,17 +3087,26 @@ type Widget struct {
 	// InviteCode The invite the Join button opens; null shows no button.
 	InviteCode *string `json:"invite_code"`
 
-	// Lang Language of the page's own words.
-	Lang WidgetLang `json:"lang"`
-
 	// MaxNames Names listed before the page says "+N more".
 	MaxNames int `json:"max_names"`
 
 	// Mode The online count, names too, or names plus who is in which voice room. A widget that should not show is deleted.
 	Mode WidgetMode `json:"mode"`
 
+	// MoreLabel The word after "+N" when names are left out; null shows "more".
+	MoreLabel *string `json:"more_label"`
+
 	// Name For the admin's list only.
 	Name string `json:"name"`
+
+	// Note The admin's own note on what the widget is for. Returned only here, never by `/widget/{id}`.
+	Note *string `json:"note"`
+
+	// OnlineLabel The word after the online count; null shows "online".
+	OnlineLabel *string `json:"online_label"`
+
+	// Order The three parts top to bottom: header (name and online count), who is there, the Join button. Each once.
+	Order []WidgetOrder `json:"order"`
 
 	// ShowBanner The hub card's banner behind the header, if the hub has one.
 	ShowBanner bool `json:"show_banner"`
@@ -1608,11 +3124,20 @@ type Widget struct {
 	Width int `json:"width"`
 }
 
-// WidgetLang Language of the page's own words.
-type WidgetLang string
+// WidgetAlign defines model for Widget.Align.
+type WidgetAlign string
+
+// WidgetButtonPlace Under the parts at full width or at its own width, or on the header row beside the hub's name (then its place in `order` is ignored).
+type WidgetButtonPlace string
+
+// WidgetDensity The space around and between the parts.
+type WidgetDensity string
 
 // WidgetMode The online count, names too, or names plus who is in which voice room. A widget that should not show is deleted.
 type WidgetMode string
+
+// WidgetOrder defines model for Widget.Order.
+type WidgetOrder string
 
 // WidgetTheme `auto` follows CSS `prefers-color-scheme`.
 type WidgetTheme string
@@ -1649,32 +3174,57 @@ type WidgetData struct {
 
 // WidgetInput A widget's configuration. Replacing is total: a field left out takes its default. Unknown fields are refused with 422.
 type WidgetInput struct {
-	Accent      *string `json:"accent"`
-	Avatars     *bool   `json:"avatars,omitempty"`
-	ButtonLabel *string `json:"button_label"`
-	Height      *int    `json:"height,omitempty"`
+	Accent  *string           `json:"accent"`
+	Align   *WidgetInputAlign `json:"align,omitempty"`
+	Avatars *bool             `json:"avatars,omitempty"`
+
+	// ButtonLabel Trimmed; empty is none.
+	ButtonLabel *string                 `json:"button_label"`
+	ButtonPlace *WidgetInputButtonPlace `json:"button_place,omitempty"`
+	Density     *WidgetInputDensity     `json:"density,omitempty"`
+	Height      *int                    `json:"height,omitempty"`
 
 	// InviteCode Letters, digits, `-` and `_`, at most 64; empty is none.
-	InviteCode *string          `json:"invite_code"`
-	Lang       *WidgetInputLang `json:"lang,omitempty"`
-	MaxNames   *int             `json:"max_names,omitempty"`
-	Mode       WidgetInputMode  `json:"mode"`
+	InviteCode *string         `json:"invite_code"`
+	MaxNames   *int            `json:"max_names,omitempty"`
+	Mode       WidgetInputMode `json:"mode"`
 
-	// Name Required to save; a preview needs none.
-	Name       *string           `json:"name,omitempty"`
-	ShowBanner *bool             `json:"show_banner,omitempty"`
-	Theme      *WidgetInputTheme `json:"theme,omitempty"`
+	// MoreLabel Trimmed; empty is none.
+	MoreLabel *string `json:"more_label"`
+
+	// Name 1 to 64 characters to save (the hub refuses an empty name with 400); a preview takes an empty one.
+	Name *string `json:"name,omitempty"`
+
+	// Note Trimmed; empty is none.
+	Note *string `json:"note"`
+
+	// OnlineLabel Trimmed; empty is none.
+	OnlineLabel *string `json:"online_label"`
+
+	// Order Capability `hub.widgets.layout`, as are the fields below and the two labels above.
+	Order      *[]WidgetInputOrder `json:"order,omitempty"`
+	ShowBanner *bool               `json:"show_banner,omitempty"`
+	Theme      *WidgetInputTheme   `json:"theme,omitempty"`
 
 	// VoiceRooms Existing channel ids of this hub.
 	VoiceRooms *[]string `json:"voice_rooms"`
 	Width      *int      `json:"width,omitempty"`
 }
 
-// WidgetInputLang defines model for WidgetInput.Lang.
-type WidgetInputLang string
+// WidgetInputAlign defines model for WidgetInput.Align.
+type WidgetInputAlign string
+
+// WidgetInputButtonPlace defines model for WidgetInput.ButtonPlace.
+type WidgetInputButtonPlace string
+
+// WidgetInputDensity defines model for WidgetInput.Density.
+type WidgetInputDensity string
 
 // WidgetInputMode defines model for WidgetInput.Mode.
 type WidgetInputMode string
+
+// WidgetInputOrder defines model for WidgetInput.Order.
+type WidgetInputOrder string
 
 // WidgetInputTheme defines model for WidgetInput.Theme.
 type WidgetInputTheme string
@@ -1846,9 +3396,11 @@ type PutCrestJSONBodyLevelsKind string
 
 // SignAdminDirectoryListingJSONBody defines parameters for SignAdminDirectoryListing.
 type SignAdminDirectoryListingJSONBody struct {
-	Bio        string  `json:"bio"`
-	HubUrl     string  `json:"hub_url"`
-	InviteCode *string `json:"invite_code,omitempty"`
+	Bio    string `json:"bio"`
+	HubUrl string `json:"hub_url"`
+
+	// InviteCode The invite the listing offers; null offers none.
+	InviteCode *string `json:"invite_code"`
 
 	// Languages Language codes spoken on the hub; sorted in the payload.
 	Languages []string `json:"languages"`
@@ -1865,12 +3417,41 @@ type CreateAdminEmojiJSONBody struct {
 
 // RenameAdminEmojiJSONBody defines parameters for RenameAdminEmoji.
 type RenameAdminEmojiJSONBody struct {
+	// Name Not empty, checked by the hub.
 	Name string `json:"name"`
 }
 
+// CreateInviteClientJSONBody defines parameters for CreateInviteClient.
+type CreateInviteClientJSONBody struct {
+	// Address Required for `web` (http or https, no user name or password); must be empty or absent for `app`.
+	Address     *string                        `json:"address,omitempty"`
+	Kind        CreateInviteClientJSONBodyKind `json:"kind"`
+	Name        string                         `json:"name"`
+	Recommended *bool                          `json:"recommended,omitempty"`
+}
+
+// CreateInviteClientJSONBodyKind defines parameters for CreateInviteClient.
+type CreateInviteClientJSONBodyKind string
+
+// ReorderInviteClientsJSONBody defines parameters for ReorderInviteClients.
+type ReorderInviteClientsJSONBody struct {
+	Ids []string `json:"ids"`
+}
+
+// UpdateInviteClientJSONBody defines parameters for UpdateInviteClient.
+type UpdateInviteClientJSONBody struct {
+	Address     *string                         `json:"address,omitempty"`
+	Kind        *UpdateInviteClientJSONBodyKind `json:"kind,omitempty"`
+	Name        *string                         `json:"name,omitempty"`
+	Recommended *bool                           `json:"recommended,omitempty"`
+}
+
+// UpdateInviteClientJSONBodyKind defines parameters for UpdateInviteClient.
+type UpdateInviteClientJSONBodyKind string
+
 // CreateAdminOutgoingWebhookJSONBody defines parameters for CreateAdminOutgoingWebhook.
 type CreateAdminOutgoingWebhookJSONBody struct {
-	DisplayName *string `json:"display_name,omitempty"`
+	DisplayName *string `json:"display_name"`
 	Url         string  `json:"url"`
 }
 
@@ -1928,14 +3509,18 @@ type UpdateAdminSettingsBanlistJSONBody struct {
 type UpdateAdminSettingsCertsJSONBody struct {
 	CertAutoIssue *UpdateAdminSettingsCertsJSONBody_CertAutoIssue `json:"cert_auto_issue,omitempty"`
 
-	// CertIssuerUrls Replaces the whole map, like the trust list it accompanies.
-	CertIssuerUrls     *map[string]string                                   `json:"cert_issuer_urls,omitempty"`
+	// CertIssuerUrls Replaces the whole map, like the trust list it accompanies. Null is read as absent.
+	CertIssuerUrls     *map[string]string                                   `json:"cert_issuer_urls"`
 	CertMinAgeDays     *UpdateAdminSettingsCertsJSONBody_CertMinAgeDays     `json:"cert_min_age_days,omitempty"`
 	CertOthers         *UpdateAdminSettingsCertsJSONBodyCertOthers          `json:"cert_others,omitempty"`
 	CertReplacesInvite *UpdateAdminSettingsCertsJSONBody_CertReplacesInvite `json:"cert_replaces_invite,omitempty"`
-	CertTrustedIssuers *[]string                                            `json:"cert_trusted_issuers,omitempty"`
-	CertTrustedTypes   *[]TrustedCertType                                   `json:"cert_trusted_types,omitempty"`
-	CertValidityDays   *UpdateAdminSettingsCertsJSONBody_CertValidityDays   `json:"cert_validity_days,omitempty"`
+
+	// CertTrustedIssuers Replaces the whole list; empty trusts no hub. Null is read as absent.
+	CertTrustedIssuers *[]string `json:"cert_trusted_issuers"`
+
+	// CertTrustedTypes Replaces the whole list; empty trusts no type. Null is read as absent.
+	CertTrustedTypes *[]TrustedCertType                                 `json:"cert_trusted_types"`
+	CertValidityDays *UpdateAdminSettingsCertsJSONBody_CertValidityDays `json:"cert_validity_days,omitempty"`
 }
 
 // UpdateAdminSettingsCertsJSONBodyCertAutoIssue0 defines parameters for UpdateAdminSettingsCerts.
@@ -2007,7 +3592,7 @@ type PatchAdminSettingsLobbyJSONBody struct {
 
 // UpdateAdminSettingsTagsJSONBody defines parameters for UpdateAdminSettingsTags.
 type UpdateAdminSettingsTagsJSONBody struct {
-	Emoji *map[string]string `json:"emoji,omitempty"`
+	Emoji *map[string]string `json:"emoji"`
 	Nsfw  *bool              `json:"nsfw,omitempty"`
 	Tags  []string           `json:"tags"`
 }
@@ -2067,7 +3652,7 @@ type ListAdminSurveyResponsesParamsStatus string
 
 // CreateAdminWebhookJSONBody defines parameters for CreateAdminWebhook.
 type CreateAdminWebhookJSONBody struct {
-	AvatarUrl   *string `json:"avatar_url,omitempty"`
+	AvatarUrl   *string `json:"avatar_url"`
 	ChannelId   string  `json:"channel_id"`
 	DisplayName string  `json:"display_name"`
 	RateLimit   *int64  `json:"rate_limit,omitempty"`
@@ -2118,6 +3703,9 @@ type CreateAllianceChannelMessageJSONBody struct {
 type ListAllianceChannelPostsParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Tag Only posts carrying this tag id
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 }
 
 // CreateAllianceChannelPostJSONBody defines parameters for CreateAllianceChannelPost.
@@ -2131,6 +3719,13 @@ type CreateAllianceChannelPostJSONBody struct {
 	Body   string    `json:"body"`
 	TagIds *[]string `json:"tag_ids,omitempty"`
 	Title  string    `json:"title"`
+}
+
+// GetAllianceChannelPostParams defines parameters for GetAllianceChannelPost.
+type GetAllianceChannelPostParams struct {
+	// After Reply ID cursor — return replies created after it
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int64  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // CreateAllianceChannelPostReactionJSONBody defines parameters for CreateAllianceChannelPostReaction.
@@ -2194,13 +3789,17 @@ type ListAllianceRolesParams struct {
 type CreateAllianceRoleJSONBody struct {
 	// Colour #rrggbb
 	Colour *string `json:"colour,omitempty"`
-	Name   string  `json:"name"`
+
+	// Name 1 to 40 characters after trimming
+	Name string `json:"name"`
 }
 
 // UpdateAllianceRoleJSONBody defines parameters for UpdateAllianceRole.
 type UpdateAllianceRoleJSONBody struct {
 	Colour *string `json:"colour,omitempty"`
-	Name   *string `json:"name,omitempty"`
+
+	// Name 1 to 40 characters after trimming
+	Name *string `json:"name,omitempty"`
 }
 
 // CreateAllianceVoiceGrantJSONBody defines parameters for CreateAllianceVoiceGrant.
@@ -2323,8 +3922,10 @@ type UpdateChannelJSONBody struct {
 	CustomIconSvg *string                           `json:"custom_icon_svg"`
 
 	// DefaultShown Shown on arrival (capability `channels.browse`). Null makes a channel inherit its category's; a category refuses null with 400. Needs channels.manage.
-	DefaultShown    *bool   `json:"default_shown"`
-	Description     *string `json:"description,omitempty"`
+	DefaultShown *bool `json:"default_shown"`
+
+	// Description Absent keeps it; null or an empty string clears it.
+	Description     *string `json:"description"`
 	ForumRequireTag *bool   `json:"forum_require_tag,omitempty"`
 	Icon            *string `json:"icon"`
 	MinTalkPower    *int64  `json:"min_talk_power,omitempty"`
@@ -2421,6 +4022,9 @@ type ListChannelPostsParams struct {
 	// Cursor The id of the last post of the previous page
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Tag Only posts carrying this tag id
+	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
 }
 
 // CreateChannelPostJSONBody defines parameters for CreateChannelPost.
@@ -2450,8 +4054,10 @@ type GetChannelPostParams struct {
 
 // UpdateChannelPostJSONBody defines parameters for UpdateChannelPost.
 type UpdateChannelPostJSONBody struct {
-	Body   *string   `json:"body,omitempty"`
-	TagIds *[]string `json:"tag_ids,omitempty"`
+	Body *string `json:"body,omitempty"`
+
+	// TagIds An empty list clears every tag; absent or null keeps them.
+	TagIds *[]string `json:"tag_ids"`
 	Title  *string   `json:"title,omitempty"`
 }
 
@@ -2489,6 +4095,7 @@ type MarkChannelReadJSONBody struct {
 
 // EnsureChannelStickerJSONBody defines parameters for EnsureChannelSticker.
 type EnsureChannelStickerJSONBody struct {
+	// Name Cut to 32 characters by the hub.
 	Name         *string `json:"name,omitempty"`
 	OriginHubUrl string  `json:"origin_hub_url"`
 	Sha256       string  `json:"sha256"`
@@ -2556,8 +4163,10 @@ type CreateConversationMessageJSONBody struct {
 	Content     *string       `json:"content,omitempty"`
 
 	// CreatedAt With a v2 plaintext_signature: the unix time the client signed, within five minutes of the hub's clock. The hub adopts it.
-	CreatedAt         *int64               `json:"created_at,omitempty"`
-	EncryptedEnvelope *EncryptedDmEnvelope `json:"encrypted_envelope,omitempty"`
+	CreatedAt *int64 `json:"created_at,omitempty"`
+
+	// EncryptedEnvelope One body sealed once, its key wrapped per device. `message_id` is a fresh UUID chosen by the sender and becomes the message id. The hub stores it verbatim and checks only its shape, the signature and the device set.
+	EncryptedEnvelope *DmEnvelopeV3 `json:"encrypted_envelope,omitempty"`
 
 	// MessageId With a v2 plaintext_signature: the id the client chose and signed. The hub adopts it. Required alongside a signature on a dms.plaintext.v2 hub.
 	MessageId *openapi_types.UUID `json:"message_id,omitempty"`
@@ -2582,12 +4191,12 @@ type ListEventsParams struct {
 // CreateEventJSONBody defines parameters for CreateEvent.
 type CreateEventJSONBody struct {
 	ChannelId           string               `json:"channel_id"`
-	Description         *string              `json:"description,omitempty"`
-	EndsAt              *int64               `json:"ends_at,omitempty"`
+	Description         *string              `json:"description"`
+	EndsAt              *int64               `json:"ends_at"`
 	HubWide             *bool                `json:"hub_wide,omitempty"`
-	Location            *string              `json:"location,omitempty"`
+	Location            *string              `json:"location"`
 	PropagateToChildren *bool                `json:"propagate_to_children,omitempty"`
-	ReminderMinutes     *int64               `json:"reminder_minutes,omitempty"`
+	ReminderMinutes     *int64               `json:"reminder_minutes"`
 	Slots               *[]CreateSlotRequest `json:"slots,omitempty"`
 
 	// StartsAt Unix timestamp
@@ -2623,6 +4232,7 @@ type UpdateEventSlotJSONBody struct {
 
 // CreateEventSquadRoomJSONBody defines parameters for CreateEventSquadRoom.
 type CreateEventSquadRoomJSONBody struct {
+	// Count 1 to 20; the hub refuses others with 400.
 	Count      int64   `json:"count"`
 	NamePrefix *string `json:"name_prefix,omitempty"`
 }
@@ -2693,19 +4303,21 @@ type ListFederationBadgeRevocationsParams struct {
 
 // CreateFederationDmJSONBody defines parameters for CreateFederationDm.
 type CreateFederationDmJSONBody struct {
-	Attachments       *[]Attachment        `json:"attachments,omitempty"`
-	Content           *string              `json:"content,omitempty"`
-	ConvType          string               `json:"conv_type"`
-	ConversationId    string               `json:"conversation_id"`
-	CreatedAt         int64                `json:"created_at"`
-	EncryptedEnvelope *EncryptedDmEnvelope `json:"encrypted_envelope,omitempty"`
-	Members           []string             `json:"members"`
-	MessageId         string               `json:"message_id"`
-	Mirror            *bool                `json:"mirror,omitempty"`
-	Sender            string               `json:"sender"`
-	SenderHubUrl      *string              `json:"sender_hub_url,omitempty"`
-	Signature         *string              `json:"signature,omitempty"`
-	SignerCert        *SubkeyCert          `json:"signer_cert,omitempty"`
+	Attachments    *[]Attachment `json:"attachments,omitempty"`
+	Content        *string       `json:"content,omitempty"`
+	ConvType       string        `json:"conv_type"`
+	ConversationId string        `json:"conversation_id"`
+	CreatedAt      int64         `json:"created_at"`
+
+	// EncryptedEnvelope One body sealed once, its key wrapped per device. `message_id` is a fresh UUID chosen by the sender and becomes the message id. The hub stores it verbatim and checks only its shape, the signature and the device set.
+	EncryptedEnvelope *DmEnvelopeV3 `json:"encrypted_envelope,omitempty"`
+	Members           []string      `json:"members"`
+	MessageId         string        `json:"message_id"`
+	Mirror            *bool         `json:"mirror,omitempty"`
+	Sender            string        `json:"sender"`
+	SenderHubUrl      *string       `json:"sender_hub_url,omitempty"`
+	Signature         *string       `json:"signature,omitempty"`
+	SignerCert        *SubkeyCert   `json:"signer_cert,omitempty"`
 }
 
 // CreateFederationForumChannelPostJSONBody defines parameters for CreateFederationForumChannelPost.
@@ -2778,14 +4390,16 @@ type UpdateHubJSONBody struct {
 	AttachmentsRetentionDays *int `json:"attachments_retention_days,omitempty"`
 
 	// AttachmentsWarnPercent 50 to 99, default 90. Sets attachments_usage.warning.
-	AttachmentsWarnPercent *int    `json:"attachments_warn_percent,omitempty"`
-	BirthdaysEnabled       *bool   `json:"birthdays_enabled,omitempty"`
-	DefaultInviteRoleId    *string `json:"default_invite_role_id,omitempty"`
-	Description            *string `json:"description,omitempty"`
-	Icon                   *string `json:"icon,omitempty"`
+	AttachmentsWarnPercent *int  `json:"attachments_warn_percent,omitempty"`
+	BirthdaysEnabled       *bool `json:"birthdays_enabled,omitempty"`
 
-	// LandingColors Two colours for the invite landing; an empty array clears them.
-	LandingColors *[]string `json:"landing_colors,omitempty"`
+	// DefaultInviteRoleId An empty string clears the setting; null leaves it as it is.
+	DefaultInviteRoleId *string `json:"default_invite_role_id"`
+	Description         *string `json:"description,omitempty"`
+	Icon                *string `json:"icon,omitempty"`
+
+	// LandingColors Two colours for the invite landing; an empty array clears them, absent or null keeps them.
+	LandingColors *[]string `json:"landing_colors"`
 
 	// LandingImage Invite landing image as a base64 data: URL, at most 1 MB decoded, re-encoded by the hub. Empty clears it. 413 when too large, 400 when not an image.
 	LandingImage       *string `json:"landing_image,omitempty"`
@@ -2796,13 +4410,15 @@ type UpdateHubJSONBody struct {
 	MaxChannelDepth          *int `json:"max_channel_depth,omitempty"`
 
 	// MaxPreviewImageBytes Largest link-preview image in bytes, 262144 to 16777216, default 4194304. Also returned by GET /hub/settings.
-	MaxPreviewImageBytes *int64    `json:"max_preview_image_bytes,omitempty"`
-	MaxUploadBytes       *int64    `json:"max_upload_bytes,omitempty"`
-	MinSecurityLevel     *int      `json:"min_security_level,omitempty"`
-	Name                 *string   `json:"name,omitempty"`
-	NameColorMode        *string   `json:"name_color_mode,omitempty"`
-	RequireApproval      *bool     `json:"require_approval,omitempty"`
-	SpokenLanguages      *[]string `json:"spoken_languages,omitempty"`
+	MaxPreviewImageBytes *int64  `json:"max_preview_image_bytes,omitempty"`
+	MaxUploadBytes       *int64  `json:"max_upload_bytes,omitempty"`
+	MinSecurityLevel     *int    `json:"min_security_level,omitempty"`
+	Name                 *string `json:"name,omitempty"`
+	NameColorMode        *string `json:"name_color_mode,omitempty"`
+	RequireApproval      *bool   `json:"require_approval,omitempty"`
+
+	// SpokenLanguages An empty array clears them; absent or null keeps them.
+	SpokenLanguages *[]string `json:"spoken_languages"`
 
 	// StickerPacksPerHub 1 to 200, default 20
 	StickerPacksPerHub *int `json:"sticker_packs_per_hub,omitempty"`
@@ -2881,10 +4497,11 @@ type ClaimIdentityPairingJSONBody struct {
 
 // CompleteIdentityPairingJSONBody defines parameters for CompleteIdentityPairing.
 type CompleteIdentityPairingJSONBody struct {
-	Cert              SubkeyCert `json:"cert"`
-	PairingToken      string     `json:"pairing_token"`
-	WrappedBlobKeyHex string     `json:"wrapped_blob_key_hex"`
-	WrappedDhSeedHex  *string    `json:"wrapped_dh_seed_hex,omitempty"`
+	Cert                 SubkeyCert `json:"cert"`
+	HistorySha256        *string    `json:"history_sha256,omitempty"`
+	PairingToken         string     `json:"pairing_token"`
+	WrappedBlobKeyHex    string     `json:"wrapped_blob_key_hex"`
+	WrappedHistoryKeyHex *string    `json:"wrapped_history_key_hex,omitempty"`
 }
 
 // CreateIdentityPairingOfferJSONBody defines parameters for CreateIdentityPairingOffer.
@@ -2906,10 +4523,18 @@ type CreateIdentityDesignationJSONBody struct {
 	Signature    string   `json:"signature"`
 }
 
-// SetIdentityDhKeyJSONBody defines parameters for SetIdentityDhKey.
-type SetIdentityDhKeyJSONBody struct {
-	DhPubkeyHex  string `json:"dh_pubkey_hex"`
-	SignatureHex string `json:"signature_hex"`
+// GetIdentityDeviceKeysParams defines parameters for GetIdentityDeviceKeys.
+type GetIdentityDeviceKeysParams struct {
+	Hub *string `form:"hub,omitempty" json:"hub,omitempty"`
+}
+
+// SetIdentityDeviceKeyJSONBody defines parameters for SetIdentityDeviceKey.
+type SetIdentityDeviceKeyJSONBody struct {
+	// IdlePolicy How long one device may go unused before its home hubs detach it. `max_idle_days` 0 is never; the highest `sequence` wins. Signed by the master or by the device's own subkey.
+	IdlePolicy *DeviceIdlePolicy `json:"idle_policy,omitempty"`
+
+	// Record A device's own DM and voice key, signed by the device's subkey and chained to the master by `signer_cert` (wire-format.md, DeviceKeyRecord). A client verifies it; a hub only stores it.
+	Record DeviceKeyRecord `json:"record"`
 }
 
 // SetIdentityPrefsJSONBody defines parameters for SetIdentityPrefs.
@@ -2973,15 +4598,17 @@ type UpdateMeJSONBody struct {
 	Cover       *string `json:"cover,omitempty"`
 
 	// CrestHubUrl The hub whose crest to wear here; empty for none. Refused (400) when that hub says the caller holds none.
-	CrestHubUrl  *string        `json:"crest_hub_url,omitempty"`
-	DisplayName  *string        `json:"display_name,omitempty"`
-	FavoriteHubs *[]FavoriteHub `json:"favorite_hubs,omitempty"`
+	CrestHubUrl *string `json:"crest_hub_url,omitempty"`
+	DisplayName *string `json:"display_name,omitempty"`
+
+	// FavoriteHubs Full replacement; `[]` lists none. `null` or absent leaves it.
+	FavoriteHubs *[]FavoriteHub `json:"favorite_hubs"`
 
 	// FindableByAllies List me to members of allied hubs (see `GET /alliances/{alliance_id}/people`). Per hub, off by default; only takes effect while the alliance's own `people_visible` switch is on. Hubs advertising `alliance.people`.
 	FindableByAllies *bool `json:"findable_by_allies,omitempty"`
 
 	// HiddenBadges Ids of badges (the `id` in `GET /users/{pubkey}/profile` badges) to hide from other members on this hub's card. Full replacement; `[]` unhides all. At most 200 non-empty ids, else 400. Behind the `badges.hide` capability.
-	HiddenBadges  *[]string `json:"hidden_badges,omitempty"`
+	HiddenBadges  *[]string `json:"hidden_badges"`
 	NameColor     *string   `json:"name_color,omitempty"`
 	Pronouns      *string   `json:"pronouns,omitempty"`
 	ShowHubs      *bool     `json:"show_hubs,omitempty"`
@@ -3191,10 +4818,10 @@ type AttestRecoveryRotationRequestJSONBody struct {
 // CreateRoleCategoryJSONBody defines parameters for CreateRoleCategory.
 type CreateRoleCategoryJSONBody struct {
 	// Color ^#[0-9a-fA-F]{6}$
-	Color *string `json:"color,omitempty"`
+	Color *string `json:"color"`
 
 	// Icon Single emoji grapheme, max 16 bytes
-	Icon     *string `json:"icon,omitempty"`
+	Icon     *string `json:"icon"`
 	Name     string  `json:"name"`
 	Position *int64  `json:"position,omitempty"`
 }
@@ -3209,14 +4836,17 @@ type UpdateRoleCategoryJSONBody struct {
 
 // CreateRoleJSONBody defines parameters for CreateRole.
 type CreateRoleJSONBody struct {
-	CategoryId        *string  `json:"category_id,omitempty"`
-	Color             *string  `json:"color,omitempty"`
+	CategoryId        *string  `json:"category_id"`
+	Color             *string  `json:"color"`
 	DisplaySeparately *bool    `json:"display_separately,omitempty"`
-	Icon              *string  `json:"icon,omitempty"`
+	Icon              *string  `json:"icon"`
 	Mentionable       *bool    `json:"mentionable,omitempty"`
 	Name              string   `json:"name"`
 	Permissions       []string `json:"permissions"`
 	Priority          int64    `json:"priority"`
+
+	// TalkPower Refused with 400 outside 0 to 1,000,000. Capability `roles.talkpower`.
+	TalkPower *int64 `json:"talk_power,omitempty"`
 }
 
 // ReorderRolesJSONBody defines parameters for ReorderRoles.
@@ -3233,10 +4863,15 @@ type UpdateRoleJSONBody struct {
 	Icon              *string `json:"icon"`
 
 	// Mentionable Refused on the built-in everyone role.
-	Mentionable *bool     `json:"mentionable,omitempty"`
-	Name        *string   `json:"name,omitempty"`
-	Permissions *[]string `json:"permissions,omitempty"`
+	Mentionable *bool   `json:"mentionable,omitempty"`
+	Name        *string `json:"name,omitempty"`
+
+	// Permissions An empty list clears every permission; absent or null keeps them.
+	Permissions *[]string `json:"permissions"`
 	Priority    *int64    `json:"priority,omitempty"`
+
+	// TalkPower Refused with 400 outside 0 to 1,000,000, and on the built-in everyone role. Capability `roles.talkpower`.
+	TalkPower *int64 `json:"talk_power,omitempty"`
 }
 
 // SearchParams defines parameters for Search.
@@ -3263,6 +4898,7 @@ type CreateSoundboardSoundMultipartBody struct {
 
 // UpdateSoundboardSettingsJSONBody defines parameters for UpdateSoundboardSettings.
 type UpdateSoundboardSettingsJSONBody struct {
+	// MaxClipSecs 1 to 60, checked by the hub.
 	MaxClipSecs int64 `json:"max_clip_secs"`
 }
 
@@ -3278,16 +4914,19 @@ type MarkSoundboardSoundPlayedJSONBody struct {
 
 // CreateStickerPackJSONBody defines parameters for CreateStickerPack.
 type CreateStickerPackJSONBody struct {
+	// Name 1 to 64 characters, checked by the hub.
 	Name string `json:"name"`
 }
 
 // RenameStickerPackJSONBody defines parameters for RenameStickerPack.
 type RenameStickerPackJSONBody struct {
+	// Name 1 to 64 characters, checked by the hub.
 	Name string `json:"name"`
 }
 
 // AddStickerToPackJSONBody defines parameters for AddStickerToPack.
 type AddStickerToPackJSONBody struct {
+	// Name Cut to 32 characters by the hub.
 	Name   *string `json:"name,omitempty"`
 	Sha256 string  `json:"sha256"`
 }
@@ -3295,11 +4934,14 @@ type AddStickerToPackJSONBody struct {
 // AddStickerToPackMultipartBody defines parameters for AddStickerToPack.
 type AddStickerToPackMultipartBody struct {
 	File openapi_types.File `json:"file"`
-	Name *string            `json:"name,omitempty"`
+
+	// Name Cut to 32 characters by the hub.
+	Name *string `json:"name,omitempty"`
 }
 
 // RenamePackStickerJSONBody defines parameters for RenamePackSticker.
 type RenamePackStickerJSONBody struct {
+	// Name Not empty; cut to 32 characters by the hub.
 	Name string `json:"name"`
 }
 
@@ -3417,6 +5059,15 @@ type CreateAdminEmojiJSONRequestBody CreateAdminEmojiJSONBody
 
 // RenameAdminEmojiJSONRequestBody defines body for RenameAdminEmoji for application/json ContentType.
 type RenameAdminEmojiJSONRequestBody RenameAdminEmojiJSONBody
+
+// CreateInviteClientJSONRequestBody defines body for CreateInviteClient for application/json ContentType.
+type CreateInviteClientJSONRequestBody CreateInviteClientJSONBody
+
+// ReorderInviteClientsJSONRequestBody defines body for ReorderInviteClients for application/json ContentType.
+type ReorderInviteClientsJSONRequestBody ReorderInviteClientsJSONBody
+
+// UpdateInviteClientJSONRequestBody defines body for UpdateInviteClient for application/json ContentType.
+type UpdateInviteClientJSONRequestBody UpdateInviteClientJSONBody
 
 // CreateAdminOutgoingWebhookJSONRequestBody defines body for CreateAdminOutgoingWebhook for application/json ContentType.
 type CreateAdminOutgoingWebhookJSONRequestBody CreateAdminOutgoingWebhookJSONBody
@@ -3691,11 +5342,17 @@ type CreateIdentityPairingOfferJSONRequestBody CreateIdentityPairingOfferJSONBod
 // CreateIdentityDesignationJSONRequestBody defines body for CreateIdentityDesignation for application/json ContentType.
 type CreateIdentityDesignationJSONRequestBody CreateIdentityDesignationJSONBody
 
+// SetIdentityDeviceKeyJSONRequestBody defines body for SetIdentityDeviceKey for application/json ContentType.
+type SetIdentityDeviceKeyJSONRequestBody SetIdentityDeviceKeyJSONBody
+
+// SetIdentityDeviceIdlePolicyJSONRequestBody defines body for SetIdentityDeviceIdlePolicy for application/json ContentType.
+type SetIdentityDeviceIdlePolicyJSONRequestBody = DeviceIdlePolicy
+
+// RetireIdentityDeviceKeyJSONRequestBody defines body for RetireIdentityDeviceKey for application/json ContentType.
+type RetireIdentityDeviceKeyJSONRequestBody = DeviceKeyRetirement
+
 // CreateIdentityDeviceJSONRequestBody defines body for CreateIdentityDevice for application/json ContentType.
 type CreateIdentityDeviceJSONRequestBody = SubkeyCert
-
-// SetIdentityDhKeyJSONRequestBody defines body for SetIdentityDhKey for application/json ContentType.
-type SetIdentityDhKeyJSONRequestBody SetIdentityDhKeyJSONBody
 
 // SetIdentityPrefsJSONRequestBody defines body for SetIdentityPrefs for application/json ContentType.
 type SetIdentityPrefsJSONRequestBody SetIdentityPrefsJSONBody
@@ -4075,6 +5732,27 @@ type ClientInterface interface {
 
 	RenameAdminEmoji(ctx context.Context, id string, body RenameAdminEmojiJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListInviteClientsAdmin request
+	ListInviteClientsAdmin(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInviteClientWithBody request with any body
+	CreateInviteClientWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateInviteClient(ctx context.Context, body CreateInviteClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReorderInviteClientsWithBody request with any body
+	ReorderInviteClientsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ReorderInviteClients(ctx context.Context, body ReorderInviteClientsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteInviteClient request
+	DeleteInviteClient(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateInviteClientWithBody request with any body
+	UpdateInviteClientWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateInviteClient(ctx context.Context, id string, body UpdateInviteClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAdminOutgoingWebhooks request
 	ListAdminOutgoingWebhooks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4300,7 +5978,7 @@ type ClientInterface interface {
 	DeleteAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAllianceChannelPost request
-	GetAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateAllianceChannelPostReactionWithBody request with any body
 	CreateAllianceChannelPostReactionWithBody(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -4808,6 +6486,9 @@ type ClientInterface interface {
 	// GetFederationBanlist request
 	GetFederationBanlist(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFederationDeviceSeen request
+	GetFederationDeviceSeen(ctx context.Context, master string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateFederationDmWithBody request with any body
 	CreateFederationDmWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4974,6 +6655,12 @@ type ClientInterface interface {
 
 	CompleteIdentityPairing(ctx context.Context, body CompleteIdentityPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DownloadIdentityPairingHistory request
+	DownloadIdentityPairingHistory(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadIdentityPairingHistoryWithBody request with any body
+	UploadIdentityPairingHistoryWithBody(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateIdentityPairingOfferWithBody request with any body
 	CreateIdentityPairingOfferWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -4993,6 +6680,27 @@ type ClientInterface interface {
 
 	CreateIdentityDesignation(ctx context.Context, pubkey string, body CreateIdentityDesignationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetIdentityDeviceKeys request
+	GetIdentityDeviceKeys(ctx context.Context, pubkey string, params *GetIdentityDeviceKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetIdentityDeviceKeyWithBody request with any body
+	SetIdentityDeviceKeyWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetIdentityDeviceKey(ctx context.Context, pubkey string, body SetIdentityDeviceKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetIdentityDeviceIdlePolicyWithBody request with any body
+	SetIdentityDeviceIdlePolicyWithBody(ctx context.Context, pubkey string, deviceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetIdentityDeviceIdlePolicy(ctx context.Context, pubkey string, deviceId string, body SetIdentityDeviceIdlePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetireIdentityDeviceKeyWithBody request with any body
+	RetireIdentityDeviceKeyWithBody(ctx context.Context, pubkey string, deviceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	RetireIdentityDeviceKey(ctx context.Context, pubkey string, deviceId string, body RetireIdentityDeviceKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MarkIdentityDeviceSeen request
+	MarkIdentityDeviceSeen(ctx context.Context, pubkey string, deviceId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListIdentityDevices request
 	ListIdentityDevices(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -5000,14 +6708,6 @@ type ClientInterface interface {
 	CreateIdentityDeviceWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateIdentityDevice(ctx context.Context, pubkey string, body CreateIdentityDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetIdentityDhKey request
-	GetIdentityDhKey(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetIdentityDhKeyWithBody request with any body
-	SetIdentityDhKeyWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	SetIdentityDhKey(ctx context.Context, pubkey string, body SetIdentityDhKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIdentityPrefs request
 	GetIdentityPrefs(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5027,6 +6727,9 @@ type ClientInterface interface {
 
 	// GetInfo request
 	GetInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListInviteClients request
+	ListInviteClients(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListInvites request
 	ListInvites(ctx context.Context, params *ListInvitesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6077,6 +7780,102 @@ func (c *Client) RenameAdminEmoji(ctx context.Context, id string, body RenameAdm
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListInviteClientsAdmin(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInviteClientsAdminRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateInviteClientWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInviteClientRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateInviteClient(ctx context.Context, body CreateInviteClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInviteClientRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReorderInviteClientsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReorderInviteClientsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ReorderInviteClients(ctx context.Context, body ReorderInviteClientsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReorderInviteClientsRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteInviteClient(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteInviteClientRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateInviteClientWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateInviteClientRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateInviteClient(ctx context.Context, id string, body UpdateInviteClientJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateInviteClientRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListAdminOutgoingWebhooks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAdminOutgoingWebhooksRequest(c.Server)
 	if err != nil {
@@ -7061,8 +8860,8 @@ func (c *Client) DeleteAllianceChannelPost(ctx context.Context, allianceId strin
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAllianceChannelPostRequest(c.Server, allianceId, channelId, postId)
+func (c *Client) GetAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAllianceChannelPostRequest(c.Server, allianceId, channelId, postId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -9293,6 +11092,18 @@ func (c *Client) GetFederationBanlist(ctx context.Context, reqEditors ...Request
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetFederationDeviceSeen(ctx context.Context, master string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFederationDeviceSeenRequest(c.Server, master)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) CreateFederationDmWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateFederationDmRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -10025,6 +11836,30 @@ func (c *Client) CompleteIdentityPairing(ctx context.Context, body CompleteIdent
 	return c.Client.Do(req)
 }
 
+func (c *Client) DownloadIdentityPairingHistory(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadIdentityPairingHistoryRequest(c.Server, token)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UploadIdentityPairingHistoryWithBody(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadIdentityPairingHistoryRequestWithBody(c.Server, token, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) CreateIdentityPairingOfferWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateIdentityPairingOfferRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -10109,6 +11944,102 @@ func (c *Client) CreateIdentityDesignation(ctx context.Context, pubkey string, b
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetIdentityDeviceKeys(ctx context.Context, pubkey string, params *GetIdentityDeviceKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetIdentityDeviceKeysRequest(c.Server, pubkey, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetIdentityDeviceKeyWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetIdentityDeviceKeyRequestWithBody(c.Server, pubkey, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetIdentityDeviceKey(ctx context.Context, pubkey string, body SetIdentityDeviceKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetIdentityDeviceKeyRequest(c.Server, pubkey, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetIdentityDeviceIdlePolicyWithBody(ctx context.Context, pubkey string, deviceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetIdentityDeviceIdlePolicyRequestWithBody(c.Server, pubkey, deviceId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetIdentityDeviceIdlePolicy(ctx context.Context, pubkey string, deviceId string, body SetIdentityDeviceIdlePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetIdentityDeviceIdlePolicyRequest(c.Server, pubkey, deviceId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RetireIdentityDeviceKeyWithBody(ctx context.Context, pubkey string, deviceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetireIdentityDeviceKeyRequestWithBody(c.Server, pubkey, deviceId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RetireIdentityDeviceKey(ctx context.Context, pubkey string, deviceId string, body RetireIdentityDeviceKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetireIdentityDeviceKeyRequest(c.Server, pubkey, deviceId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) MarkIdentityDeviceSeen(ctx context.Context, pubkey string, deviceId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMarkIdentityDeviceSeenRequest(c.Server, pubkey, deviceId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListIdentityDevices(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListIdentityDevicesRequest(c.Server, pubkey)
 	if err != nil {
@@ -10135,42 +12066,6 @@ func (c *Client) CreateIdentityDeviceWithBody(ctx context.Context, pubkey string
 
 func (c *Client) CreateIdentityDevice(ctx context.Context, pubkey string, body CreateIdentityDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateIdentityDeviceRequest(c.Server, pubkey, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) GetIdentityDhKey(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetIdentityDhKeyRequest(c.Server, pubkey)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) SetIdentityDhKeyWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetIdentityDhKeyRequestWithBody(c.Server, pubkey, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) SetIdentityDhKey(ctx context.Context, pubkey string, body SetIdentityDhKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetIdentityDhKeyRequest(c.Server, pubkey, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10255,6 +12150,18 @@ func (c *Client) CreateIdentityRevocation(ctx context.Context, pubkey string, bo
 
 func (c *Client) GetInfo(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInfoRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListInviteClients(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInviteClientsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -13463,6 +15370,194 @@ func NewRenameAdminEmojiRequestWithBody(server string, id string, contentType st
 	return req, nil
 }
 
+// NewListInviteClientsAdminRequest generates requests for ListInviteClientsAdmin
+func NewListInviteClientsAdminRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/invite-clients")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateInviteClientRequest calls the generic CreateInviteClient builder with application/json body
+func NewCreateInviteClientRequest(server string, body CreateInviteClientJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateInviteClientRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateInviteClientRequestWithBody generates requests for CreateInviteClient with any type of body
+func NewCreateInviteClientRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/invite-clients")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReorderInviteClientsRequest calls the generic ReorderInviteClients builder with application/json body
+func NewReorderInviteClientsRequest(server string, body ReorderInviteClientsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewReorderInviteClientsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewReorderInviteClientsRequestWithBody generates requests for ReorderInviteClients with any type of body
+func NewReorderInviteClientsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/invite-clients/order")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteInviteClientRequest generates requests for DeleteInviteClient
+func NewDeleteInviteClientRequest(server string, id string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/invite-clients/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateInviteClientRequest calls the generic UpdateInviteClient builder with application/json body
+func NewUpdateInviteClientRequest(server string, id string, body UpdateInviteClientJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateInviteClientRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewUpdateInviteClientRequestWithBody generates requests for UpdateInviteClient with any type of body
+func NewUpdateInviteClientRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/admin/invite-clients/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PATCH", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListAdminOutgoingWebhooksRequest generates requests for ListAdminOutgoingWebhooks
 func NewListAdminOutgoingWebhooksRequest(server string) (*http.Request, error) {
 	var err error
@@ -15938,6 +18033,22 @@ func NewListAllianceChannelPostsRequest(server string, allianceId string, channe
 
 		}
 
+		if params.Tag != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "tag", runtime.ParamLocationQuery, *params.Tag); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
 		queryURL.RawQuery = queryValues.Encode()
 	}
 
@@ -16052,7 +18163,7 @@ func NewDeleteAllianceChannelPostRequest(server string, allianceId string, chann
 }
 
 // NewGetAllianceChannelPostRequest generates requests for GetAllianceChannelPost
-func NewGetAllianceChannelPostRequest(server string, allianceId string, channelId string, postId string) (*http.Request, error) {
+func NewGetAllianceChannelPostRequest(server string, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -16089,6 +18200,44 @@ func NewGetAllianceChannelPostRequest(server string, allianceId string, channelI
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "after", runtime.ParamLocationQuery, *params.After); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -19153,6 +21302,22 @@ func NewListChannelPostsRequest(server string, channelId string, params *ListCha
 
 		}
 
+		if params.Tag != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "tag", runtime.ParamLocationQuery, *params.Tag); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
 		queryURL.RawQuery = queryValues.Encode()
 	}
 
@@ -22166,6 +24331,40 @@ func NewGetFederationBanlistRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetFederationDeviceSeenRequest generates requests for GetFederationDeviceSeen
+func NewGetFederationDeviceSeenRequest(server string, master string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "master", runtime.ParamLocationPath, master)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/federation/device-seen/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCreateFederationDmRequest calls the generic CreateFederationDm builder with application/json body
 func NewCreateFederationDmRequest(server string, body CreateFederationDmJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -23902,6 +26101,76 @@ func NewCompleteIdentityPairingRequestWithBody(server string, contentType string
 	return req, nil
 }
 
+// NewDownloadIdentityPairingHistoryRequest generates requests for DownloadIdentityPairingHistory
+func NewDownloadIdentityPairingHistoryRequest(server string, token string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "token", runtime.ParamLocationPath, token)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/pairing/history/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUploadIdentityPairingHistoryRequestWithBody generates requests for UploadIdentityPairingHistory with any type of body
+func NewUploadIdentityPairingHistoryRequestWithBody(server string, token string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "token", runtime.ParamLocationPath, token)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/pairing/history/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCreateIdentityPairingOfferRequest calls the generic CreateIdentityPairingOffer builder with application/json body
 func NewCreateIdentityPairingOfferRequest(server string, body CreateIdentityPairingOfferJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -24091,6 +26360,258 @@ func NewCreateIdentityDesignationRequestWithBody(server string, pubkey string, c
 	return req, nil
 }
 
+// NewGetIdentityDeviceKeysRequest generates requests for GetIdentityDeviceKeys
+func NewGetIdentityDeviceKeysRequest(server string, pubkey string, params *GetIdentityDeviceKeysParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/%s/device-keys", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Hub != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "hub", runtime.ParamLocationQuery, *params.Hub); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetIdentityDeviceKeyRequest calls the generic SetIdentityDeviceKey builder with application/json body
+func NewSetIdentityDeviceKeyRequest(server string, pubkey string, body SetIdentityDeviceKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetIdentityDeviceKeyRequestWithBody(server, pubkey, "application/json", bodyReader)
+}
+
+// NewSetIdentityDeviceKeyRequestWithBody generates requests for SetIdentityDeviceKey with any type of body
+func NewSetIdentityDeviceKeyRequestWithBody(server string, pubkey string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/%s/device-keys", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetIdentityDeviceIdlePolicyRequest calls the generic SetIdentityDeviceIdlePolicy builder with application/json body
+func NewSetIdentityDeviceIdlePolicyRequest(server string, pubkey string, deviceId string, body SetIdentityDeviceIdlePolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetIdentityDeviceIdlePolicyRequestWithBody(server, pubkey, deviceId, "application/json", bodyReader)
+}
+
+// NewSetIdentityDeviceIdlePolicyRequestWithBody generates requests for SetIdentityDeviceIdlePolicy with any type of body
+func NewSetIdentityDeviceIdlePolicyRequestWithBody(server string, pubkey string, deviceId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "device_id", runtime.ParamLocationPath, deviceId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/%s/device-keys/%s/idle-policy", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("PUT", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRetireIdentityDeviceKeyRequest calls the generic RetireIdentityDeviceKey builder with application/json body
+func NewRetireIdentityDeviceKeyRequest(server string, pubkey string, deviceId string, body RetireIdentityDeviceKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRetireIdentityDeviceKeyRequestWithBody(server, pubkey, deviceId, "application/json", bodyReader)
+}
+
+// NewRetireIdentityDeviceKeyRequestWithBody generates requests for RetireIdentityDeviceKey with any type of body
+func NewRetireIdentityDeviceKeyRequestWithBody(server string, pubkey string, deviceId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "device_id", runtime.ParamLocationPath, deviceId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/%s/device-keys/%s/retire", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMarkIdentityDeviceSeenRequest generates requests for MarkIdentityDeviceSeen
+func NewMarkIdentityDeviceSeenRequest(server string, pubkey string, deviceId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "device_id", runtime.ParamLocationPath, deviceId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/%s/device-keys/%s/seen", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListIdentityDevicesRequest generates requests for ListIdentityDevices
 func NewListIdentityDevicesRequest(server string, pubkey string) (*http.Request, error) {
 	var err error
@@ -24163,87 +26684,6 @@ func NewCreateIdentityDeviceRequestWithBody(server string, pubkey string, conten
 	}
 
 	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewGetIdentityDhKeyRequest generates requests for GetIdentityDhKey
-func NewGetIdentityDhKeyRequest(server string, pubkey string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/identity/%s/dh-key", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewSetIdentityDhKeyRequest calls the generic SetIdentityDhKey builder with application/json body
-func NewSetIdentityDhKeyRequest(server string, pubkey string, body SetIdentityDhKeyJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSetIdentityDhKeyRequestWithBody(server, pubkey, "application/json", bodyReader)
-}
-
-// NewSetIdentityDhKeyRequestWithBody generates requests for SetIdentityDhKey with any type of body
-func NewSetIdentityDhKeyRequestWithBody(server string, pubkey string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/identity/%s/dh-key", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("PUT", queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -24425,6 +26865,33 @@ func NewGetInfoRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := fmt.Sprintf("/info")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListInviteClientsRequest generates requests for ListInviteClients
+func NewListInviteClientsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/invite-clients")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -28575,6 +31042,27 @@ type ClientWithResponsesInterface interface {
 
 	RenameAdminEmojiWithResponse(ctx context.Context, id string, body RenameAdminEmojiJSONRequestBody, reqEditors ...RequestEditorFn) (*RenameAdminEmojiResponse, error)
 
+	// ListInviteClientsAdminWithResponse request
+	ListInviteClientsAdminWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInviteClientsAdminResponse, error)
+
+	// CreateInviteClientWithBodyWithResponse request with any body
+	CreateInviteClientWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInviteClientResponse, error)
+
+	CreateInviteClientWithResponse(ctx context.Context, body CreateInviteClientJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInviteClientResponse, error)
+
+	// ReorderInviteClientsWithBodyWithResponse request with any body
+	ReorderInviteClientsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReorderInviteClientsResponse, error)
+
+	ReorderInviteClientsWithResponse(ctx context.Context, body ReorderInviteClientsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReorderInviteClientsResponse, error)
+
+	// DeleteInviteClientWithResponse request
+	DeleteInviteClientWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteInviteClientResponse, error)
+
+	// UpdateInviteClientWithBodyWithResponse request with any body
+	UpdateInviteClientWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateInviteClientResponse, error)
+
+	UpdateInviteClientWithResponse(ctx context.Context, id string, body UpdateInviteClientJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateInviteClientResponse, error)
+
 	// ListAdminOutgoingWebhooksWithResponse request
 	ListAdminOutgoingWebhooksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListAdminOutgoingWebhooksResponse, error)
 
@@ -28800,7 +31288,7 @@ type ClientWithResponsesInterface interface {
 	DeleteAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelPostResponse, error)
 
 	// GetAllianceChannelPostWithResponse request
-	GetAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*GetAllianceChannelPostResponse, error)
+	GetAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams, reqEditors ...RequestEditorFn) (*GetAllianceChannelPostResponse, error)
 
 	// CreateAllianceChannelPostReactionWithBodyWithResponse request with any body
 	CreateAllianceChannelPostReactionWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReactionResponse, error)
@@ -29308,6 +31796,9 @@ type ClientWithResponsesInterface interface {
 	// GetFederationBanlistWithResponse request
 	GetFederationBanlistWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFederationBanlistResponse, error)
 
+	// GetFederationDeviceSeenWithResponse request
+	GetFederationDeviceSeenWithResponse(ctx context.Context, master string, reqEditors ...RequestEditorFn) (*GetFederationDeviceSeenResponse, error)
+
 	// CreateFederationDmWithBodyWithResponse request with any body
 	CreateFederationDmWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationDmResponse, error)
 
@@ -29474,6 +31965,12 @@ type ClientWithResponsesInterface interface {
 
 	CompleteIdentityPairingWithResponse(ctx context.Context, body CompleteIdentityPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteIdentityPairingResponse, error)
 
+	// DownloadIdentityPairingHistoryWithResponse request
+	DownloadIdentityPairingHistoryWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*DownloadIdentityPairingHistoryResponse, error)
+
+	// UploadIdentityPairingHistoryWithBodyWithResponse request with any body
+	UploadIdentityPairingHistoryWithBodyWithResponse(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadIdentityPairingHistoryResponse, error)
+
 	// CreateIdentityPairingOfferWithBodyWithResponse request with any body
 	CreateIdentityPairingOfferWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIdentityPairingOfferResponse, error)
 
@@ -29493,6 +31990,27 @@ type ClientWithResponsesInterface interface {
 
 	CreateIdentityDesignationWithResponse(ctx context.Context, pubkey string, body CreateIdentityDesignationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIdentityDesignationResponse, error)
 
+	// GetIdentityDeviceKeysWithResponse request
+	GetIdentityDeviceKeysWithResponse(ctx context.Context, pubkey string, params *GetIdentityDeviceKeysParams, reqEditors ...RequestEditorFn) (*GetIdentityDeviceKeysResponse, error)
+
+	// SetIdentityDeviceKeyWithBodyWithResponse request with any body
+	SetIdentityDeviceKeyWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetIdentityDeviceKeyResponse, error)
+
+	SetIdentityDeviceKeyWithResponse(ctx context.Context, pubkey string, body SetIdentityDeviceKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetIdentityDeviceKeyResponse, error)
+
+	// SetIdentityDeviceIdlePolicyWithBodyWithResponse request with any body
+	SetIdentityDeviceIdlePolicyWithBodyWithResponse(ctx context.Context, pubkey string, deviceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetIdentityDeviceIdlePolicyResponse, error)
+
+	SetIdentityDeviceIdlePolicyWithResponse(ctx context.Context, pubkey string, deviceId string, body SetIdentityDeviceIdlePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetIdentityDeviceIdlePolicyResponse, error)
+
+	// RetireIdentityDeviceKeyWithBodyWithResponse request with any body
+	RetireIdentityDeviceKeyWithBodyWithResponse(ctx context.Context, pubkey string, deviceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetireIdentityDeviceKeyResponse, error)
+
+	RetireIdentityDeviceKeyWithResponse(ctx context.Context, pubkey string, deviceId string, body RetireIdentityDeviceKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RetireIdentityDeviceKeyResponse, error)
+
+	// MarkIdentityDeviceSeenWithResponse request
+	MarkIdentityDeviceSeenWithResponse(ctx context.Context, pubkey string, deviceId string, reqEditors ...RequestEditorFn) (*MarkIdentityDeviceSeenResponse, error)
+
 	// ListIdentityDevicesWithResponse request
 	ListIdentityDevicesWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*ListIdentityDevicesResponse, error)
 
@@ -29500,14 +32018,6 @@ type ClientWithResponsesInterface interface {
 	CreateIdentityDeviceWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIdentityDeviceResponse, error)
 
 	CreateIdentityDeviceWithResponse(ctx context.Context, pubkey string, body CreateIdentityDeviceJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIdentityDeviceResponse, error)
-
-	// GetIdentityDhKeyWithResponse request
-	GetIdentityDhKeyWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetIdentityDhKeyResponse, error)
-
-	// SetIdentityDhKeyWithBodyWithResponse request with any body
-	SetIdentityDhKeyWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetIdentityDhKeyResponse, error)
-
-	SetIdentityDhKeyWithResponse(ctx context.Context, pubkey string, body SetIdentityDhKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetIdentityDhKeyResponse, error)
 
 	// GetIdentityPrefsWithResponse request
 	GetIdentityPrefsWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetIdentityPrefsResponse, error)
@@ -29527,6 +32037,9 @@ type ClientWithResponsesInterface interface {
 
 	// GetInfoWithResponse request
 	GetInfoWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInfoResponse, error)
+
+	// ListInviteClientsWithResponse request
+	ListInviteClientsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInviteClientsResponse, error)
 
 	// ListInvitesWithResponse request
 	ListInvitesWithResponse(ctx context.Context, params *ListInvitesParams, reqEditors ...RequestEditorFn) (*ListInvitesResponse, error)
@@ -29896,6 +32409,9 @@ type ClientWithResponsesInterface interface {
 type GetAdminApplicationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *struct {
+		union json.RawMessage
+	}
 }
 
 // Status returns HTTPResponse.Status
@@ -29938,6 +32454,9 @@ func (r SetAdminApplicationResponse) StatusCode() int {
 type GetAdminApplicationResponseResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *struct {
+		union json.RawMessage
+	}
 }
 
 // Status returns HTTPResponse.Status
@@ -30025,18 +32544,7 @@ func (r AdminGrantAllAppNeedsResponse) StatusCode() int {
 type ListAdminAuditLogResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ActorPubkey *string `json:"actor_pubkey"`
-		At          *int64  `json:"at,omitempty"`
-		ChannelId   *string `json:"channel_id"`
-		EventType   *string `json:"event_type,omitempty"`
-
-		// OriginHubPubkey Present on an entry by a visitor from an allied hub: the hub they acted from.
-		OriginHubPubkey *string                 `json:"origin_hub_pubkey,omitempty"`
-		Payload         *map[string]interface{} `json:"payload,omitempty"`
-		Seq             *int64                  `json:"seq,omitempty"`
-		TargetPubkey    *string                 `json:"target_pubkey"`
-	}
+	JSON200      *[]AuditLogEntry
 }
 
 // Status returns HTTPResponse.Status
@@ -30144,11 +32652,7 @@ func (r UpdateBadgeDefResponse) StatusCode() int {
 type ListBadgeAwardsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AwardedAt     int64  `json:"awarded_at"`
-		Level         int    `json:"level"`
-		SubjectPubkey string `json:"subject_pubkey"`
-	}
+	JSON200      *[]BadgeAward
 }
 
 // Status returns HTTPResponse.Status
@@ -30212,6 +32716,7 @@ func (r GrantBadgeResponse) StatusCode() int {
 type ListAdminIssuedBadgesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]IssuedBadge
 }
 
 // Status returns HTTPResponse.Status
@@ -30233,17 +32738,7 @@ func (r ListAdminIssuedBadgesResponse) StatusCode() int {
 type IssueAdminBadgeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		ExpiresAt *string `json:"expires_at"`
-		Id        *string `json:"id,omitempty"`
-		IssuedAt  *string `json:"issued_at,omitempty"`
-		Label     *string `json:"label,omitempty"`
-
-		// Payload Canonical badge payload signed by the issuing hub.
-		Payload            *BadgePayload `json:"payload,omitempty"`
-		RecipientHubPubkey *string       `json:"recipient_hub_pubkey,omitempty"`
-		RecipientHubUrl    *string       `json:"recipient_hub_url,omitempty"`
-	}
+	JSON201      *IssuedBadge
 }
 
 // Status returns HTTPResponse.Status
@@ -30286,13 +32781,7 @@ func (r RevokeAdminIssuedBadgeResponse) StatusCode() int {
 type ListAdminBanlistEntriesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AddedAt            *int64  `json:"added_at,omitempty"`
-		Reason             *string `json:"reason"`
-		SourceHubPubkey    *string `json:"source_hub_pubkey,omitempty"`
-		SyncedAt           *int64  `json:"synced_at,omitempty"`
-		TargetMasterPubkey *string `json:"target_master_pubkey,omitempty"`
-	}
+	JSON200      *[]FederatedBan
 }
 
 // Status returns HTTPResponse.Status
@@ -30314,14 +32803,8 @@ func (r ListAdminBanlistEntriesResponse) StatusCode() int {
 type ListAdminBanlistOverridesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		CreatedAt    *int64                                    `json:"created_at,omitempty"`
-		OverrideType *ListAdminBanlistOverrides200OverrideType `json:"override_type,omitempty"`
-		Reason       *string                                   `json:"reason"`
-		TargetPubkey *string                                   `json:"target_pubkey,omitempty"`
-	}
+	JSON200      *[]BanlistOverride
 }
-type ListAdminBanlistOverrides200OverrideType string
 
 // Status returns HTTPResponse.Status
 func (r ListAdminBanlistOverridesResponse) Status() string {
@@ -30342,12 +32825,7 @@ func (r ListAdminBanlistOverridesResponse) StatusCode() int {
 type CreateAdminBanlistOverrideResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		CreatedAt    *int64  `json:"created_at,omitempty"`
-		OverrideType *string `json:"override_type,omitempty"`
-		Reason       *string `json:"reason"`
-		TargetPubkey *string `json:"target_pubkey,omitempty"`
-	}
+	JSON201      *BanlistOverride
 }
 
 // Status returns HTTPResponse.Status
@@ -30411,20 +32889,8 @@ func (r DeleteAdminBanlistSourcesResponse) StatusCode() int {
 type ListAdminBanlistSourcesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AddedAt *int64 `json:"added_at,omitempty"`
-
-		// EntryCount Entries this source's last sync left. Capability `moderation.pages`.
-		EntryCount   *int64  `json:"entry_count,omitempty"`
-		IssuerPubkey *string `json:"issuer_pubkey"`
-
-		// Name The source hub's name from its `/info`, refreshed on each sync; null until a sync has reached it. Capability `moderation.pages`.
-		Name   *string                           `json:"name"`
-		Policy *ListAdminBanlistSources200Policy `json:"policy,omitempty"`
-		Url    *string                           `json:"url,omitempty"`
-	}
+	JSON200      *[]BanlistSource
 }
-type ListAdminBanlistSources200Policy string
 
 // Status returns HTTPResponse.Status
 func (r ListAdminBanlistSourcesResponse) Status() string {
@@ -30466,12 +32932,7 @@ func (r UpdateAdminBanlistSourcesResponse) StatusCode() int {
 type CreateAdminBanlistSourceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		AddedAt      *int64  `json:"added_at,omitempty"`
-		IssuerPubkey *string `json:"issuer_pubkey"`
-		Policy       *string `json:"policy,omitempty"`
-		Url          *string `json:"url,omitempty"`
-	}
+	JSON201      *BanlistSource
 }
 
 // Status returns HTTPResponse.Status
@@ -30536,21 +32997,8 @@ func (r DeleteCertTypeResponse) StatusCode() int {
 type ListAdminCertsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ExpiresAt   *int64  `json:"expires_at,omitempty"`
-		Id          *string `json:"id,omitempty"`
-		IssuedAt    *int64  `json:"issued_at,omitempty"`
-		MemberSince *int64  `json:"member_since,omitempty"`
-
-		// Payload Canonical certification payload signed by the issuing hub.
-		Payload       *CertPayload               `json:"payload,omitempty"`
-		PowLevel      *int64                     `json:"pow_level"`
-		RevokedAt     *int64                     `json:"revoked_at"`
-		Standing      *ListAdminCerts200Standing `json:"standing,omitempty"`
-		SubjectPubkey *string                    `json:"subject_pubkey,omitempty"`
-	}
+	JSON200      *[]CertIssuance
 }
-type ListAdminCerts200Standing string
 
 // Status returns HTTPResponse.Status
 func (r ListAdminCertsResponse) Status() string {
@@ -30702,6 +33150,7 @@ func (r PutCrestPolicyResponse) StatusCode() int {
 type SignAdminDirectoryListingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *DirectorySignature
 }
 
 // Status returns HTTPResponse.Status
@@ -30783,21 +33232,119 @@ func (r RenameAdminEmojiResponse) StatusCode() int {
 	return 0
 }
 
+type ListInviteClientsAdminResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]InviteClient
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInviteClientsAdminResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInviteClientsAdminResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreateInviteClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *InviteClient
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateInviteClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateInviteClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ReorderInviteClientsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]InviteClient
+}
+
+// Status returns HTTPResponse.Status
+func (r ReorderInviteClientsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReorderInviteClientsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteInviteClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteInviteClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteInviteClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UpdateInviteClientResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *InviteClient
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateInviteClientResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateInviteClientResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListAdminOutgoingWebhooksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		Active            *bool   `json:"active,omitempty"`
-		CreatedAt         *int64  `json:"created_at,omitempty"`
-		CreatedByPubkey   *string `json:"created_by_pubkey,omitempty"`
-		DisplayName       *string `json:"display_name"`
-		FailureCount      *int64  `json:"failure_count,omitempty"`
-		Id                *string `json:"id,omitempty"`
-		LastDeliveryAt    *int64  `json:"last_delivery_at"`
-		LastFailureAt     *int64  `json:"last_failure_at"`
-		SubscriptionCount *int64  `json:"subscription_count,omitempty"`
-		Url               *string `json:"url,omitempty"`
-	}
+	JSON200      *[]OutgoingWebhook
 }
 
 // Status returns HTTPResponse.Status
@@ -30819,14 +33366,7 @@ func (r ListAdminOutgoingWebhooksResponse) StatusCode() int {
 type CreateAdminOutgoingWebhookResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		DisplayName *string `json:"display_name"`
-		Id          *string `json:"id,omitempty"`
-
-		// Secret Shown once. Never persisted or returned again.
-		Secret *string `json:"secret,omitempty"`
-		Url    *string `json:"url,omitempty"`
-	}
+	JSON201      *CreatedOutgoingWebhook
 }
 
 // Status returns HTTPResponse.Status
@@ -30890,17 +33430,7 @@ func (r UpdateAdminOutgoingWebhookResponse) StatusCode() int {
 type ListAdminOutgoingWebhookDeliveriesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AttemptNumber *int64  `json:"attempt_number,omitempty"`
-		AttemptedAt   *int64  `json:"attempted_at,omitempty"`
-		ErrorMsg      *string `json:"error_msg"`
-		EventSeq      *int64  `json:"event_seq"`
-		EventType     *string `json:"event_type,omitempty"`
-		Id            *string `json:"id,omitempty"`
-		StatusCode    *int64  `json:"status_code"`
-		Success       *bool   `json:"success,omitempty"`
-		WebhookId     *string `json:"webhook_id,omitempty"`
-	}
+	JSON200      *[]WebhookDelivery
 }
 
 // Status returns HTTPResponse.Status
@@ -30945,7 +33475,7 @@ type RotateAdminOutgoingWebhookSecretResponse struct {
 	HTTPResponse *http.Response
 	JSON200      *struct {
 		// Secret Shown once. Never persisted or returned again.
-		Secret *string `json:"secret,omitempty"`
+		Secret string `json:"secret"`
 	}
 }
 
@@ -30968,10 +33498,7 @@ func (r RotateAdminOutgoingWebhookSecretResponse) StatusCode() int {
 type ListAdminOutgoingWebhookSubscriptionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		Channels *[]string `json:"channels"`
-		Event    *string   `json:"event,omitempty"`
-	}
+	JSON200      *[]WebhookSubscriptionDto
 }
 
 // Status returns HTTPResponse.Status
@@ -30994,7 +33521,7 @@ type SetAdminOutgoingWebhookSubscriptionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
-		Count *int64 `json:"count,omitempty"`
+		Count int64 `json:"count"`
 	}
 }
 
@@ -31017,18 +33544,7 @@ func (r SetAdminOutgoingWebhookSubscriptionsResponse) StatusCode() int {
 type ListAdminRecoveryPendingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AttestationCount *int64  `json:"attestation_count,omitempty"`
-		CreatedAt        *int64  `json:"created_at,omitempty"`
-		Id               *string `json:"id,omitempty"`
-		NewPubkey        *string `json:"new_pubkey,omitempty"`
-		OldPubkey        *string `json:"old_pubkey,omitempty"`
-		Reason           *string `json:"reason"`
-		Status           *string `json:"status,omitempty"`
-
-		// Threshold Attestations the old key's recovery contacts must give, the number `attestation_count` is measured against; 0 when the old key has no recovery settings. Capability `settings.readback`.
-		Threshold *int64 `json:"threshold,omitempty"`
-	}
+	JSON200      *[]PendingRotationRequest
 }
 
 // Status returns HTTPResponse.Status
@@ -31092,19 +33608,7 @@ func (r DenyAdminRecoveryResponse) StatusCode() int {
 type ListAdminReportsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ChannelId *string `json:"channel_id,omitempty"`
-		Id        *string `json:"id,omitempty"`
-
-		// MessageAuthorPubkey Who wrote the reported message. Capability `moderation.pages`.
-		MessageAuthorPubkey *string `json:"message_author_pubkey,omitempty"`
-		MessageContent      *string `json:"message_content"`
-		MessageId           *string `json:"message_id,omitempty"`
-		Reason              *string `json:"reason,omitempty"`
-		ReportedAt          *int64  `json:"reported_at,omitempty"`
-		ReporterPubkey      *string `json:"reporter_pubkey,omitempty"`
-		Status              *string `json:"status,omitempty"`
-	}
+	JSON200      *[]Report
 }
 
 // Status returns HTTPResponse.Status
@@ -31148,7 +33652,7 @@ type ReindexAdminSearchResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON202      *struct {
-		Status *ReindexAdminSearch202Status `json:"status,omitempty"`
+		Status ReindexAdminSearch202Status `json:"status"`
 	}
 }
 type ReindexAdminSearch202Status string
@@ -31172,19 +33676,7 @@ func (r ReindexAdminSearchResponse) StatusCode() int {
 type GetAdminSettingsBanlistResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		PublishBanlist *bool `json:"publish_banlist,omitempty"`
-		Sources        *[]struct {
-			AddedAt      *int64  `json:"added_at,omitempty"`
-			EntryCount   *int64  `json:"entry_count,omitempty"`
-			IssuerPubkey *string `json:"issuer_pubkey"`
-
-			// Name As in `GET /admin/banlist/sources`
-			Name   *string `json:"name"`
-			Policy *string `json:"policy,omitempty"`
-			Url    *string `json:"url,omitempty"`
-		} `json:"sources,omitempty"`
-	}
+	JSON200      *BanlistSettings
 }
 
 // Status returns HTTPResponse.Status
@@ -31227,20 +33719,8 @@ func (r UpdateAdminSettingsBanlistResponse) StatusCode() int {
 type ListAdminSettingsCertsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		CertAutoIssue *bool `json:"cert_auto_issue,omitempty"`
-
-		// CertIssuerUrls Issuer pubkey to base URL, for the issuers this hub can pull a portfolio from during admission. Sparse: trust does not require an address, and an issuer without one still has its pushed certs honoured.
-		CertIssuerUrls     *map[string]string                   `json:"cert_issuer_urls,omitempty"`
-		CertMinAgeDays     *int64                               `json:"cert_min_age_days,omitempty"`
-		CertOthers         *ListAdminSettingsCerts200CertOthers `json:"cert_others,omitempty"`
-		CertReplacesInvite *bool                                `json:"cert_replaces_invite,omitempty"`
-		CertTrustedIssuers *[]string                            `json:"cert_trusted_issuers,omitempty"`
-		CertTrustedTypes   *[]TrustedCertType                   `json:"cert_trusted_types,omitempty"`
-		CertValidityDays   *int64                               `json:"cert_validity_days,omitempty"`
-	}
+	JSON200      *CertSettings
 }
-type ListAdminSettingsCerts200CertOthers string
 
 // Status returns HTTPResponse.Status
 func (r ListAdminSettingsCertsResponse) Status() string {
@@ -31389,12 +33869,7 @@ func (r PutLockdownSettingsResponse) StatusCode() int {
 type GetAdminSettingsTagsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		// Emoji Optional emoji per tag, keyed by tag (`hub.tagemoji`).
-		Emoji *map[string]string `json:"emoji,omitempty"`
-		Nsfw  *bool              `json:"nsfw,omitempty"`
-		Tags  *[]string          `json:"tags,omitempty"`
-	}
+	JSON200      *HubSelfTags
 }
 
 // Status returns HTTPResponse.Status
@@ -31416,11 +33891,7 @@ func (r GetAdminSettingsTagsResponse) StatusCode() int {
 type UpdateAdminSettingsTagsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Emoji *map[string]string `json:"emoji,omitempty"`
-		Nsfw  *bool              `json:"nsfw,omitempty"`
-		Tags  *[]string          `json:"tags,omitempty"`
-	}
+	JSON200      *HubSelfTags
 }
 
 // Status returns HTTPResponse.Status
@@ -31464,12 +33935,7 @@ func (r ListStoredStickersResponse) StatusCode() int {
 type ListStickerBlocklistResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		BlockedBy *string `json:"blocked_by,omitempty"`
-		CreatedAt *int64  `json:"created_at,omitempty"`
-		Reason    *string `json:"reason"`
-		Sha256    *string `json:"sha256,omitempty"`
-	}
+	JSON200      *[]BlockedSticker
 }
 
 // Status returns HTTPResponse.Status
@@ -31512,24 +33978,7 @@ func (r UnblockStickerResponse) StatusCode() int {
 type GetStickerUsageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Copies *struct {
-			Bytes    *int64 `json:"bytes,omitempty"`
-			CapBytes *int64 `json:"cap_bytes,omitempty"`
-			Count    *int64 `json:"count,omitempty"`
-		} `json:"copies,omitempty"`
-
-		// Evictions Copies whose bytes were dropped for space and have not come back
-		Evictions *int64 `json:"evictions,omitempty"`
-		Packs     *struct {
-			Bytes    *int64 `json:"bytes,omitempty"`
-			CapBytes *int64 `json:"cap_bytes,omitempty"`
-			Count    *int64 `json:"count,omitempty"`
-		} `json:"packs,omitempty"`
-
-		// PacksWarning Packs are at or past `stickers_packs_warn_percent` of their cap
-		PacksWarning *bool `json:"packs_warning,omitempty"`
-	}
+	JSON200      *StickerUsage
 }
 
 // Status returns HTTPResponse.Status
@@ -31572,6 +34021,9 @@ func (r DeleteStoredStickerResponse) StatusCode() int {
 type GetAdminSurveyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *struct {
+		union json.RawMessage
+	}
 }
 
 // Status returns HTTPResponse.Status
@@ -31614,6 +34066,7 @@ func (r SetAdminSurveyResponse) StatusCode() int {
 type ListAdminSurveyResponsesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]SurveyResponse
 }
 
 // Status returns HTTPResponse.Status
@@ -31635,6 +34088,9 @@ func (r ListAdminSurveyResponsesResponse) StatusCode() int {
 type GetAdminSurveyResponseResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *struct {
+		union json.RawMessage
+	}
 }
 
 // Status returns HTTPResponse.Status
@@ -31656,17 +34112,7 @@ func (r GetAdminSurveyResponseResponse) StatusCode() int {
 type ListAdminWebhooksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ChannelId   string  `json:"channel_id"`
-		ChannelName *string `json:"channel_name"`
-		CreatedAt   int64   `json:"created_at"`
-		CreatedBy   string  `json:"created_by"`
-		DisplayName string  `json:"display_name"`
-		Id          string  `json:"id"`
-
-		// WebhookUrl Base URL only; the token is stored hashed and cannot be recovered. Regenerate to get a working URL.
-		WebhookUrl string `json:"webhook_url"`
-	}
+	JSON200      *[]Webhook
 }
 
 // Status returns HTTPResponse.Status
@@ -31688,13 +34134,7 @@ func (r ListAdminWebhooksResponse) StatusCode() int {
 type CreateAdminWebhookResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		DisplayName *string `json:"display_name,omitempty"`
-		Id          *string `json:"id,omitempty"`
-
-		// WebhookUrl Full URL including the secret token
-		WebhookUrl *string `json:"webhook_url,omitempty"`
-	}
+	JSON201      *WebhookSecretUrl
 }
 
 // Status returns HTTPResponse.Status
@@ -31737,11 +34177,7 @@ func (r DeleteAdminWebhookResponse) StatusCode() int {
 type RegenerateAdminWebhookResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		DisplayName string `json:"display_name"`
-		Id          string `json:"id"`
-		WebhookUrl  string `json:"webhook_url"`
-	}
+	JSON200      *WebhookSecretUrl
 }
 
 // Status returns HTTPResponse.Status
@@ -31915,6 +34351,7 @@ func (r CreateAllianceResponse) StatusCode() int {
 type JoinAllianceWithInviteResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *AllianceDetail
 }
 
 // Status returns HTTPResponse.Status
@@ -31979,6 +34416,7 @@ func (r DeclinePendingAllianceInviteResponse) StatusCode() int {
 type AcceptPendingAllianceInviteResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *AllianceDetail
 }
 
 // Status returns HTTPResponse.Status
@@ -32000,6 +34438,7 @@ func (r AcceptPendingAllianceInviteResponse) StatusCode() int {
 type GetAllianceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *AllianceDetail
 }
 
 // Status returns HTTPResponse.Status
@@ -32021,6 +34460,7 @@ func (r GetAllianceResponse) StatusCode() int {
 type ListAllianceChannelsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]AllianceSharedChannel
 }
 
 // Status returns HTTPResponse.Status
@@ -32363,6 +34803,7 @@ func (r DeleteAllianceChannelReplyReactionResponse) StatusCode() int {
 type InviteToAllianceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *AllianceInvite
 }
 
 // Status returns HTTPResponse.Status
@@ -32385,7 +34826,7 @@ type FederationJoinAllianceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
-		Voucher *string `json:"voucher,omitempty"`
+		Voucher string `json:"voucher"`
 	}
 }
 
@@ -32429,13 +34870,7 @@ func (r LeaveAllianceResponse) StatusCode() int {
 type ListAllianceManagersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AllianceId *string `json:"alliance_id,omitempty"`
-		GrantedAt  *int64  `json:"granted_at,omitempty"`
-		GrantedBy  *string `json:"granted_by,omitempty"`
-		RoleId     *string `json:"role_id,omitempty"`
-		RoleName   *string `json:"role_name,omitempty"`
-	}
+	JSON200      *[]AllianceManager
 }
 
 // Status returns HTTPResponse.Status
@@ -32499,16 +34934,7 @@ func (r SetAllianceManagerResponse) StatusCode() int {
 type ListAlliancePeopleResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		Avatar      *string `json:"avatar"`
-		DisplayName *string `json:"display_name"`
-
-		// MasterPubkey Master key, for DM routing
-		MasterPubkey string `json:"master_pubkey"`
-
-		// PublicKey Roster pubkey on the owning hub
-		PublicKey string `json:"public_key"`
-	}
+	JSON200      *[]AlliancePerson
 }
 
 // Status returns HTTPResponse.Status
@@ -32659,10 +35085,7 @@ func (r UpdateAllianceRoleResponse) StatusCode() int {
 type ListAllianceRoleHoldersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		DisplayName *string `json:"display_name"`
-		PublicKey   *string `json:"public_key,omitempty"`
-	}
+	JSON200      *[]AllianceRoleHolder
 }
 
 // Status returns HTTPResponse.Status
@@ -32747,14 +35170,7 @@ func (r GetAllianceUploadResponse) StatusCode() int {
 type CreateAllianceVoiceGrantResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		ChannelName *string `json:"channel_name,omitempty"`
-
-		// Grant Present verbatim as auth/verify's alliance_voice_grant
-		Grant          *map[string]interface{} `json:"grant,omitempty"`
-		OwnerHubPubkey *string                 `json:"owner_hub_pubkey,omitempty"`
-		OwnerHubUrl    *string                 `json:"owner_hub_url,omitempty"`
-	}
+	JSON200      *MintedVoiceGrant
 }
 
 // Status returns HTTPResponse.Status
@@ -32776,6 +35192,9 @@ func (r CreateAllianceVoiceGrantResponse) StatusCode() int {
 type GetApplicationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *struct {
+		union json.RawMessage
+	}
 }
 
 // Status returns HTTPResponse.Status
@@ -32818,15 +35237,8 @@ func (r SubmitApplicationResponse) StatusCode() int {
 type GetApplicationStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Reason *string `json:"reason,omitempty"`
-
-		// RetryAfter Unix seconds from which a rejected applicant may apply again.
-		RetryAfter *int64                       `json:"retry_after,omitempty"`
-		State      GetApplicationStatus200State `json:"state"`
-	}
+	JSON200      *ApplicationStatus
 }
-type GetApplicationStatus200State string
 
 // Status returns HTTPResponse.Status
 func (r GetApplicationStatusResponse) Status() string {
@@ -32847,22 +35259,7 @@ func (r GetApplicationStatusResponse) StatusCode() int {
 type ListAppsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AvatarUrl *string `json:"avatar_url,omitempty"`
-		Commands  *[]struct {
-			Description *string `json:"description,omitempty"`
-			Name        *string `json:"name,omitempty"`
-		} `json:"commands,omitempty"`
-		Description *string `json:"description,omitempty"`
-		Game        *struct {
-			Description  *string `json:"description,omitempty"`
-			EntryUrl     *string `json:"entry_url,omitempty"`
-			Name         *string `json:"name,omitempty"`
-			ThumbnailUrl *string `json:"thumbnail_url,omitempty"`
-		} `json:"game,omitempty"`
-		Name   *string `json:"name,omitempty"`
-		Pubkey *string `json:"pubkey,omitempty"`
-	}
+	JSON200      *[]AppListEntry
 }
 
 // Status returns HTTPResponse.Status
@@ -32953,19 +35350,7 @@ func (r VerifyAuthResponse) StatusCode() int {
 type ListBadgesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AcceptedAt *int64  `json:"accepted_at,omitempty"`
-		Id         *string `json:"id,omitempty"`
-
-		// IssuerName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
-		IssuerName   *string `json:"issuer_name"`
-		IssuerPubkey *string `json:"issuer_pubkey,omitempty"`
-		IssuerUrl    *string `json:"issuer_url,omitempty"`
-		Label        *string `json:"label,omitempty"`
-
-		// Payload Canonical badge payload signed by the issuing hub.
-		Payload *BadgePayload `json:"payload,omitempty"`
-	}
+	JSON200      *[]HeldBadge
 }
 
 // Status returns HTTPResponse.Status
@@ -33009,20 +35394,7 @@ func (r ListBadgeDefsResponse) StatusCode() int {
 type ListPendingBadgesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		CreatedAt *int64 `json:"created_at,omitempty"`
-
-		// FromHubName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
-		FromHubName   *string `json:"from_hub_name"`
-		FromHubPubkey *string `json:"from_hub_pubkey,omitempty"`
-		FromHubUrl    *string `json:"from_hub_url,omitempty"`
-		Id            *string `json:"id,omitempty"`
-		Label         *string `json:"label,omitempty"`
-		Note          *string `json:"note"`
-
-		// Payload Canonical badge payload signed by the issuing hub.
-		Payload *BadgePayload `json:"payload,omitempty"`
-	}
+	JSON200      *[]PendingBadge
 }
 
 // Status returns HTTPResponse.Status
@@ -33236,6 +35608,7 @@ func (r GetNewChallengeResponse) StatusCode() int {
 type VerifyChallengeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *ChallengeResult
 }
 
 // Status returns HTTPResponse.Status
@@ -33322,20 +35695,7 @@ func (r ReorderChannelsResponse) StatusCode() int {
 type ListUnreadChannelsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ChannelId *string `json:"channel_id,omitempty"`
-
-		// MentionCount Of the unread, those addressed to the caller (mentions
-		// and replies). Capability `notifications.inbox`.
-		MentionCount *int64 `json:"mention_count,omitempty"`
-
-		// Shown Whether the caller shows the channel (capability
-		// `channels.browse`). A hidden channel is reported so
-		// Browse channels can mark new activity, but adds
-		// nothing to the hub's total.
-		Shown       *bool  `json:"shown,omitempty"`
-		UnreadCount *int64 `json:"unread_count,omitempty"`
-	}
+	JSON200      *[]UnreadCount
 }
 
 // Status returns HTTPResponse.Status
@@ -33399,13 +35759,7 @@ func (r UpdateChannelResponse) StatusCode() int {
 type ListChannelBansResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		BannedAt  *int64  `json:"banned_at,omitempty"`
-		BannedBy  *string `json:"banned_by,omitempty"`
-		ChannelId *string `json:"channel_id,omitempty"`
-		Pubkey    *string `json:"pubkey,omitempty"`
-		Reason    *string `json:"reason"`
-	}
+	JSON200      *[]ChannelBan
 }
 
 // Status returns HTTPResponse.Status
@@ -33427,6 +35781,7 @@ func (r ListChannelBansResponse) StatusCode() int {
 type CreateChannelBanResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON201      *ChannelBan
 }
 
 // Status returns HTTPResponse.Status
@@ -33599,11 +35954,7 @@ func (r DeleteChannelMessageReactionResponse) StatusCode() int {
 type GetChannelMyPermissionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		ChannelId   *string   `json:"channel_id,omitempty"`
-		IsAdmin     *bool     `json:"is_admin,omitempty"`
-		Permissions *[]string `json:"permissions,omitempty"`
-	}
+	JSON200      *MyChannelPermissions
 }
 
 // Status returns HTTPResponse.Status
@@ -33625,33 +35976,7 @@ func (r GetChannelMyPermissionsResponse) StatusCode() int {
 type ListChannelPermissionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		// AllianceRoles For each alliance this channel is shared into: the base role "Alleati" (`builtin`) and the alliance's roles, each with the same fields as a role above plus `alliance_id` and `alliance_name`. Visitors from allied hubs get exactly what these grant, never `@everyone`'s.
-		AllianceRoles *[]struct {
-			AllianceId   *string   `json:"alliance_id,omitempty"`
-			AllianceName *string   `json:"alliance_name,omitempty"`
-			Builtin      *bool     `json:"builtin,omitempty"`
-			Effective    *[]string `json:"effective,omitempty"`
-			Inherited    *[]string `json:"inherited,omitempty"`
-			Overwrites   *struct {
-				Allow *[]string `json:"allow,omitempty"`
-				Deny  *[]string `json:"deny,omitempty"`
-			} `json:"overwrites,omitempty"`
-			RoleId   *string `json:"role_id,omitempty"`
-			RoleName *string `json:"role_name,omitempty"`
-		} `json:"alliance_roles,omitempty"`
-		ChannelId *string `json:"channel_id,omitempty"`
-		Roles     *[]struct {
-			Effective  *[]string `json:"effective,omitempty"`
-			Inherited  *[]string `json:"inherited,omitempty"`
-			Overwrites *struct {
-				Allow *[]string `json:"allow,omitempty"`
-				Deny  *[]string `json:"deny,omitempty"`
-			} `json:"overwrites,omitempty"`
-			RoleId   *string `json:"role_id,omitempty"`
-			RoleName *string `json:"role_name,omitempty"`
-		} `json:"roles,omitempty"`
-	}
+	JSON200      *ChannelPermissions
 }
 
 // Status returns HTTPResponse.Status
@@ -33694,6 +36019,7 @@ func (r DeleteChannelPermissionResponse) StatusCode() int {
 type SetChannelPermissionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *RolePermissions
 }
 
 // Status returns HTTPResponse.Status
@@ -33715,18 +36041,7 @@ func (r SetChannelPermissionResponse) StatusCode() int {
 type ListChannelPinsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		Message *struct {
-			Content    *string `json:"content,omitempty"`
-			CreatedAt  *int64  `json:"created_at,omitempty"`
-			Id         *string `json:"id,omitempty"`
-			Sender     *string `json:"sender,omitempty"`
-			SenderName *string `json:"sender_name"`
-		} `json:"message,omitempty"`
-		MessageId *string `json:"message_id,omitempty"`
-		PinnedAt  *int64  `json:"pinned_at,omitempty"`
-		PinnedBy  *string `json:"pinned_by,omitempty"`
-	}
+	JSON200      *[]PinnedMessage
 }
 
 // Status returns HTTPResponse.Status
@@ -33790,21 +36105,7 @@ func (r PinChannelMessageResponse) StatusCode() int {
 type ListChannelPollsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ChannelId     *string `json:"channel_id,omitempty"`
-		CreatedAt     *int64  `json:"created_at,omitempty"`
-		CreatorPubkey *string `json:"creator_pubkey,omitempty"`
-		EndsAt        *int64  `json:"ends_at"`
-		Id            *string `json:"id,omitempty"`
-		MaxChoices    *int64  `json:"max_choices,omitempty"`
-
-		// Options JSON-encoded array of {id, text}
-		Options  *string `json:"options,omitempty"`
-		Question *string `json:"question,omitempty"`
-
-		// Totals option_id → vote count
-		Totals *map[string]int `json:"totals,omitempty"`
-	}
+	JSON200      *[]PollListItem
 }
 
 // Status returns HTTPResponse.Status
@@ -33826,6 +36127,7 @@ func (r ListChannelPollsResponse) StatusCode() int {
 type CreateChannelPollResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON201      *Poll
 }
 
 // Status returns HTTPResponse.Status
@@ -33891,13 +36193,7 @@ func (r CreateChannelPostResponse) StatusCode() int {
 type SearchChannelPostsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		BodySnippet  *string `json:"body_snippet,omitempty"`
-		IsReply      *bool   `json:"is_reply,omitempty"`
-		PostId       *string `json:"post_id,omitempty"`
-		ReplyId      *string `json:"reply_id,omitempty"`
-		TitleSnippet *string `json:"title_snippet,omitempty"`
-	}
+	JSON200      *[]PostSearchHit
 }
 
 // Status returns HTTPResponse.Status
@@ -34238,12 +36534,7 @@ func (r DeleteChannelPostReplyReactionResponse) StatusCode() int {
 type RaiseChannelHandResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		ChannelId   *string `json:"channel_id,omitempty"`
-		Id          *string `json:"id,omitempty"`
-		Pubkey      *string `json:"pubkey,omitempty"`
-		RequestedAt *string `json:"requested_at,omitempty"`
-	}
+	JSON201      *RaisedHand
 }
 
 // Status returns HTTPResponse.Status
@@ -34286,6 +36577,7 @@ func (r LowerChannelHandResponse) StatusCode() int {
 type ListChannelRaiseHandsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]RaisedHand
 }
 
 // Status returns HTTPResponse.Status
@@ -34420,6 +36712,7 @@ func (r GrantChannelTalkResponse) StatusCode() int {
 type GetChannelTalkPowerResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *TalkPower
 }
 
 // Status returns HTTPResponse.Status
@@ -34547,12 +36840,7 @@ func (r VoiceKickResponse) StatusCode() int {
 type ListChannelVoiceMutesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ChannelId *string `json:"channel_id,omitempty"`
-		MutedAt   *string `json:"muted_at,omitempty"`
-		MutedBy   *string `json:"muted_by,omitempty"`
-		Pubkey    *string `json:"pubkey,omitempty"`
-	}
+	JSON200      *[]ChannelVoiceMute
 }
 
 // Status returns HTTPResponse.Status
@@ -34574,6 +36862,7 @@ func (r ListChannelVoiceMutesResponse) StatusCode() int {
 type CreateChannelVoiceMuteResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON201      *ChannelVoiceMute
 }
 
 // Status returns HTTPResponse.Status
@@ -34885,13 +37174,7 @@ func (r GetCachedCrestImageResponse) StatusCode() int {
 type ListEmojisResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		Id   *string `json:"id,omitempty"`
-		Name *string `json:"name,omitempty"`
-
-		// Url Path to /emojis/{id}/image
-		Url *string `json:"url,omitempty"`
-	}
+	JSON200      *[]Emoji
 }
 
 // Status returns HTTPResponse.Status
@@ -34934,27 +37217,8 @@ func (r GetEmojiImageResponse) StatusCode() int {
 type ListEventsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ChannelId     *string `json:"channel_id,omitempty"`
-		CreatedAt     *int64  `json:"created_at,omitempty"`
-		CreatorPubkey *string `json:"creator_pubkey,omitempty"`
-		Description   *string `json:"description,omitempty"`
-		EndsAt        *int64  `json:"ends_at"`
-		Id            *string `json:"id,omitempty"`
-		Location      *string `json:"location"`
-
-		// MyRsvp The caller's own RSVP; absent when they have none.
-		MyRsvp     *ListEvents200MyRsvp `json:"my_rsvp,omitempty"`
-		RsvpCounts *struct {
-			Going    *int64 `json:"going,omitempty"`
-			Maybe    *int64 `json:"maybe,omitempty"`
-			NotGoing *int64 `json:"not_going,omitempty"`
-		} `json:"rsvp_counts,omitempty"`
-		StartsAt *int64  `json:"starts_at,omitempty"`
-		Title    *string `json:"title,omitempty"`
-	}
+	JSON200      *[]EventDetail
 }
-type ListEvents200MyRsvp string
 
 // Status returns HTTPResponse.Status
 func (r ListEventsResponse) Status() string {
@@ -34975,6 +37239,7 @@ func (r ListEventsResponse) StatusCode() int {
 type CreateEventResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON201      *Event
 }
 
 // Status returns HTTPResponse.Status
@@ -35017,6 +37282,7 @@ func (r DeleteEventResponse) StatusCode() int {
 type GetEventResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *EventDetail
 }
 
 // Status returns HTTPResponse.Status
@@ -35038,6 +37304,7 @@ func (r GetEventResponse) StatusCode() int {
 type SetEventResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *Event
 }
 
 // Status returns HTTPResponse.Status
@@ -35059,15 +37326,7 @@ func (r SetEventResponse) StatusCode() int {
 type ListEventAssignmentsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AssignedBy      *string `json:"assigned_by,omitempty"`
-		CreatedAt       *int64  `json:"created_at,omitempty"`
-		TargetChannelId *string `json:"target_channel_id,omitempty"`
-		UserPubkey      *string `json:"user_pubkey,omitempty"`
-
-		// VoiceOnly Computed per row, not stored: the member lacks `read_messages` on the target, so a move would land them in voice-only presence. The client cannot see another member's permissions, so the hub resolves it.
-		VoiceOnly *bool `json:"voice_only,omitempty"`
-	}
+	JSON200      *[]EventMoveAssignment
 }
 
 // Status returns HTTPResponse.Status
@@ -35110,10 +37369,7 @@ func (r RsvpEventResponse) StatusCode() int {
 type ListEventRsvpsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		Status     *string `json:"status,omitempty"`
-		UserPubkey *string `json:"user_pubkey,omitempty"`
-	}
+	JSON200      *[]EventRsvp
 }
 
 // Status returns HTTPResponse.Status
@@ -35135,14 +37391,7 @@ func (r ListEventRsvpsResponse) StatusCode() int {
 type CreateEventSlotResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		Capacity  *int64    `json:"capacity"`
-		Claimants *[]string `json:"claimants,omitempty"`
-		Claimed   *int64    `json:"claimed,omitempty"`
-		Id        *string   `json:"id,omitempty"`
-		Name      *string   `json:"name,omitempty"`
-		Position  *int64    `json:"position,omitempty"`
-	}
+	JSON201      *EventSlot
 }
 
 // Status returns HTTPResponse.Status
@@ -35185,14 +37434,7 @@ func (r DeleteEventSlotResponse) StatusCode() int {
 type UpdateEventSlotResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Capacity  *int64    `json:"capacity"`
-		Claimants *[]string `json:"claimants,omitempty"`
-		Claimed   *int64    `json:"claimed,omitempty"`
-		Id        *string   `json:"id,omitempty"`
-		Name      *string   `json:"name,omitempty"`
-		Position  *int64    `json:"position,omitempty"`
-	}
+	JSON200      *EventSlot
 }
 
 // Status returns HTTPResponse.Status
@@ -35364,10 +37606,10 @@ type ListFederationBadgeRevocationsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *[]struct {
-		Id                 *string `json:"id,omitempty"`
-		Label              *string `json:"label,omitempty"`
-		RecipientHubPubkey *string `json:"recipient_hub_pubkey,omitempty"`
-		RevokedAt          *string `json:"revoked_at,omitempty"`
+		Id                 string `json:"id"`
+		Label              string `json:"label"`
+		RecipientHubPubkey string `json:"recipient_hub_pubkey"`
+		RevokedAt          string `json:"revoked_at"`
 	}
 }
 
@@ -35391,16 +37633,16 @@ type GetFederationBanlistResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
-		Payload *struct {
-			Entries *[]struct {
-				AddedAt      *int64  `json:"added_at,omitempty"`
-				MasterPubkey *string `json:"master_pubkey,omitempty"`
+		Payload struct {
+			Entries []struct {
+				AddedAt      int64   `json:"added_at"`
+				MasterPubkey string  `json:"master_pubkey"`
 				Reason       *string `json:"reason"`
-			} `json:"entries,omitempty"`
-			IssuedAt     *int64  `json:"issued_at,omitempty"`
-			IssuerPubkey *string `json:"issuer_pubkey,omitempty"`
-		} `json:"payload,omitempty"`
-		Signature *string `json:"signature,omitempty"`
+			} `json:"entries"`
+			IssuedAt     int64  `json:"issued_at"`
+			IssuerPubkey string `json:"issuer_pubkey"`
+		} `json:"payload"`
+		Signature string `json:"signature"`
 	}
 }
 
@@ -35414,6 +37656,31 @@ func (r GetFederationBanlistResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r GetFederationBanlistResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetFederationDeviceSeenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]struct {
+		DeviceId   string `json:"device_id"`
+		LastSeenAt int64  `json:"last_seen_at"`
+	}
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFederationDeviceSeenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFederationDeviceSeenResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -35614,17 +37881,7 @@ func (r DeleteFederationForumChannelReplyReactionResponse) StatusCode() int {
 type GetFederationListingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Description *string `json:"description"`
-		HubUrl      *string `json:"hub_url,omitempty"`
-		Listed      *bool   `json:"listed,omitempty"`
-
-		// MemberCountApprox Rounded down to the nearest 10
-		MemberCountApprox *int64    `json:"member_count_approx,omitempty"`
-		Name              *string   `json:"name,omitempty"`
-		PublicKey         *string   `json:"public_key,omitempty"`
-		Tags              *[]string `json:"tags,omitempty"`
-	}
+	JSON200      *HubListing
 }
 
 // Status returns HTTPResponse.Status
@@ -35667,6 +37924,7 @@ func (r FederationGetStickerResponse) StatusCode() int {
 type ListFriendsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]Friend
 }
 
 // Status returns HTTPResponse.Status
@@ -35709,6 +37967,7 @@ func (r CreateFriendResponse) StatusCode() int {
 type ListPendingFriendsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]Friend
 }
 
 // Status returns HTTPResponse.Status
@@ -35823,6 +38082,7 @@ func (r UpdateHubResponse) StatusCode() int {
 type ListHubIconsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]HubIcon
 }
 
 // Status returns HTTPResponse.Status
@@ -35844,6 +38104,7 @@ func (r ListHubIconsResponse) StatusCode() int {
 type CreateHubIconResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON201      *HubIcon
 }
 
 // Status returns HTTPResponse.Status
@@ -36036,16 +38297,7 @@ func (r ListHubMembersResponse) StatusCode() int {
 type ListHubPendingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		// BanEvasionMatch The banned identity whose last address this joiner arrived from, when that is why they wait. Approving clears it. Present on hubs advertising `admission.banevasion`.
-		BanEvasionMatch *string `json:"ban_evasion_match"`
-		DisplayName     *string `json:"display_name"`
-		FirstSeenAt     int64   `json:"first_seen_at"`
-
-		// HasApplication Whether they filled the join application.
-		HasApplication *bool  `json:"has_application,omitempty"`
-		PublicKey      string `json:"public_key"`
-	}
+	JSON200      *[]PendingUser
 }
 
 // Status returns HTTPResponse.Status
@@ -36109,6 +38361,7 @@ func (r RejectHubPendingResponse) StatusCode() int {
 type GetHubSettingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *HubSettings
 }
 
 // Status returns HTTPResponse.Status
@@ -36303,7 +38556,7 @@ type ListIdentityDmBlocksResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
-		Pubkeys *[]string `json:"pubkeys,omitempty"`
+		Pubkeys []string `json:"pubkeys"`
 	}
 }
 
@@ -36386,6 +38639,48 @@ func (r CompleteIdentityPairingResponse) StatusCode() int {
 	return 0
 }
 
+type DownloadIdentityPairingHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadIdentityPairingHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadIdentityPairingHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type UploadIdentityPairingHistoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadIdentityPairingHistoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadIdentityPairingHistoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type CreateIdentityPairingOfferResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -36410,6 +38705,7 @@ func (r CreateIdentityPairingOfferResponse) StatusCode() int {
 type GetIdentityPairingStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *PairingStatus
 }
 
 // Status returns HTTPResponse.Status
@@ -36453,6 +38749,7 @@ func (r ListIdentityCertsResponse) StatusCode() int {
 type GetIdentityDesignationResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *HomeHubList
 }
 
 // Status returns HTTPResponse.Status
@@ -36492,9 +38789,116 @@ func (r CreateIdentityDesignationResponse) StatusCode() int {
 	return 0
 }
 
+type GetIdentityDeviceKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DeviceKeys
+}
+
+// Status returns HTTPResponse.Status
+func (r GetIdentityDeviceKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetIdentityDeviceKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SetIdentityDeviceKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r SetIdentityDeviceKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetIdentityDeviceKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type SetIdentityDeviceIdlePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r SetIdentityDeviceIdlePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetIdentityDeviceIdlePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type RetireIdentityDeviceKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r RetireIdentityDeviceKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetireIdentityDeviceKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type MarkIdentityDeviceSeenResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r MarkIdentityDeviceSeenResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MarkIdentityDeviceSeenResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListIdentityDevicesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]SubkeyCert
 }
 
 // Status returns HTTPResponse.Status
@@ -36534,51 +38938,10 @@ func (r CreateIdentityDeviceResponse) StatusCode() int {
 	return 0
 }
 
-type GetIdentityDhKeyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r GetIdentityDhKeyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetIdentityDhKeyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type SetIdentityDhKeyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r SetIdentityDhKeyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SetIdentityDhKeyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type GetIdentityPrefsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *SignedPrefsBlob
 }
 
 // Status returns HTTPResponse.Status
@@ -36621,6 +38984,7 @@ func (r SetIdentityPrefsResponse) StatusCode() int {
 type ListIdentityRevocationsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]RevocationEntry
 }
 
 // Status returns HTTPResponse.Status
@@ -36676,6 +39040,28 @@ func (r GetInfoResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r GetInfoResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type ListInviteClientsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]InviteClient
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInviteClientsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInviteClientsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -36750,18 +39136,7 @@ func (r DeleteInviteResponse) StatusCode() int {
 type GetJoinInviteResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Code        *string `json:"code,omitempty"`
-		Description *string `json:"description"`
-		HubName     *string `json:"hub_name,omitempty"`
-
-		// Landing How the invite landing looks (hubs advertising `hub.landing`). Each field is omitted when unset.
-		Landing     *Landing `json:"landing,omitempty"`
-		MemberCount *int64   `json:"member_count,omitempty"`
-
-		// OnlineCount Connected members, not counting invisible ones.
-		OnlineCount *int64 `json:"online_count,omitempty"`
-	}
+	JSON200      *InvitePreview
 }
 
 // Status returns HTTPResponse.Status
@@ -36826,6 +39201,7 @@ func (r GetLobbyStatusResponse) StatusCode() int {
 type SubmitLobbyPowResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *LobbyPowResult
 }
 
 // Status returns HTTPResponse.Status
@@ -36847,6 +39223,7 @@ func (r SubmitLobbyPowResponse) StatusCode() int {
 type GetLobbyWelcomeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *LobbyWelcome
 }
 
 // Status returns HTTPResponse.Status
@@ -36999,7 +39376,7 @@ type SetMeAppSubscriptionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
-		Count *int64 `json:"count,omitempty"`
+		Count int64 `json:"count"`
 	}
 }
 
@@ -37093,22 +39470,8 @@ func (r GetMetricsResponse) StatusCode() int {
 type ListBanlistFlagsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		Id *string `json:"id,omitempty"`
-
-		// ListedAt When the source listed them
-		ListedAt        *int64  `json:"listed_at,omitempty"`
-		RaisedAt        *int64  `json:"raised_at,omitempty"`
-		Reason          *string `json:"reason"`
-		SourceHubPubkey *string `json:"source_hub_pubkey,omitempty"`
-
-		// SourceName The followed source's hub name, while it is followed and a sync has reached it. Capability `moderation.pages`.
-		SourceName    *string                    `json:"source_name"`
-		Status        *ListBanlistFlags200Status `json:"status,omitempty"`
-		SubjectPubkey *string                    `json:"subject_pubkey,omitempty"`
-	}
+	JSON200      *[]BanlistFlag
 }
-type ListBanlistFlags200Status string
 
 // Status returns HTTPResponse.Status
 func (r ListBanlistFlagsResponse) Status() string {
@@ -37150,6 +39513,7 @@ func (r DismissBanlistFlagResponse) StatusCode() int {
 type ListModerationBansResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]Ban
 }
 
 // Status returns HTTPResponse.Status
@@ -37171,15 +39535,7 @@ func (r ListModerationBansResponse) StatusCode() int {
 type CreateModerationBanResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		BannedBy  *string `json:"banned_by,omitempty"`
-		CreatedAt *int64  `json:"created_at,omitempty"`
-
-		// ExpiresAt Unix seconds; null for a permanent ban.
-		ExpiresAt       *int64  `json:"expires_at"`
-		Reason          *string `json:"reason"`
-		TargetPublicKey *string `json:"target_public_key,omitempty"`
-	}
+	JSON201      *Ban
 }
 
 // Status returns HTTPResponse.Status
@@ -37223,15 +39579,9 @@ type GetModerationHistoryResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
-		Entries *[]struct {
-			AddedAt         *int64                                `json:"added_at,omitempty"`
-			Policy          *GetModerationHistory200EntriesPolicy `json:"policy,omitempty"`
-			Reason          *string                               `json:"reason"`
-			SourceHubPubkey *string                               `json:"source_hub_pubkey,omitempty"`
-		} `json:"entries,omitempty"`
+		Entries []ModerationHistoryEntry `json:"entries"`
 	}
 }
-type GetModerationHistory200EntriesPolicy string
 
 // Status returns HTTPResponse.Status
 func (r GetModerationHistoryResponse) Status() string {
@@ -37273,6 +39623,7 @@ func (r KickUserResponse) StatusCode() int {
 type ListModerationMutesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]Mute
 }
 
 // Status returns HTTPResponse.Status
@@ -37294,6 +39645,7 @@ func (r ListModerationMutesResponse) StatusCode() int {
 type CreateModerationMuteResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON201      *Mute
 }
 
 // Status returns HTTPResponse.Status
@@ -37336,6 +39688,7 @@ func (r DeleteModerationMuteResponse) StatusCode() int {
 type TimeoutUserResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON201      *Mute
 }
 
 // Status returns HTTPResponse.Status
@@ -37357,6 +39710,7 @@ func (r TimeoutUserResponse) StatusCode() int {
 type ListModerationVoiceMutesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *[]VoiceMute
 }
 
 // Status returns HTTPResponse.Status
@@ -37378,6 +39732,7 @@ func (r ListModerationVoiceMutesResponse) StatusCode() int {
 type CreateModerationVoiceMuteResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON201      *VoiceMute
 }
 
 // Status returns HTTPResponse.Status
@@ -37420,34 +39775,8 @@ func (r DeleteModerationVoiceMuteResponse) StatusCode() int {
 type ListNotificationsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ChannelId   string `json:"channel_id"`
-		ChannelName string `json:"channel_name"`
-
-		// CreatedAt Unix milliseconds
-		CreatedAt int64 `json:"created_at"`
-
-		// Excerpt The first 200 characters of the message
-		Excerpt string `json:"excerpt"`
-		Id      string `json:"id"`
-
-		// Kind Why it is addressed to the caller; one per message,
-		// the most personal reason. `role` and `everyone` need
-		// the capability `mentions.roles`.
-		Kind      ListNotifications200Kind `json:"kind"`
-		MessageId string                   `json:"message_id"`
-		Read      bool                     `json:"read"`
-
-		// ReplyExcerpt The first 200 characters of the message this one answers; null when it is not a reply or that message is gone
-		ReplyExcerpt *string `json:"reply_excerpt"`
-
-		// RoleName For kind `role`, the name of the caller's role the message mentions, while the caller still holds it
-		RoleName   *string `json:"role_name"`
-		Sender     string  `json:"sender"`
-		SenderName *string `json:"sender_name"`
-	}
+	JSON200      *[]Notification
 }
-type ListNotifications200Kind string
 
 // Status returns HTTPResponse.Status
 func (r ListNotificationsResponse) Status() string {
@@ -37469,20 +39798,9 @@ type ListPermissionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *struct {
-		Permissions *[]struct {
-			// Category The section a roles screen shows it under: messages, voice, moderation, members, channels, events, hub, integrations, federation. Hubs advertising `permissions.categories`.
-			Category *string `json:"category,omitempty"`
-
-			// Group Dotted prefix, for grouping without re-splitting the id.
-			Group *string `json:"group,omitempty"`
-			Id    *string `json:"id,omitempty"`
-
-			// Scope `hub_and_channel` may also be set as a channel overwrite. Offering a `hub` entry there is a 400.
-			Scope *ListPermissions200PermissionsScope `json:"scope,omitempty"`
-		} `json:"permissions,omitempty"`
+		Permissions []PermissionCatalogueEntry `json:"permissions"`
 	}
 }
-type ListPermissions200PermissionsScope string
 
 // Status returns HTTPResponse.Status
 func (r ListPermissionsResponse) Status() string {
@@ -37524,22 +39842,7 @@ func (r DeletePollResponse) StatusCode() int {
 type GetPollResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		ChannelId     *string `json:"channel_id,omitempty"`
-		CreatedAt     *int64  `json:"created_at,omitempty"`
-		CreatorPubkey *string `json:"creator_pubkey,omitempty"`
-		EndsAt        *int64  `json:"ends_at"`
-		Id            *string `json:"id,omitempty"`
-		MaxChoices    *int64  `json:"max_choices,omitempty"`
-
-		// Options JSON-encoded array of {id, text}
-		Options  *string `json:"options,omitempty"`
-		Question *string `json:"question,omitempty"`
-
-		// Totals option_id → vote count
-		Totals   *map[string]int `json:"totals,omitempty"`
-		YourVote *[]string       `json:"your_vote"`
-	}
+	JSON200      *PollDetail
 }
 
 // Status returns HTTPResponse.Status
@@ -37582,14 +39885,7 @@ func (r VotePollResponse) StatusCode() int {
 type GetPreviewResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Description *string `json:"description"`
-
-		// ImageUrl The page's image as fetched and served by this hub (`/preview/image/{id}` under its public URL), so readers never contact the third-party host. Null when the page has no PNG/JPEG/GIF/WebP/AVIF image of at most 1 MB, or the hub has no public URL.
-		ImageUrl *string `json:"image_url"`
-		Title    *string `json:"title"`
-		Url      *string `json:"url,omitempty"`
-	}
+	JSON200      *LinkPreview
 }
 
 // Status returns HTTPResponse.Status
@@ -37632,6 +39928,7 @@ func (r GetPreviewImageResponse) StatusCode() int {
 type GetProfileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *PublicHubProfile
 }
 
 // Status returns HTTPResponse.Status
@@ -37740,14 +40037,7 @@ func (r GetPushVapidKeyResponse) StatusCode() int {
 type ListRecoveryContactsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Contacts *[]struct {
-			AddedAt *int64  `json:"added_at,omitempty"`
-			Pubkey  *string `json:"pubkey,omitempty"`
-		} `json:"contacts,omitempty"`
-		OwnerPubkey *string `json:"owner_pubkey,omitempty"`
-		Threshold   *int64  `json:"threshold,omitempty"`
-	}
+	JSON200      *RecoveryContacts
 }
 
 // Status returns HTTPResponse.Status
@@ -37811,14 +40101,7 @@ func (r DeleteRecoveryContactResponse) StatusCode() int {
 type ListRecoveryRequestsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AttestationCount *int64  `json:"attestation_count,omitempty"`
-		CreatedAt        *int64  `json:"created_at,omitempty"`
-		Id               *string `json:"id,omitempty"`
-		NewPubkey        *string `json:"new_pubkey,omitempty"`
-		Status           *string `json:"status,omitempty"`
-		Threshold        *int64  `json:"threshold,omitempty"`
-	}
+	JSON200      *[]MyRotationRequest
 }
 
 // Status returns HTTPResponse.Status
@@ -37840,15 +40123,7 @@ func (r ListRecoveryRequestsResponse) StatusCode() int {
 type ListRecoveryRequestsToAttestResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		AttestationCount *int64  `json:"attestation_count,omitempty"`
-		CreatedAt        *int64  `json:"created_at,omitempty"`
-		Id               *string `json:"id,omitempty"`
-		NewPubkey        *string `json:"new_pubkey,omitempty"`
-		OldPubkey        *string `json:"old_pubkey,omitempty"`
-		Reason           *string `json:"reason"`
-		Threshold        *int64  `json:"threshold,omitempty"`
-	}
+	JSON200      *[]RotationRequestToAttest
 }
 
 // Status returns HTTPResponse.Status
@@ -37870,16 +40145,8 @@ func (r ListRecoveryRequestsToAttestResponse) StatusCode() int {
 type RotateRecoveryKeyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		AttestationCount *int64                      `json:"attestation_count,omitempty"`
-		CreatedAt        *int64                      `json:"created_at,omitempty"`
-		Id               *string                     `json:"id,omitempty"`
-		NewPubkey        *string                     `json:"new_pubkey,omitempty"`
-		OldPubkey        *string                     `json:"old_pubkey,omitempty"`
-		Status           *RotateRecoveryKey201Status `json:"status,omitempty"`
-	}
+	JSON201      *RotationRequest
 }
-type RotateRecoveryKey201Status string
 
 // Status returns HTTPResponse.Status
 func (r RotateRecoveryKeyResponse) Status() string {
@@ -37900,18 +40167,8 @@ func (r RotateRecoveryKeyResponse) StatusCode() int {
 type GetRecoveryRotationRequestResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		AttestationCount *int64                               `json:"attestation_count,omitempty"`
-		HubPubkey        *string                              `json:"hub_pubkey,omitempty"`
-		Id               *string                              `json:"id,omitempty"`
-		NewPubkey        *string                              `json:"new_pubkey,omitempty"`
-		Nonce            *string                              `json:"nonce,omitempty"`
-		OldPubkey        *string                              `json:"old_pubkey,omitempty"`
-		Status           *GetRecoveryRotationRequest200Status `json:"status,omitempty"`
-		Threshold        *int64                               `json:"threshold,omitempty"`
-	}
+	JSON200      *RotationRequestBundle
 }
-type GetRecoveryRotationRequest200Status string
 
 // Status returns HTTPResponse.Status
 func (r GetRecoveryRotationRequestResponse) Status() string {
@@ -38171,15 +40428,7 @@ func (r ListRoleMembersResponse) StatusCode() int {
 type SearchResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		ChannelId      *string `json:"channel_id,omitempty"`
-		ChannelName    *string `json:"channel_name,omitempty"`
-		ContentPreview *string `json:"content_preview,omitempty"`
-		CreatedAt      *int64  `json:"created_at,omitempty"`
-		MessageId      *string `json:"message_id,omitempty"`
-		Sender         *string `json:"sender,omitempty"`
-		SenderName     *string `json:"sender_name"`
-	}
+	JSON200      *[]SearchResult
 }
 
 // Status returns HTTPResponse.Status
@@ -38201,17 +40450,7 @@ func (r SearchResponse) StatusCode() int {
 type ListSoundboardSoundsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]struct {
-		CreatedAt  *int64  `json:"created_at,omitempty"`
-		DurationMs *int64  `json:"duration_ms,omitempty"`
-		Emoji      *string `json:"emoji"`
-		Id         *string `json:"id,omitempty"`
-		Name       *string `json:"name,omitempty"`
-		SizeBytes  *int64  `json:"size_bytes,omitempty"`
-
-		// Uploader Pubkey of the member who uploaded it; empty for a clip the hub ships with
-		Uploader *string `json:"uploader,omitempty"`
-	}
+	JSON200      *[]SoundboardClip
 }
 
 // Status returns HTTPResponse.Status
@@ -38233,15 +40472,7 @@ func (r ListSoundboardSoundsResponse) StatusCode() int {
 type CreateSoundboardSoundResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *struct {
-		CreatedAt  *int64  `json:"created_at,omitempty"`
-		DurationMs *int64  `json:"duration_ms,omitempty"`
-		Emoji      *string `json:"emoji"`
-		Id         *string `json:"id,omitempty"`
-		Name       *string `json:"name,omitempty"`
-		SizeBytes  *int64  `json:"size_bytes,omitempty"`
-		Uploader   *string `json:"uploader,omitempty"`
-	}
+	JSON201      *SoundboardClip
 }
 
 // Status returns HTTPResponse.Status
@@ -38263,13 +40494,7 @@ func (r CreateSoundboardSoundResponse) StatusCode() int {
 type GetSoundboardSettingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		// MaxClipBytes Largest clip file, following max_clip_secs at 512 KB per 10 s
-		MaxClipBytes *int64 `json:"max_clip_bytes,omitempty"`
-
-		// MaxClipSecs Longest clip, in seconds; default 10
-		MaxClipSecs *int64 `json:"max_clip_secs,omitempty"`
-	}
+	JSON200      *SoundboardSettings
 }
 
 // Status returns HTTPResponse.Status
@@ -38291,10 +40516,7 @@ func (r GetSoundboardSettingsResponse) StatusCode() int {
 type UpdateSoundboardSettingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		MaxClipBytes *int64 `json:"max_clip_bytes,omitempty"`
-		MaxClipSecs  *int64 `json:"max_clip_secs,omitempty"`
-	}
+	JSON200      *SoundboardSettings
 }
 
 // Status returns HTTPResponse.Status
@@ -38337,15 +40559,7 @@ func (r DeleteSoundboardSoundResponse) StatusCode() int {
 type UpdateSoundboardSoundResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		CreatedAt  *int64  `json:"created_at,omitempty"`
-		DurationMs *int64  `json:"duration_ms,omitempty"`
-		Emoji      *string `json:"emoji"`
-		Id         *string `json:"id,omitempty"`
-		Name       *string `json:"name,omitempty"`
-		SizeBytes  *int64  `json:"size_bytes,omitempty"`
-		Uploader   *string `json:"uploader,omitempty"`
-	}
+	JSON200      *SoundboardClip
 }
 
 // Status returns HTTPResponse.Status
@@ -38605,6 +40819,9 @@ func (r GetStickerResponse) StatusCode() int {
 type GetSurveyCurrentResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *struct {
+		union json.RawMessage
+	}
 }
 
 // Status returns HTTPResponse.Status
@@ -38626,6 +40843,7 @@ func (r GetSurveyCurrentResponse) StatusCode() int {
 type SubmitSurveyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *SurveySubmitResult
 }
 
 // Status returns HTTPResponse.Status
@@ -38754,21 +40972,8 @@ func (r ListUsersResponse) StatusCode() int {
 type ExplainUserPermissionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Allowed    *bool   `json:"allowed,omitempty"`
-		ChannelId  *string `json:"channel_id"`
-		IsOwner    *bool   `json:"is_owner,omitempty"`
-		Permission *string `json:"permission,omitempty"`
-		PublicKey  *string `json:"public_key,omitempty"`
-		Sources    *[]struct {
-			ChannelId *string                               `json:"channel_id"`
-			Kind      *ExplainUserPermissions200SourcesKind `json:"kind,omitempty"`
-			RoleId    *string                               `json:"role_id,omitempty"`
-			RoleName  *string                               `json:"role_name,omitempty"`
-		} `json:"sources,omitempty"`
-	}
+	JSON200      *PermissionExplanation
 }
-type ExplainUserPermissions200SourcesKind string
 
 // Status returns HTTPResponse.Status
 func (r ExplainUserPermissionsResponse) Status() string {
@@ -38789,53 +40994,8 @@ func (r ExplainUserPermissionsResponse) StatusCode() int {
 type GetUserProfileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *struct {
-		Avatar *string `json:"avatar"`
-
-		// Badges The member's active catalogue badges on this hub (an award whose certificate is neither revoked nor expired, of a badge an admin has not hidden), oldest award first. Behind the `badges.earned` capability; an older hub listed hub-to-hub badges here, which never matched a member.
-		Badges *[]struct {
-			// Hidden Only present, and true, on the holder's own read of a badge they hid from others. Everyone else's read omits hidden badges. Behind the `badges.hide` capability.
-			Hidden *bool `json:"hidden,omitempty"`
-
-			// Icon The badge's icon, when it has one.
-			Icon *string `json:"icon,omitempty"`
-
-			// Id The catalogue badge id (`GET /badges/defs`), stable across levels: the id `PATCH /me` `hidden_badges` names.
-			Id *string `json:"id,omitempty"`
-
-			// Label The name of the level held, else the badge's name.
-			Label *string `json:"label,omitempty"`
-
-			// ProgramPubkey The program that owns the badge, when a program made it.
-			ProgramPubkey *string `json:"program_pubkey,omitempty"`
-		} `json:"badges,omitempty"`
-
-		// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
-		Crest       *WornCrest `json:"crest,omitempty"`
-		DisplayName *string    `json:"display_name"`
-
-		// Exit How the membership ended. Present only for a former member, and only to a caller who may kick or ban.
-		Exit *struct {
-			At   *int64                     `json:"at,omitempty"`
-			By   *string                    `json:"by"`
-			Kind *GetUserProfile200ExitKind `json:"kind,omitempty"`
-
-			// Reason The ban reason, while the ban stands
-			Reason *string `json:"reason"`
-		} `json:"exit,omitempty"`
-
-		// FormerMember Left, kicked or banned. Every field but the name is then empty. Behind the `members.former` capability.
-		FormerMember *bool   `json:"former_member,omitempty"`
-		JoinedAt     *int64  `json:"joined_at,omitempty"`
-		PublicKey    *string `json:"public_key,omitempty"`
-		Roles        *[]struct {
-			Color *string `json:"color"`
-			Id    *string `json:"id,omitempty"`
-			Name  *string `json:"name,omitempty"`
-		} `json:"roles,omitempty"`
-	}
+	JSON200      *UserProfile
 }
-type GetUserProfile200ExitKind string
 
 // Status returns HTTPResponse.Status
 func (r GetUserProfileResponse) Status() string {
@@ -38941,6 +41101,7 @@ func (r LeaveVoiceResponse) StatusCode() int {
 type ListVoiceParticipantsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *map[string][]VoiceParticipant
 }
 
 // Status returns HTTPResponse.Status
@@ -38964,7 +41125,7 @@ type ExecuteWebhookResponse struct {
 	HTTPResponse *http.Response
 	JSON200      *struct {
 		// Id Created message ID
-		Id *string `json:"id,omitempty"`
+		Id string `json:"id"`
 	}
 }
 
@@ -39544,6 +41705,75 @@ func (c *ClientWithResponses) RenameAdminEmojiWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseRenameAdminEmojiResponse(rsp)
+}
+
+// ListInviteClientsAdminWithResponse request returning *ListInviteClientsAdminResponse
+func (c *ClientWithResponses) ListInviteClientsAdminWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInviteClientsAdminResponse, error) {
+	rsp, err := c.ListInviteClientsAdmin(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInviteClientsAdminResponse(rsp)
+}
+
+// CreateInviteClientWithBodyWithResponse request with arbitrary body returning *CreateInviteClientResponse
+func (c *ClientWithResponses) CreateInviteClientWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInviteClientResponse, error) {
+	rsp, err := c.CreateInviteClientWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInviteClientResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateInviteClientWithResponse(ctx context.Context, body CreateInviteClientJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInviteClientResponse, error) {
+	rsp, err := c.CreateInviteClient(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInviteClientResponse(rsp)
+}
+
+// ReorderInviteClientsWithBodyWithResponse request with arbitrary body returning *ReorderInviteClientsResponse
+func (c *ClientWithResponses) ReorderInviteClientsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReorderInviteClientsResponse, error) {
+	rsp, err := c.ReorderInviteClientsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReorderInviteClientsResponse(rsp)
+}
+
+func (c *ClientWithResponses) ReorderInviteClientsWithResponse(ctx context.Context, body ReorderInviteClientsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReorderInviteClientsResponse, error) {
+	rsp, err := c.ReorderInviteClients(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReorderInviteClientsResponse(rsp)
+}
+
+// DeleteInviteClientWithResponse request returning *DeleteInviteClientResponse
+func (c *ClientWithResponses) DeleteInviteClientWithResponse(ctx context.Context, id string, reqEditors ...RequestEditorFn) (*DeleteInviteClientResponse, error) {
+	rsp, err := c.DeleteInviteClient(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteInviteClientResponse(rsp)
+}
+
+// UpdateInviteClientWithBodyWithResponse request with arbitrary body returning *UpdateInviteClientResponse
+func (c *ClientWithResponses) UpdateInviteClientWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateInviteClientResponse, error) {
+	rsp, err := c.UpdateInviteClientWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateInviteClientResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdateInviteClientWithResponse(ctx context.Context, id string, body UpdateInviteClientJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateInviteClientResponse, error) {
+	rsp, err := c.UpdateInviteClient(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateInviteClientResponse(rsp)
 }
 
 // ListAdminOutgoingWebhooksWithResponse request returning *ListAdminOutgoingWebhooksResponse
@@ -40263,8 +42493,8 @@ func (c *ClientWithResponses) DeleteAllianceChannelPostWithResponse(ctx context.
 }
 
 // GetAllianceChannelPostWithResponse request returning *GetAllianceChannelPostResponse
-func (c *ClientWithResponses) GetAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*GetAllianceChannelPostResponse, error) {
-	rsp, err := c.GetAllianceChannelPost(ctx, allianceId, channelId, postId, reqEditors...)
+func (c *ClientWithResponses) GetAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams, reqEditors ...RequestEditorFn) (*GetAllianceChannelPostResponse, error) {
+	rsp, err := c.GetAllianceChannelPost(ctx, allianceId, channelId, postId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -41887,6 +44117,15 @@ func (c *ClientWithResponses) GetFederationBanlistWithResponse(ctx context.Conte
 	return ParseGetFederationBanlistResponse(rsp)
 }
 
+// GetFederationDeviceSeenWithResponse request returning *GetFederationDeviceSeenResponse
+func (c *ClientWithResponses) GetFederationDeviceSeenWithResponse(ctx context.Context, master string, reqEditors ...RequestEditorFn) (*GetFederationDeviceSeenResponse, error) {
+	rsp, err := c.GetFederationDeviceSeen(ctx, master, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFederationDeviceSeenResponse(rsp)
+}
+
 // CreateFederationDmWithBodyWithResponse request with arbitrary body returning *CreateFederationDmResponse
 func (c *ClientWithResponses) CreateFederationDmWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationDmResponse, error) {
 	rsp, err := c.CreateFederationDmWithBody(ctx, contentType, body, reqEditors...)
@@ -42419,6 +44658,24 @@ func (c *ClientWithResponses) CompleteIdentityPairingWithResponse(ctx context.Co
 	return ParseCompleteIdentityPairingResponse(rsp)
 }
 
+// DownloadIdentityPairingHistoryWithResponse request returning *DownloadIdentityPairingHistoryResponse
+func (c *ClientWithResponses) DownloadIdentityPairingHistoryWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*DownloadIdentityPairingHistoryResponse, error) {
+	rsp, err := c.DownloadIdentityPairingHistory(ctx, token, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadIdentityPairingHistoryResponse(rsp)
+}
+
+// UploadIdentityPairingHistoryWithBodyWithResponse request with arbitrary body returning *UploadIdentityPairingHistoryResponse
+func (c *ClientWithResponses) UploadIdentityPairingHistoryWithBodyWithResponse(ctx context.Context, token string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadIdentityPairingHistoryResponse, error) {
+	rsp, err := c.UploadIdentityPairingHistoryWithBody(ctx, token, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadIdentityPairingHistoryResponse(rsp)
+}
+
 // CreateIdentityPairingOfferWithBodyWithResponse request with arbitrary body returning *CreateIdentityPairingOfferResponse
 func (c *ClientWithResponses) CreateIdentityPairingOfferWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIdentityPairingOfferResponse, error) {
 	rsp, err := c.CreateIdentityPairingOfferWithBody(ctx, contentType, body, reqEditors...)
@@ -42480,6 +44737,75 @@ func (c *ClientWithResponses) CreateIdentityDesignationWithResponse(ctx context.
 	return ParseCreateIdentityDesignationResponse(rsp)
 }
 
+// GetIdentityDeviceKeysWithResponse request returning *GetIdentityDeviceKeysResponse
+func (c *ClientWithResponses) GetIdentityDeviceKeysWithResponse(ctx context.Context, pubkey string, params *GetIdentityDeviceKeysParams, reqEditors ...RequestEditorFn) (*GetIdentityDeviceKeysResponse, error) {
+	rsp, err := c.GetIdentityDeviceKeys(ctx, pubkey, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetIdentityDeviceKeysResponse(rsp)
+}
+
+// SetIdentityDeviceKeyWithBodyWithResponse request with arbitrary body returning *SetIdentityDeviceKeyResponse
+func (c *ClientWithResponses) SetIdentityDeviceKeyWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetIdentityDeviceKeyResponse, error) {
+	rsp, err := c.SetIdentityDeviceKeyWithBody(ctx, pubkey, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetIdentityDeviceKeyResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetIdentityDeviceKeyWithResponse(ctx context.Context, pubkey string, body SetIdentityDeviceKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetIdentityDeviceKeyResponse, error) {
+	rsp, err := c.SetIdentityDeviceKey(ctx, pubkey, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetIdentityDeviceKeyResponse(rsp)
+}
+
+// SetIdentityDeviceIdlePolicyWithBodyWithResponse request with arbitrary body returning *SetIdentityDeviceIdlePolicyResponse
+func (c *ClientWithResponses) SetIdentityDeviceIdlePolicyWithBodyWithResponse(ctx context.Context, pubkey string, deviceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetIdentityDeviceIdlePolicyResponse, error) {
+	rsp, err := c.SetIdentityDeviceIdlePolicyWithBody(ctx, pubkey, deviceId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetIdentityDeviceIdlePolicyResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetIdentityDeviceIdlePolicyWithResponse(ctx context.Context, pubkey string, deviceId string, body SetIdentityDeviceIdlePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetIdentityDeviceIdlePolicyResponse, error) {
+	rsp, err := c.SetIdentityDeviceIdlePolicy(ctx, pubkey, deviceId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetIdentityDeviceIdlePolicyResponse(rsp)
+}
+
+// RetireIdentityDeviceKeyWithBodyWithResponse request with arbitrary body returning *RetireIdentityDeviceKeyResponse
+func (c *ClientWithResponses) RetireIdentityDeviceKeyWithBodyWithResponse(ctx context.Context, pubkey string, deviceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetireIdentityDeviceKeyResponse, error) {
+	rsp, err := c.RetireIdentityDeviceKeyWithBody(ctx, pubkey, deviceId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetireIdentityDeviceKeyResponse(rsp)
+}
+
+func (c *ClientWithResponses) RetireIdentityDeviceKeyWithResponse(ctx context.Context, pubkey string, deviceId string, body RetireIdentityDeviceKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*RetireIdentityDeviceKeyResponse, error) {
+	rsp, err := c.RetireIdentityDeviceKey(ctx, pubkey, deviceId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetireIdentityDeviceKeyResponse(rsp)
+}
+
+// MarkIdentityDeviceSeenWithResponse request returning *MarkIdentityDeviceSeenResponse
+func (c *ClientWithResponses) MarkIdentityDeviceSeenWithResponse(ctx context.Context, pubkey string, deviceId string, reqEditors ...RequestEditorFn) (*MarkIdentityDeviceSeenResponse, error) {
+	rsp, err := c.MarkIdentityDeviceSeen(ctx, pubkey, deviceId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMarkIdentityDeviceSeenResponse(rsp)
+}
+
 // ListIdentityDevicesWithResponse request returning *ListIdentityDevicesResponse
 func (c *ClientWithResponses) ListIdentityDevicesWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*ListIdentityDevicesResponse, error) {
 	rsp, err := c.ListIdentityDevices(ctx, pubkey, reqEditors...)
@@ -42504,32 +44830,6 @@ func (c *ClientWithResponses) CreateIdentityDeviceWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseCreateIdentityDeviceResponse(rsp)
-}
-
-// GetIdentityDhKeyWithResponse request returning *GetIdentityDhKeyResponse
-func (c *ClientWithResponses) GetIdentityDhKeyWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetIdentityDhKeyResponse, error) {
-	rsp, err := c.GetIdentityDhKey(ctx, pubkey, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetIdentityDhKeyResponse(rsp)
-}
-
-// SetIdentityDhKeyWithBodyWithResponse request with arbitrary body returning *SetIdentityDhKeyResponse
-func (c *ClientWithResponses) SetIdentityDhKeyWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetIdentityDhKeyResponse, error) {
-	rsp, err := c.SetIdentityDhKeyWithBody(ctx, pubkey, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetIdentityDhKeyResponse(rsp)
-}
-
-func (c *ClientWithResponses) SetIdentityDhKeyWithResponse(ctx context.Context, pubkey string, body SetIdentityDhKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetIdentityDhKeyResponse, error) {
-	rsp, err := c.SetIdentityDhKey(ctx, pubkey, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetIdentityDhKeyResponse(rsp)
 }
 
 // GetIdentityPrefsWithResponse request returning *GetIdentityPrefsResponse
@@ -42591,6 +44891,15 @@ func (c *ClientWithResponses) GetInfoWithResponse(ctx context.Context, reqEditor
 		return nil, err
 	}
 	return ParseGetInfoResponse(rsp)
+}
+
+// ListInviteClientsWithResponse request returning *ListInviteClientsResponse
+func (c *ClientWithResponses) ListInviteClientsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInviteClientsResponse, error) {
+	rsp, err := c.ListInviteClients(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInviteClientsResponse(rsp)
 }
 
 // ListInvitesWithResponse request returning *ListInvitesResponse
@@ -43768,6 +46077,18 @@ func ParseGetAdminApplicationResponse(rsp *http.Response) (*GetAdminApplicationR
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			union json.RawMessage
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -43798,6 +46119,18 @@ func ParseGetAdminApplicationResponseResponse(rsp *http.Response) (*GetAdminAppl
 	response := &GetAdminApplicationResponseResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			union json.RawMessage
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -43896,18 +46229,7 @@ func ParseListAdminAuditLogResponse(rsp *http.Response) (*ListAdminAuditLogRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ActorPubkey *string `json:"actor_pubkey"`
-			At          *int64  `json:"at,omitempty"`
-			ChannelId   *string `json:"channel_id"`
-			EventType   *string `json:"event_type,omitempty"`
-
-			// OriginHubPubkey Present on an entry by a visitor from an allied hub: the hub they acted from.
-			OriginHubPubkey *string                 `json:"origin_hub_pubkey,omitempty"`
-			Payload         *map[string]interface{} `json:"payload,omitempty"`
-			Seq             *int64                  `json:"seq,omitempty"`
-			TargetPubkey    *string                 `json:"target_pubkey"`
-		}
+		var dest []AuditLogEntry
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44017,11 +46339,7 @@ func ParseListBadgeAwardsResponse(rsp *http.Response) (*ListBadgeAwardsResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AwardedAt     int64  `json:"awarded_at"`
-			Level         int    `json:"level"`
-			SubjectPubkey string `json:"subject_pubkey"`
-		}
+		var dest []BadgeAward
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44077,6 +46395,16 @@ func ParseListAdminIssuedBadgesResponse(rsp *http.Response) (*ListAdminIssuedBad
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []IssuedBadge
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -44095,17 +46423,7 @@ func ParseIssueAdminBadgeResponse(rsp *http.Response) (*IssueAdminBadgeResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			ExpiresAt *string `json:"expires_at"`
-			Id        *string `json:"id,omitempty"`
-			IssuedAt  *string `json:"issued_at,omitempty"`
-			Label     *string `json:"label,omitempty"`
-
-			// Payload Canonical badge payload signed by the issuing hub.
-			Payload            *BadgePayload `json:"payload,omitempty"`
-			RecipientHubPubkey *string       `json:"recipient_hub_pubkey,omitempty"`
-			RecipientHubUrl    *string       `json:"recipient_hub_url,omitempty"`
-		}
+		var dest IssuedBadge
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44147,13 +46465,7 @@ func ParseListAdminBanlistEntriesResponse(rsp *http.Response) (*ListAdminBanlist
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AddedAt            *int64  `json:"added_at,omitempty"`
-			Reason             *string `json:"reason"`
-			SourceHubPubkey    *string `json:"source_hub_pubkey,omitempty"`
-			SyncedAt           *int64  `json:"synced_at,omitempty"`
-			TargetMasterPubkey *string `json:"target_master_pubkey,omitempty"`
-		}
+		var dest []FederatedBan
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44179,12 +46491,7 @@ func ParseListAdminBanlistOverridesResponse(rsp *http.Response) (*ListAdminBanli
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			CreatedAt    *int64                                    `json:"created_at,omitempty"`
-			OverrideType *ListAdminBanlistOverrides200OverrideType `json:"override_type,omitempty"`
-			Reason       *string                                   `json:"reason"`
-			TargetPubkey *string                                   `json:"target_pubkey,omitempty"`
-		}
+		var dest []BanlistOverride
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44210,12 +46517,7 @@ func ParseCreateAdminBanlistOverrideResponse(rsp *http.Response) (*CreateAdminBa
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			CreatedAt    *int64  `json:"created_at,omitempty"`
-			OverrideType *string `json:"override_type,omitempty"`
-			Reason       *string `json:"reason"`
-			TargetPubkey *string `json:"target_pubkey,omitempty"`
-		}
+		var dest BanlistOverride
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44273,18 +46575,7 @@ func ParseListAdminBanlistSourcesResponse(rsp *http.Response) (*ListAdminBanlist
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AddedAt *int64 `json:"added_at,omitempty"`
-
-			// EntryCount Entries this source's last sync left. Capability `moderation.pages`.
-			EntryCount   *int64  `json:"entry_count,omitempty"`
-			IssuerPubkey *string `json:"issuer_pubkey"`
-
-			// Name The source hub's name from its `/info`, refreshed on each sync; null until a sync has reached it. Capability `moderation.pages`.
-			Name   *string                           `json:"name"`
-			Policy *ListAdminBanlistSources200Policy `json:"policy,omitempty"`
-			Url    *string                           `json:"url,omitempty"`
-		}
+		var dest []BanlistSource
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44326,12 +46617,7 @@ func ParseCreateAdminBanlistSourceResponse(rsp *http.Response) (*CreateAdminBanl
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			AddedAt      *int64  `json:"added_at,omitempty"`
-			IssuerPubkey *string `json:"issuer_pubkey"`
-			Policy       *string `json:"policy,omitempty"`
-			Url          *string `json:"url,omitempty"`
-		}
+		var dest BanlistSource
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44399,19 +46685,7 @@ func ParseListAdminCertsResponse(rsp *http.Response) (*ListAdminCertsResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ExpiresAt   *int64  `json:"expires_at,omitempty"`
-			Id          *string `json:"id,omitempty"`
-			IssuedAt    *int64  `json:"issued_at,omitempty"`
-			MemberSince *int64  `json:"member_since,omitempty"`
-
-			// Payload Canonical certification payload signed by the issuing hub.
-			Payload       *CertPayload               `json:"payload,omitempty"`
-			PowLevel      *int64                     `json:"pow_level"`
-			RevokedAt     *int64                     `json:"revoked_at"`
-			Standing      *ListAdminCerts200Standing `json:"standing,omitempty"`
-			SubjectPubkey *string                    `json:"subject_pubkey,omitempty"`
-		}
+		var dest []CertIssuance
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44581,6 +46855,16 @@ func ParseSignAdminDirectoryListingResponse(rsp *http.Response) (*SignAdminDirec
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DirectorySignature
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -44632,6 +46916,126 @@ func ParseRenameAdminEmojiResponse(rsp *http.Response) (*RenameAdminEmojiRespons
 	return response, nil
 }
 
+// ParseListInviteClientsAdminResponse parses an HTTP response from a ListInviteClientsAdminWithResponse call
+func ParseListInviteClientsAdminResponse(rsp *http.Response) (*ListInviteClientsAdminResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInviteClientsAdminResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []InviteClient
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateInviteClientResponse parses an HTTP response from a CreateInviteClientWithResponse call
+func ParseCreateInviteClientResponse(rsp *http.Response) (*CreateInviteClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateInviteClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest InviteClient
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReorderInviteClientsResponse parses an HTTP response from a ReorderInviteClientsWithResponse call
+func ParseReorderInviteClientsResponse(rsp *http.Response) (*ReorderInviteClientsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReorderInviteClientsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []InviteClient
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteInviteClientResponse parses an HTTP response from a DeleteInviteClientWithResponse call
+func ParseDeleteInviteClientResponse(rsp *http.Response) (*DeleteInviteClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteInviteClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseUpdateInviteClientResponse parses an HTTP response from a UpdateInviteClientWithResponse call
+func ParseUpdateInviteClientResponse(rsp *http.Response) (*UpdateInviteClientResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateInviteClientResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InviteClient
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListAdminOutgoingWebhooksResponse parses an HTTP response from a ListAdminOutgoingWebhooksWithResponse call
 func ParseListAdminOutgoingWebhooksResponse(rsp *http.Response) (*ListAdminOutgoingWebhooksResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44647,18 +47051,7 @@ func ParseListAdminOutgoingWebhooksResponse(rsp *http.Response) (*ListAdminOutgo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			Active            *bool   `json:"active,omitempty"`
-			CreatedAt         *int64  `json:"created_at,omitempty"`
-			CreatedByPubkey   *string `json:"created_by_pubkey,omitempty"`
-			DisplayName       *string `json:"display_name"`
-			FailureCount      *int64  `json:"failure_count,omitempty"`
-			Id                *string `json:"id,omitempty"`
-			LastDeliveryAt    *int64  `json:"last_delivery_at"`
-			LastFailureAt     *int64  `json:"last_failure_at"`
-			SubscriptionCount *int64  `json:"subscription_count,omitempty"`
-			Url               *string `json:"url,omitempty"`
-		}
+		var dest []OutgoingWebhook
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44684,14 +47077,7 @@ func ParseCreateAdminOutgoingWebhookResponse(rsp *http.Response) (*CreateAdminOu
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			DisplayName *string `json:"display_name"`
-			Id          *string `json:"id,omitempty"`
-
-			// Secret Shown once. Never persisted or returned again.
-			Secret *string `json:"secret,omitempty"`
-			Url    *string `json:"url,omitempty"`
-		}
+		var dest CreatedOutgoingWebhook
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44749,17 +47135,7 @@ func ParseListAdminOutgoingWebhookDeliveriesResponse(rsp *http.Response) (*ListA
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AttemptNumber *int64  `json:"attempt_number,omitempty"`
-			AttemptedAt   *int64  `json:"attempted_at,omitempty"`
-			ErrorMsg      *string `json:"error_msg"`
-			EventSeq      *int64  `json:"event_seq"`
-			EventType     *string `json:"event_type,omitempty"`
-			Id            *string `json:"id,omitempty"`
-			StatusCode    *int64  `json:"status_code"`
-			Success       *bool   `json:"success,omitempty"`
-			WebhookId     *string `json:"webhook_id,omitempty"`
-		}
+		var dest []WebhookDelivery
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44803,7 +47179,7 @@ func ParseRotateAdminOutgoingWebhookSecretResponse(rsp *http.Response) (*RotateA
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
 			// Secret Shown once. Never persisted or returned again.
-			Secret *string `json:"secret,omitempty"`
+			Secret string `json:"secret"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -44830,10 +47206,7 @@ func ParseListAdminOutgoingWebhookSubscriptionsResponse(rsp *http.Response) (*Li
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			Channels *[]string `json:"channels"`
-			Event    *string   `json:"event,omitempty"`
-		}
+		var dest []WebhookSubscriptionDto
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44860,7 +47233,7 @@ func ParseSetAdminOutgoingWebhookSubscriptionsResponse(rsp *http.Response) (*Set
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Count *int64 `json:"count,omitempty"`
+			Count int64 `json:"count"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -44887,18 +47260,7 @@ func ParseListAdminRecoveryPendingResponse(rsp *http.Response) (*ListAdminRecove
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AttestationCount *int64  `json:"attestation_count,omitempty"`
-			CreatedAt        *int64  `json:"created_at,omitempty"`
-			Id               *string `json:"id,omitempty"`
-			NewPubkey        *string `json:"new_pubkey,omitempty"`
-			OldPubkey        *string `json:"old_pubkey,omitempty"`
-			Reason           *string `json:"reason"`
-			Status           *string `json:"status,omitempty"`
-
-			// Threshold Attestations the old key's recovery contacts must give, the number `attestation_count` is measured against; 0 when the old key has no recovery settings. Capability `settings.readback`.
-			Threshold *int64 `json:"threshold,omitempty"`
-		}
+		var dest []PendingRotationRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -44956,19 +47318,7 @@ func ParseListAdminReportsResponse(rsp *http.Response) (*ListAdminReportsRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ChannelId *string `json:"channel_id,omitempty"`
-			Id        *string `json:"id,omitempty"`
-
-			// MessageAuthorPubkey Who wrote the reported message. Capability `moderation.pages`.
-			MessageAuthorPubkey *string `json:"message_author_pubkey,omitempty"`
-			MessageContent      *string `json:"message_content"`
-			MessageId           *string `json:"message_id,omitempty"`
-			Reason              *string `json:"reason,omitempty"`
-			ReportedAt          *int64  `json:"reported_at,omitempty"`
-			ReporterPubkey      *string `json:"reporter_pubkey,omitempty"`
-			Status              *string `json:"status,omitempty"`
-		}
+		var dest []Report
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45011,7 +47361,7 @@ func ParseReindexAdminSearchResponse(rsp *http.Response) (*ReindexAdminSearchRes
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
 		var dest struct {
-			Status *ReindexAdminSearch202Status `json:"status,omitempty"`
+			Status ReindexAdminSearch202Status `json:"status"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -45038,19 +47388,7 @@ func ParseGetAdminSettingsBanlistResponse(rsp *http.Response) (*GetAdminSettings
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			PublishBanlist *bool `json:"publish_banlist,omitempty"`
-			Sources        *[]struct {
-				AddedAt      *int64  `json:"added_at,omitempty"`
-				EntryCount   *int64  `json:"entry_count,omitempty"`
-				IssuerPubkey *string `json:"issuer_pubkey"`
-
-				// Name As in `GET /admin/banlist/sources`
-				Name   *string `json:"name"`
-				Policy *string `json:"policy,omitempty"`
-				Url    *string `json:"url,omitempty"`
-			} `json:"sources,omitempty"`
-		}
+		var dest BanlistSettings
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45092,18 +47430,7 @@ func ParseListAdminSettingsCertsResponse(rsp *http.Response) (*ListAdminSettings
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			CertAutoIssue *bool `json:"cert_auto_issue,omitempty"`
-
-			// CertIssuerUrls Issuer pubkey to base URL, for the issuers this hub can pull a portfolio from during admission. Sparse: trust does not require an address, and an issuer without one still has its pushed certs honoured.
-			CertIssuerUrls     *map[string]string                   `json:"cert_issuer_urls,omitempty"`
-			CertMinAgeDays     *int64                               `json:"cert_min_age_days,omitempty"`
-			CertOthers         *ListAdminSettingsCerts200CertOthers `json:"cert_others,omitempty"`
-			CertReplacesInvite *bool                                `json:"cert_replaces_invite,omitempty"`
-			CertTrustedIssuers *[]string                            `json:"cert_trusted_issuers,omitempty"`
-			CertTrustedTypes   *[]TrustedCertType                   `json:"cert_trusted_types,omitempty"`
-			CertValidityDays   *int64                               `json:"cert_validity_days,omitempty"`
-		}
+		var dest CertSettings
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45245,12 +47572,7 @@ func ParseGetAdminSettingsTagsResponse(rsp *http.Response) (*GetAdminSettingsTag
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			// Emoji Optional emoji per tag, keyed by tag (`hub.tagemoji`).
-			Emoji *map[string]string `json:"emoji,omitempty"`
-			Nsfw  *bool              `json:"nsfw,omitempty"`
-			Tags  *[]string          `json:"tags,omitempty"`
-		}
+		var dest HubSelfTags
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45276,11 +47598,7 @@ func ParseUpdateAdminSettingsTagsResponse(rsp *http.Response) (*UpdateAdminSetti
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Emoji *map[string]string `json:"emoji,omitempty"`
-			Nsfw  *bool              `json:"nsfw,omitempty"`
-			Tags  *[]string          `json:"tags,omitempty"`
-		}
+		var dest HubSelfTags
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45332,12 +47650,7 @@ func ParseListStickerBlocklistResponse(rsp *http.Response) (*ListStickerBlocklis
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			BlockedBy *string `json:"blocked_by,omitempty"`
-			CreatedAt *int64  `json:"created_at,omitempty"`
-			Reason    *string `json:"reason"`
-			Sha256    *string `json:"sha256,omitempty"`
-		}
+		var dest []BlockedSticker
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45379,24 +47692,7 @@ func ParseGetStickerUsageResponse(rsp *http.Response) (*GetStickerUsageResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Copies *struct {
-				Bytes    *int64 `json:"bytes,omitempty"`
-				CapBytes *int64 `json:"cap_bytes,omitempty"`
-				Count    *int64 `json:"count,omitempty"`
-			} `json:"copies,omitempty"`
-
-			// Evictions Copies whose bytes were dropped for space and have not come back
-			Evictions *int64 `json:"evictions,omitempty"`
-			Packs     *struct {
-				Bytes    *int64 `json:"bytes,omitempty"`
-				CapBytes *int64 `json:"cap_bytes,omitempty"`
-				Count    *int64 `json:"count,omitempty"`
-			} `json:"packs,omitempty"`
-
-			// PacksWarning Packs are at or past `stickers_packs_warn_percent` of their cap
-			PacksWarning *bool `json:"packs_warning,omitempty"`
-		}
+		var dest StickerUsage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45436,6 +47732,18 @@ func ParseGetAdminSurveyResponse(rsp *http.Response) (*GetAdminSurveyResponse, e
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			union json.RawMessage
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -45468,6 +47776,16 @@ func ParseListAdminSurveyResponsesResponse(rsp *http.Response) (*ListAdminSurvey
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SurveyResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -45482,6 +47800,18 @@ func ParseGetAdminSurveyResponseResponse(rsp *http.Response) (*GetAdminSurveyRes
 	response := &GetAdminSurveyResponseResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			union json.RawMessage
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -45502,17 +47832,7 @@ func ParseListAdminWebhooksResponse(rsp *http.Response) (*ListAdminWebhooksRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ChannelId   string  `json:"channel_id"`
-			ChannelName *string `json:"channel_name"`
-			CreatedAt   int64   `json:"created_at"`
-			CreatedBy   string  `json:"created_by"`
-			DisplayName string  `json:"display_name"`
-			Id          string  `json:"id"`
-
-			// WebhookUrl Base URL only; the token is stored hashed and cannot be recovered. Regenerate to get a working URL.
-			WebhookUrl string `json:"webhook_url"`
-		}
+		var dest []Webhook
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45538,13 +47858,7 @@ func ParseCreateAdminWebhookResponse(rsp *http.Response) (*CreateAdminWebhookRes
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			DisplayName *string `json:"display_name,omitempty"`
-			Id          *string `json:"id,omitempty"`
-
-			// WebhookUrl Full URL including the secret token
-			WebhookUrl *string `json:"webhook_url,omitempty"`
-		}
+		var dest WebhookSecretUrl
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45586,11 +47900,7 @@ func ParseRegenerateAdminWebhookResponse(rsp *http.Response) (*RegenerateAdminWe
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			DisplayName string `json:"display_name"`
-			Id          string `json:"id"`
-			WebhookUrl  string `json:"webhook_url"`
-		}
+		var dest WebhookSecretUrl
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -45776,6 +48086,16 @@ func ParseJoinAllianceWithInviteResponse(rsp *http.Response) (*JoinAllianceWithI
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AllianceDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -45834,6 +48154,16 @@ func ParseAcceptPendingAllianceInviteResponse(rsp *http.Response) (*AcceptPendin
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AllianceDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -45850,6 +48180,16 @@ func ParseGetAllianceResponse(rsp *http.Response) (*GetAllianceResponse, error) 
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AllianceDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -45864,6 +48204,16 @@ func ParseListAllianceChannelsResponse(rsp *http.Response) (*ListAllianceChannel
 	response := &ListAllianceChannelsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []AllianceSharedChannel
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -46182,6 +48532,16 @@ func ParseInviteToAllianceResponse(rsp *http.Response) (*InviteToAllianceRespons
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AllianceInvite
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -46201,7 +48561,7 @@ func ParseFederationJoinAllianceResponse(rsp *http.Response) (*FederationJoinAll
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Voucher *string `json:"voucher,omitempty"`
+			Voucher string `json:"voucher"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -46244,13 +48604,7 @@ func ParseListAllianceManagersResponse(rsp *http.Response) (*ListAllianceManager
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AllianceId *string `json:"alliance_id,omitempty"`
-			GrantedAt  *int64  `json:"granted_at,omitempty"`
-			GrantedBy  *string `json:"granted_by,omitempty"`
-			RoleId     *string `json:"role_id,omitempty"`
-			RoleName   *string `json:"role_name,omitempty"`
-		}
+		var dest []AllianceManager
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46308,16 +48662,7 @@ func ParseListAlliancePeopleResponse(rsp *http.Response) (*ListAlliancePeopleRes
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			Avatar      *string `json:"avatar"`
-			DisplayName *string `json:"display_name"`
-
-			// MasterPubkey Master key, for DM routing
-			MasterPubkey string `json:"master_pubkey"`
-
-			// PublicKey Roster pubkey on the owning hub
-			PublicKey string `json:"public_key"`
-		}
+		var dest []AlliancePerson
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46469,10 +48814,7 @@ func ParseListAllianceRoleHoldersResponse(rsp *http.Response) (*ListAllianceRole
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			DisplayName *string `json:"display_name"`
-			PublicKey   *string `json:"public_key,omitempty"`
-		}
+		var dest []AllianceRoleHolder
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46546,14 +48888,7 @@ func ParseCreateAllianceVoiceGrantResponse(rsp *http.Response) (*CreateAllianceV
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			ChannelName *string `json:"channel_name,omitempty"`
-
-			// Grant Present verbatim as auth/verify's alliance_voice_grant
-			Grant          *map[string]interface{} `json:"grant,omitempty"`
-			OwnerHubPubkey *string                 `json:"owner_hub_pubkey,omitempty"`
-			OwnerHubUrl    *string                 `json:"owner_hub_url,omitempty"`
-		}
+		var dest MintedVoiceGrant
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46575,6 +48910,18 @@ func ParseGetApplicationResponse(rsp *http.Response) (*GetApplicationResponse, e
 	response := &GetApplicationResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			union json.RawMessage
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -46611,13 +48958,7 @@ func ParseGetApplicationStatusResponse(rsp *http.Response) (*GetApplicationStatu
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Reason *string `json:"reason,omitempty"`
-
-			// RetryAfter Unix seconds from which a rejected applicant may apply again.
-			RetryAfter *int64                       `json:"retry_after,omitempty"`
-			State      GetApplicationStatus200State `json:"state"`
-		}
+		var dest ApplicationStatus
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46643,22 +48984,7 @@ func ParseListAppsResponse(rsp *http.Response) (*ListAppsResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AvatarUrl *string `json:"avatar_url,omitempty"`
-			Commands  *[]struct {
-				Description *string `json:"description,omitempty"`
-				Name        *string `json:"name,omitempty"`
-			} `json:"commands,omitempty"`
-			Description *string `json:"description,omitempty"`
-			Game        *struct {
-				Description  *string `json:"description,omitempty"`
-				EntryUrl     *string `json:"entry_url,omitempty"`
-				Name         *string `json:"name,omitempty"`
-				ThumbnailUrl *string `json:"thumbnail_url,omitempty"`
-			} `json:"game,omitempty"`
-			Name   *string `json:"name,omitempty"`
-			Pubkey *string `json:"pubkey,omitempty"`
-		}
+		var dest []AppListEntry
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46759,19 +49085,7 @@ func ParseListBadgesResponse(rsp *http.Response) (*ListBadgesResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AcceptedAt *int64  `json:"accepted_at,omitempty"`
-			Id         *string `json:"id,omitempty"`
-
-			// IssuerName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
-			IssuerName   *string `json:"issuer_name"`
-			IssuerPubkey *string `json:"issuer_pubkey,omitempty"`
-			IssuerUrl    *string `json:"issuer_url,omitempty"`
-			Label        *string `json:"label,omitempty"`
-
-			// Payload Canonical badge payload signed by the issuing hub.
-			Payload *BadgePayload `json:"payload,omitempty"`
-		}
+		var dest []HeldBadge
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46823,20 +49137,7 @@ func ParseListPendingBadgesResponse(rsp *http.Response) (*ListPendingBadgesRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			CreatedAt *int64 `json:"created_at,omitempty"`
-
-			// FromHubName The issuing hub's name as it sent it with the offer; null when it did not. Capability `links.names`.
-			FromHubName   *string `json:"from_hub_name"`
-			FromHubPubkey *string `json:"from_hub_pubkey,omitempty"`
-			FromHubUrl    *string `json:"from_hub_url,omitempty"`
-			Id            *string `json:"id,omitempty"`
-			Label         *string `json:"label,omitempty"`
-			Note          *string `json:"note"`
-
-			// Payload Canonical badge payload signed by the issuing hub.
-			Payload *BadgePayload `json:"payload,omitempty"`
-		}
+		var dest []PendingBadge
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47034,6 +49335,16 @@ func ParseVerifyChallengeResponse(rsp *http.Response) (*VerifyChallengeResponse,
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChallengeResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -47120,20 +49431,7 @@ func ParseListUnreadChannelsResponse(rsp *http.Response) (*ListUnreadChannelsRes
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ChannelId *string `json:"channel_id,omitempty"`
-
-			// MentionCount Of the unread, those addressed to the caller (mentions
-			// and replies). Capability `notifications.inbox`.
-			MentionCount *int64 `json:"mention_count,omitempty"`
-
-			// Shown Whether the caller shows the channel (capability
-			// `channels.browse`). A hidden channel is reported so
-			// Browse channels can mark new activity, but adds
-			// nothing to the hub's total.
-			Shown       *bool  `json:"shown,omitempty"`
-			UnreadCount *int64 `json:"unread_count,omitempty"`
-		}
+		var dest []UnreadCount
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47191,13 +49489,7 @@ func ParseListChannelBansResponse(rsp *http.Response) (*ListChannelBansResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			BannedAt  *int64  `json:"banned_at,omitempty"`
-			BannedBy  *string `json:"banned_by,omitempty"`
-			ChannelId *string `json:"channel_id,omitempty"`
-			Pubkey    *string `json:"pubkey,omitempty"`
-			Reason    *string `json:"reason"`
-		}
+		var dest []ChannelBan
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47219,6 +49511,16 @@ func ParseCreateChannelBanResponse(rsp *http.Response) (*CreateChannelBanRespons
 	response := &CreateChannelBanResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ChannelBan
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
 	}
 
 	return response, nil
@@ -47388,11 +49690,7 @@ func ParseGetChannelMyPermissionsResponse(rsp *http.Response) (*GetChannelMyPerm
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			ChannelId   *string   `json:"channel_id,omitempty"`
-			IsAdmin     *bool     `json:"is_admin,omitempty"`
-			Permissions *[]string `json:"permissions,omitempty"`
-		}
+		var dest MyChannelPermissions
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47418,33 +49716,7 @@ func ParseListChannelPermissionsResponse(rsp *http.Response) (*ListChannelPermis
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			// AllianceRoles For each alliance this channel is shared into: the base role "Alleati" (`builtin`) and the alliance's roles, each with the same fields as a role above plus `alliance_id` and `alliance_name`. Visitors from allied hubs get exactly what these grant, never `@everyone`'s.
-			AllianceRoles *[]struct {
-				AllianceId   *string   `json:"alliance_id,omitempty"`
-				AllianceName *string   `json:"alliance_name,omitempty"`
-				Builtin      *bool     `json:"builtin,omitempty"`
-				Effective    *[]string `json:"effective,omitempty"`
-				Inherited    *[]string `json:"inherited,omitempty"`
-				Overwrites   *struct {
-					Allow *[]string `json:"allow,omitempty"`
-					Deny  *[]string `json:"deny,omitempty"`
-				} `json:"overwrites,omitempty"`
-				RoleId   *string `json:"role_id,omitempty"`
-				RoleName *string `json:"role_name,omitempty"`
-			} `json:"alliance_roles,omitempty"`
-			ChannelId *string `json:"channel_id,omitempty"`
-			Roles     *[]struct {
-				Effective  *[]string `json:"effective,omitempty"`
-				Inherited  *[]string `json:"inherited,omitempty"`
-				Overwrites *struct {
-					Allow *[]string `json:"allow,omitempty"`
-					Deny  *[]string `json:"deny,omitempty"`
-				} `json:"overwrites,omitempty"`
-				RoleId   *string `json:"role_id,omitempty"`
-				RoleName *string `json:"role_name,omitempty"`
-			} `json:"roles,omitempty"`
-		}
+		var dest ChannelPermissions
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47484,6 +49756,16 @@ func ParseSetChannelPermissionResponse(rsp *http.Response) (*SetChannelPermissio
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RolePermissions
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -47502,18 +49784,7 @@ func ParseListChannelPinsResponse(rsp *http.Response) (*ListChannelPinsResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			Message *struct {
-				Content    *string `json:"content,omitempty"`
-				CreatedAt  *int64  `json:"created_at,omitempty"`
-				Id         *string `json:"id,omitempty"`
-				Sender     *string `json:"sender,omitempty"`
-				SenderName *string `json:"sender_name"`
-			} `json:"message,omitempty"`
-			MessageId *string `json:"message_id,omitempty"`
-			PinnedAt  *int64  `json:"pinned_at,omitempty"`
-			PinnedBy  *string `json:"pinned_by,omitempty"`
-		}
+		var dest []PinnedMessage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47571,21 +49842,7 @@ func ParseListChannelPollsResponse(rsp *http.Response) (*ListChannelPollsRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ChannelId     *string `json:"channel_id,omitempty"`
-			CreatedAt     *int64  `json:"created_at,omitempty"`
-			CreatorPubkey *string `json:"creator_pubkey,omitempty"`
-			EndsAt        *int64  `json:"ends_at"`
-			Id            *string `json:"id,omitempty"`
-			MaxChoices    *int64  `json:"max_choices,omitempty"`
-
-			// Options JSON-encoded array of {id, text}
-			Options  *string `json:"options,omitempty"`
-			Question *string `json:"question,omitempty"`
-
-			// Totals option_id → vote count
-			Totals *map[string]int `json:"totals,omitempty"`
-		}
+		var dest []PollListItem
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47607,6 +49864,16 @@ func ParseCreateChannelPollResponse(rsp *http.Response) (*CreateChannelPollRespo
 	response := &CreateChannelPollResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Poll
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
 	}
 
 	return response, nil
@@ -47679,13 +49946,7 @@ func ParseSearchChannelPostsResponse(rsp *http.Response) (*SearchChannelPostsRes
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			BodySnippet  *string `json:"body_snippet,omitempty"`
-			IsReply      *bool   `json:"is_reply,omitempty"`
-			PostId       *string `json:"post_id,omitempty"`
-			ReplyId      *string `json:"reply_id,omitempty"`
-			TitleSnippet *string `json:"title_snippet,omitempty"`
-		}
+		var dest []PostSearchHit
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -47991,12 +50252,7 @@ func ParseRaiseChannelHandResponse(rsp *http.Response) (*RaiseChannelHandRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			ChannelId   *string `json:"channel_id,omitempty"`
-			Id          *string `json:"id,omitempty"`
-			Pubkey      *string `json:"pubkey,omitempty"`
-			RequestedAt *string `json:"requested_at,omitempty"`
-		}
+		var dest RaisedHand
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48034,6 +50290,16 @@ func ParseListChannelRaiseHandsResponse(rsp *http.Response) (*ListChannelRaiseHa
 	response := &ListChannelRaiseHandsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []RaisedHand
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -48182,6 +50448,16 @@ func ParseGetChannelTalkPowerResponse(rsp *http.Response) (*GetChannelTalkPowerR
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TalkPower
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -48290,12 +50566,7 @@ func ParseListChannelVoiceMutesResponse(rsp *http.Response) (*ListChannelVoiceMu
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ChannelId *string `json:"channel_id,omitempty"`
-			MutedAt   *string `json:"muted_at,omitempty"`
-			MutedBy   *string `json:"muted_by,omitempty"`
-			Pubkey    *string `json:"pubkey,omitempty"`
-		}
+		var dest []ChannelVoiceMute
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48317,6 +50588,16 @@ func ParseCreateChannelVoiceMuteResponse(rsp *http.Response) (*CreateChannelVoic
 	response := &CreateChannelVoiceMuteResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ChannelVoiceMute
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
 	}
 
 	return response, nil
@@ -48640,13 +50921,7 @@ func ParseListEmojisResponse(rsp *http.Response) (*ListEmojisResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			Id   *string `json:"id,omitempty"`
-			Name *string `json:"name,omitempty"`
-
-			// Url Path to /emojis/{id}/image
-			Url *string `json:"url,omitempty"`
-		}
+		var dest []Emoji
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48688,25 +50963,7 @@ func ParseListEventsResponse(rsp *http.Response) (*ListEventsResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ChannelId     *string `json:"channel_id,omitempty"`
-			CreatedAt     *int64  `json:"created_at,omitempty"`
-			CreatorPubkey *string `json:"creator_pubkey,omitempty"`
-			Description   *string `json:"description,omitempty"`
-			EndsAt        *int64  `json:"ends_at"`
-			Id            *string `json:"id,omitempty"`
-			Location      *string `json:"location"`
-
-			// MyRsvp The caller's own RSVP; absent when they have none.
-			MyRsvp     *ListEvents200MyRsvp `json:"my_rsvp,omitempty"`
-			RsvpCounts *struct {
-				Going    *int64 `json:"going,omitempty"`
-				Maybe    *int64 `json:"maybe,omitempty"`
-				NotGoing *int64 `json:"not_going,omitempty"`
-			} `json:"rsvp_counts,omitempty"`
-			StartsAt *int64  `json:"starts_at,omitempty"`
-			Title    *string `json:"title,omitempty"`
-		}
+		var dest []EventDetail
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48728,6 +50985,16 @@ func ParseCreateEventResponse(rsp *http.Response) (*CreateEventResponse, error) 
 	response := &CreateEventResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Event
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
 	}
 
 	return response, nil
@@ -48762,6 +51029,16 @@ func ParseGetEventResponse(rsp *http.Response) (*GetEventResponse, error) {
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EventDetail
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -48776,6 +51053,16 @@ func ParseSetEventResponse(rsp *http.Response) (*SetEventResponse, error) {
 	response := &SetEventResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Event
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -48796,15 +51083,7 @@ func ParseListEventAssignmentsResponse(rsp *http.Response) (*ListEventAssignment
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AssignedBy      *string `json:"assigned_by,omitempty"`
-			CreatedAt       *int64  `json:"created_at,omitempty"`
-			TargetChannelId *string `json:"target_channel_id,omitempty"`
-			UserPubkey      *string `json:"user_pubkey,omitempty"`
-
-			// VoiceOnly Computed per row, not stored: the member lacks `read_messages` on the target, so a move would land them in voice-only presence. The client cannot see another member's permissions, so the hub resolves it.
-			VoiceOnly *bool `json:"voice_only,omitempty"`
-		}
+		var dest []EventMoveAssignment
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48846,10 +51125,7 @@ func ParseListEventRsvpsResponse(rsp *http.Response) (*ListEventRsvpsResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			Status     *string `json:"status,omitempty"`
-			UserPubkey *string `json:"user_pubkey,omitempty"`
-		}
+		var dest []EventRsvp
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48875,14 +51151,7 @@ func ParseCreateEventSlotResponse(rsp *http.Response) (*CreateEventSlotResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			Capacity  *int64    `json:"capacity"`
-			Claimants *[]string `json:"claimants,omitempty"`
-			Claimed   *int64    `json:"claimed,omitempty"`
-			Id        *string   `json:"id,omitempty"`
-			Name      *string   `json:"name,omitempty"`
-			Position  *int64    `json:"position,omitempty"`
-		}
+		var dest EventSlot
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48924,14 +51193,7 @@ func ParseUpdateEventSlotResponse(rsp *http.Response) (*UpdateEventSlotResponse,
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Capacity  *int64    `json:"capacity"`
-			Claimants *[]string `json:"claimants,omitempty"`
-			Claimed   *int64    `json:"claimed,omitempty"`
-			Id        *string   `json:"id,omitempty"`
-			Name      *string   `json:"name,omitempty"`
-			Position  *int64    `json:"position,omitempty"`
-		}
+		var dest EventSlot
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49090,10 +51352,10 @@ func ParseListFederationBadgeRevocationsResponse(rsp *http.Response) (*ListFeder
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest []struct {
-			Id                 *string `json:"id,omitempty"`
-			Label              *string `json:"label,omitempty"`
-			RecipientHubPubkey *string `json:"recipient_hub_pubkey,omitempty"`
-			RevokedAt          *string `json:"revoked_at,omitempty"`
+			Id                 string `json:"id"`
+			Label              string `json:"label"`
+			RecipientHubPubkey string `json:"recipient_hub_pubkey"`
+			RevokedAt          string `json:"revoked_at"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -49121,16 +51383,45 @@ func ParseGetFederationBanlistResponse(rsp *http.Response) (*GetFederationBanlis
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Payload *struct {
-				Entries *[]struct {
-					AddedAt      *int64  `json:"added_at,omitempty"`
-					MasterPubkey *string `json:"master_pubkey,omitempty"`
+			Payload struct {
+				Entries []struct {
+					AddedAt      int64   `json:"added_at"`
+					MasterPubkey string  `json:"master_pubkey"`
 					Reason       *string `json:"reason"`
-				} `json:"entries,omitempty"`
-				IssuedAt     *int64  `json:"issued_at,omitempty"`
-				IssuerPubkey *string `json:"issuer_pubkey,omitempty"`
-			} `json:"payload,omitempty"`
-			Signature *string `json:"signature,omitempty"`
+				} `json:"entries"`
+				IssuedAt     int64  `json:"issued_at"`
+				IssuerPubkey string `json:"issuer_pubkey"`
+			} `json:"payload"`
+			Signature string `json:"signature"`
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFederationDeviceSeenResponse parses an HTTP response from a GetFederationDeviceSeenWithResponse call
+func ParseGetFederationDeviceSeenResponse(rsp *http.Response) (*GetFederationDeviceSeenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFederationDeviceSeenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []struct {
+			DeviceId   string `json:"device_id"`
+			LastSeenAt int64  `json:"last_seen_at"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -49321,17 +51612,7 @@ func ParseGetFederationListingResponse(rsp *http.Response) (*GetFederationListin
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Description *string `json:"description"`
-			HubUrl      *string `json:"hub_url,omitempty"`
-			Listed      *bool   `json:"listed,omitempty"`
-
-			// MemberCountApprox Rounded down to the nearest 10
-			MemberCountApprox *int64    `json:"member_count_approx,omitempty"`
-			Name              *string   `json:"name,omitempty"`
-			PublicKey         *string   `json:"public_key,omitempty"`
-			Tags              *[]string `json:"tags,omitempty"`
-		}
+		var dest HubListing
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49371,6 +51652,16 @@ func ParseListFriendsResponse(rsp *http.Response) (*ListFriendsResponse, error) 
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Friend
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -49401,6 +51692,16 @@ func ParseListPendingFriendsResponse(rsp *http.Response) (*ListPendingFriendsRes
 	response := &ListPendingFriendsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Friend
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -49501,6 +51802,16 @@ func ParseListHubIconsResponse(rsp *http.Response) (*ListHubIconsResponse, error
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []HubIcon
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -49515,6 +51826,16 @@ func ParseCreateHubIconResponse(rsp *http.Response) (*CreateHubIconResponse, err
 	response := &CreateHubIconResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest HubIcon
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
 	}
 
 	return response, nil
@@ -49693,16 +52014,7 @@ func ParseListHubPendingResponse(rsp *http.Response) (*ListHubPendingResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			// BanEvasionMatch The banned identity whose last address this joiner arrived from, when that is why they wait. Approving clears it. Present on hubs advertising `admission.banevasion`.
-			BanEvasionMatch *string `json:"ban_evasion_match"`
-			DisplayName     *string `json:"display_name"`
-			FirstSeenAt     int64   `json:"first_seen_at"`
-
-			// HasApplication Whether they filled the join application.
-			HasApplication *bool  `json:"has_application,omitempty"`
-			PublicKey      string `json:"public_key"`
-		}
+		var dest []PendingUser
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49756,6 +52068,16 @@ func ParseGetHubSettingsResponse(rsp *http.Response) (*GetHubSettingsResponse, e
 	response := &GetHubSettingsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HubSettings
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -49945,7 +52267,7 @@ func ParseListIdentityDmBlocksResponse(rsp *http.Response) (*ListIdentityDmBlock
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Pubkeys *[]string `json:"pubkeys,omitempty"`
+			Pubkeys []string `json:"pubkeys"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -50005,6 +52327,38 @@ func ParseCompleteIdentityPairingResponse(rsp *http.Response) (*CompleteIdentity
 	return response, nil
 }
 
+// ParseDownloadIdentityPairingHistoryResponse parses an HTTP response from a DownloadIdentityPairingHistoryWithResponse call
+func ParseDownloadIdentityPairingHistoryResponse(rsp *http.Response) (*DownloadIdentityPairingHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadIdentityPairingHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseUploadIdentityPairingHistoryResponse parses an HTTP response from a UploadIdentityPairingHistoryWithResponse call
+func ParseUploadIdentityPairingHistoryResponse(rsp *http.Response) (*UploadIdentityPairingHistoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadIdentityPairingHistoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseCreateIdentityPairingOfferResponse parses an HTTP response from a CreateIdentityPairingOfferWithResponse call
 func ParseCreateIdentityPairingOfferResponse(rsp *http.Response) (*CreateIdentityPairingOfferResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50032,6 +52386,16 @@ func ParseGetIdentityPairingStatusResponse(rsp *http.Response) (*GetIdentityPair
 	response := &GetIdentityPairingStatusResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PairingStatus
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -50076,6 +52440,16 @@ func ParseGetIdentityDesignationResponse(rsp *http.Response) (*GetIdentityDesign
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HomeHubList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -50095,6 +52469,96 @@ func ParseCreateIdentityDesignationResponse(rsp *http.Response) (*CreateIdentity
 	return response, nil
 }
 
+// ParseGetIdentityDeviceKeysResponse parses an HTTP response from a GetIdentityDeviceKeysWithResponse call
+func ParseGetIdentityDeviceKeysResponse(rsp *http.Response) (*GetIdentityDeviceKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetIdentityDeviceKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeviceKeys
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetIdentityDeviceKeyResponse parses an HTTP response from a SetIdentityDeviceKeyWithResponse call
+func ParseSetIdentityDeviceKeyResponse(rsp *http.Response) (*SetIdentityDeviceKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetIdentityDeviceKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseSetIdentityDeviceIdlePolicyResponse parses an HTTP response from a SetIdentityDeviceIdlePolicyWithResponse call
+func ParseSetIdentityDeviceIdlePolicyResponse(rsp *http.Response) (*SetIdentityDeviceIdlePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetIdentityDeviceIdlePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseRetireIdentityDeviceKeyResponse parses an HTTP response from a RetireIdentityDeviceKeyWithResponse call
+func ParseRetireIdentityDeviceKeyResponse(rsp *http.Response) (*RetireIdentityDeviceKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetireIdentityDeviceKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseMarkIdentityDeviceSeenResponse parses an HTTP response from a MarkIdentityDeviceSeenWithResponse call
+func ParseMarkIdentityDeviceSeenResponse(rsp *http.Response) (*MarkIdentityDeviceSeenResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MarkIdentityDeviceSeenResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseListIdentityDevicesResponse parses an HTTP response from a ListIdentityDevicesWithResponse call
 func ParseListIdentityDevicesResponse(rsp *http.Response) (*ListIdentityDevicesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50106,6 +52570,16 @@ func ParseListIdentityDevicesResponse(rsp *http.Response) (*ListIdentityDevicesR
 	response := &ListIdentityDevicesResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []SubkeyCert
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -50127,38 +52601,6 @@ func ParseCreateIdentityDeviceResponse(rsp *http.Response) (*CreateIdentityDevic
 	return response, nil
 }
 
-// ParseGetIdentityDhKeyResponse parses an HTTP response from a GetIdentityDhKeyWithResponse call
-func ParseGetIdentityDhKeyResponse(rsp *http.Response) (*GetIdentityDhKeyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetIdentityDhKeyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseSetIdentityDhKeyResponse parses an HTTP response from a SetIdentityDhKeyWithResponse call
-func ParseSetIdentityDhKeyResponse(rsp *http.Response) (*SetIdentityDhKeyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SetIdentityDhKeyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
 // ParseGetIdentityPrefsResponse parses an HTTP response from a GetIdentityPrefsWithResponse call
 func ParseGetIdentityPrefsResponse(rsp *http.Response) (*GetIdentityPrefsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50170,6 +52612,16 @@ func ParseGetIdentityPrefsResponse(rsp *http.Response) (*GetIdentityPrefsRespons
 	response := &GetIdentityPrefsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SignedPrefsBlob
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -50202,6 +52654,16 @@ func ParseListIdentityRevocationsResponse(rsp *http.Response) (*ListIdentityRevo
 	response := &ListIdentityRevocationsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []RevocationEntry
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -50239,6 +52701,32 @@ func ParseGetInfoResponse(rsp *http.Response) (*GetInfoResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest HubInfo
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListInviteClientsResponse parses an HTTP response from a ListInviteClientsWithResponse call
+func ParseListInviteClientsResponse(rsp *http.Response) (*ListInviteClientsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInviteClientsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []InviteClient
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -50332,18 +52820,7 @@ func ParseGetJoinInviteResponse(rsp *http.Response) (*GetJoinInviteResponse, err
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Code        *string `json:"code,omitempty"`
-			Description *string `json:"description"`
-			HubName     *string `json:"hub_name,omitempty"`
-
-			// Landing How the invite landing looks (hubs advertising `hub.landing`). Each field is omitted when unset.
-			Landing     *Landing `json:"landing,omitempty"`
-			MemberCount *int64   `json:"member_count,omitempty"`
-
-			// OnlineCount Connected members, not counting invisible ones.
-			OnlineCount *int64 `json:"online_count,omitempty"`
-		}
+		var dest InvitePreview
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -50409,6 +52886,16 @@ func ParseSubmitLobbyPowResponse(rsp *http.Response) (*SubmitLobbyPowResponse, e
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LobbyPowResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -50423,6 +52910,16 @@ func ParseGetLobbyWelcomeResponse(rsp *http.Response) (*GetLobbyWelcomeResponse,
 	response := &GetLobbyWelcomeResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LobbyWelcome
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -50580,7 +53077,7 @@ func ParseSetMeAppSubscriptionsResponse(rsp *http.Response) (*SetMeAppSubscripti
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Count *int64 `json:"count,omitempty"`
+			Count int64 `json:"count"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -50677,20 +53174,7 @@ func ParseListBanlistFlagsResponse(rsp *http.Response) (*ListBanlistFlagsRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			Id *string `json:"id,omitempty"`
-
-			// ListedAt When the source listed them
-			ListedAt        *int64  `json:"listed_at,omitempty"`
-			RaisedAt        *int64  `json:"raised_at,omitempty"`
-			Reason          *string `json:"reason"`
-			SourceHubPubkey *string `json:"source_hub_pubkey,omitempty"`
-
-			// SourceName The followed source's hub name, while it is followed and a sync has reached it. Capability `moderation.pages`.
-			SourceName    *string                    `json:"source_name"`
-			Status        *ListBanlistFlags200Status `json:"status,omitempty"`
-			SubjectPubkey *string                    `json:"subject_pubkey,omitempty"`
-		}
+		var dest []BanlistFlag
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -50730,6 +53214,16 @@ func ParseListModerationBansResponse(rsp *http.Response) (*ListModerationBansRes
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Ban
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -50748,15 +53242,7 @@ func ParseCreateModerationBanResponse(rsp *http.Response) (*CreateModerationBanR
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			BannedBy  *string `json:"banned_by,omitempty"`
-			CreatedAt *int64  `json:"created_at,omitempty"`
-
-			// ExpiresAt Unix seconds; null for a permanent ban.
-			ExpiresAt       *int64  `json:"expires_at"`
-			Reason          *string `json:"reason"`
-			TargetPublicKey *string `json:"target_public_key,omitempty"`
-		}
+		var dest Ban
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -50799,12 +53285,7 @@ func ParseGetModerationHistoryResponse(rsp *http.Response) (*GetModerationHistor
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Entries *[]struct {
-				AddedAt         *int64                                `json:"added_at,omitempty"`
-				Policy          *GetModerationHistory200EntriesPolicy `json:"policy,omitempty"`
-				Reason          *string                               `json:"reason"`
-				SourceHubPubkey *string                               `json:"source_hub_pubkey,omitempty"`
-			} `json:"entries,omitempty"`
+			Entries []ModerationHistoryEntry `json:"entries"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -50845,6 +53326,16 @@ func ParseListModerationMutesResponse(rsp *http.Response) (*ListModerationMutesR
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []Mute
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -50859,6 +53350,16 @@ func ParseCreateModerationMuteResponse(rsp *http.Response) (*CreateModerationMut
 	response := &CreateModerationMuteResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Mute
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
 	}
 
 	return response, nil
@@ -50893,6 +53394,16 @@ func ParseTimeoutUserResponse(rsp *http.Response) (*TimeoutUserResponse, error) 
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Mute
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -50909,6 +53420,16 @@ func ParseListModerationVoiceMutesResponse(rsp *http.Response) (*ListModerationV
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []VoiceMute
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -50923,6 +53444,16 @@ func ParseCreateModerationVoiceMuteResponse(rsp *http.Response) (*CreateModerati
 	response := &CreateModerationVoiceMuteResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest VoiceMute
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
 	}
 
 	return response, nil
@@ -50959,32 +53490,7 @@ func ParseListNotificationsResponse(rsp *http.Response) (*ListNotificationsRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ChannelId   string `json:"channel_id"`
-			ChannelName string `json:"channel_name"`
-
-			// CreatedAt Unix milliseconds
-			CreatedAt int64 `json:"created_at"`
-
-			// Excerpt The first 200 characters of the message
-			Excerpt string `json:"excerpt"`
-			Id      string `json:"id"`
-
-			// Kind Why it is addressed to the caller; one per message,
-			// the most personal reason. `role` and `everyone` need
-			// the capability `mentions.roles`.
-			Kind      ListNotifications200Kind `json:"kind"`
-			MessageId string                   `json:"message_id"`
-			Read      bool                     `json:"read"`
-
-			// ReplyExcerpt The first 200 characters of the message this one answers; null when it is not a reply or that message is gone
-			ReplyExcerpt *string `json:"reply_excerpt"`
-
-			// RoleName For kind `role`, the name of the caller's role the message mentions, while the caller still holds it
-			RoleName   *string `json:"role_name"`
-			Sender     string  `json:"sender"`
-			SenderName *string `json:"sender_name"`
-		}
+		var dest []Notification
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51011,17 +53517,7 @@ func ParseListPermissionsResponse(rsp *http.Response) (*ListPermissionsResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
-			Permissions *[]struct {
-				// Category The section a roles screen shows it under: messages, voice, moderation, members, channels, events, hub, integrations, federation. Hubs advertising `permissions.categories`.
-				Category *string `json:"category,omitempty"`
-
-				// Group Dotted prefix, for grouping without re-splitting the id.
-				Group *string `json:"group,omitempty"`
-				Id    *string `json:"id,omitempty"`
-
-				// Scope `hub_and_channel` may also be set as a channel overwrite. Offering a `hub` entry there is a 400.
-				Scope *ListPermissions200PermissionsScope `json:"scope,omitempty"`
-			} `json:"permissions,omitempty"`
+			Permissions []PermissionCatalogueEntry `json:"permissions"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
@@ -51064,22 +53560,7 @@ func ParseGetPollResponse(rsp *http.Response) (*GetPollResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			ChannelId     *string `json:"channel_id,omitempty"`
-			CreatedAt     *int64  `json:"created_at,omitempty"`
-			CreatorPubkey *string `json:"creator_pubkey,omitempty"`
-			EndsAt        *int64  `json:"ends_at"`
-			Id            *string `json:"id,omitempty"`
-			MaxChoices    *int64  `json:"max_choices,omitempty"`
-
-			// Options JSON-encoded array of {id, text}
-			Options  *string `json:"options,omitempty"`
-			Question *string `json:"question,omitempty"`
-
-			// Totals option_id → vote count
-			Totals   *map[string]int `json:"totals,omitempty"`
-			YourVote *[]string       `json:"your_vote"`
-		}
+		var dest PollDetail
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51121,14 +53602,7 @@ func ParseGetPreviewResponse(rsp *http.Response) (*GetPreviewResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Description *string `json:"description"`
-
-			// ImageUrl The page's image as fetched and served by this hub (`/preview/image/{id}` under its public URL), so readers never contact the third-party host. Null when the page has no PNG/JPEG/GIF/WebP/AVIF image of at most 1 MB, or the hub has no public URL.
-			ImageUrl *string `json:"image_url"`
-			Title    *string `json:"title"`
-			Url      *string `json:"url,omitempty"`
-		}
+		var dest LinkPreview
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51166,6 +53640,16 @@ func ParseGetProfileResponse(rsp *http.Response) (*GetProfileResponse, error) {
 	response := &GetProfileResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PublicHubProfile
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -51262,14 +53746,7 @@ func ParseListRecoveryContactsResponse(rsp *http.Response) (*ListRecoveryContact
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Contacts *[]struct {
-				AddedAt *int64  `json:"added_at,omitempty"`
-				Pubkey  *string `json:"pubkey,omitempty"`
-			} `json:"contacts,omitempty"`
-			OwnerPubkey *string `json:"owner_pubkey,omitempty"`
-			Threshold   *int64  `json:"threshold,omitempty"`
-		}
+		var dest RecoveryContacts
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51327,14 +53804,7 @@ func ParseListRecoveryRequestsResponse(rsp *http.Response) (*ListRecoveryRequest
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AttestationCount *int64  `json:"attestation_count,omitempty"`
-			CreatedAt        *int64  `json:"created_at,omitempty"`
-			Id               *string `json:"id,omitempty"`
-			NewPubkey        *string `json:"new_pubkey,omitempty"`
-			Status           *string `json:"status,omitempty"`
-			Threshold        *int64  `json:"threshold,omitempty"`
-		}
+		var dest []MyRotationRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51360,15 +53830,7 @@ func ParseListRecoveryRequestsToAttestResponse(rsp *http.Response) (*ListRecover
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			AttestationCount *int64  `json:"attestation_count,omitempty"`
-			CreatedAt        *int64  `json:"created_at,omitempty"`
-			Id               *string `json:"id,omitempty"`
-			NewPubkey        *string `json:"new_pubkey,omitempty"`
-			OldPubkey        *string `json:"old_pubkey,omitempty"`
-			Reason           *string `json:"reason"`
-			Threshold        *int64  `json:"threshold,omitempty"`
-		}
+		var dest []RotationRequestToAttest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51394,14 +53856,7 @@ func ParseRotateRecoveryKeyResponse(rsp *http.Response) (*RotateRecoveryKeyRespo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			AttestationCount *int64                      `json:"attestation_count,omitempty"`
-			CreatedAt        *int64                      `json:"created_at,omitempty"`
-			Id               *string                     `json:"id,omitempty"`
-			NewPubkey        *string                     `json:"new_pubkey,omitempty"`
-			OldPubkey        *string                     `json:"old_pubkey,omitempty"`
-			Status           *RotateRecoveryKey201Status `json:"status,omitempty"`
-		}
+		var dest RotationRequest
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51427,16 +53882,7 @@ func ParseGetRecoveryRotationRequestResponse(rsp *http.Response) (*GetRecoveryRo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			AttestationCount *int64                               `json:"attestation_count,omitempty"`
-			HubPubkey        *string                              `json:"hub_pubkey,omitempty"`
-			Id               *string                              `json:"id,omitempty"`
-			NewPubkey        *string                              `json:"new_pubkey,omitempty"`
-			Nonce            *string                              `json:"nonce,omitempty"`
-			OldPubkey        *string                              `json:"old_pubkey,omitempty"`
-			Status           *GetRecoveryRotationRequest200Status `json:"status,omitempty"`
-			Threshold        *int64                               `json:"threshold,omitempty"`
-		}
+		var dest RotationRequestBundle
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51718,15 +54164,7 @@ func ParseSearchResponse(rsp *http.Response) (*SearchResponse, error) {
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			ChannelId      *string `json:"channel_id,omitempty"`
-			ChannelName    *string `json:"channel_name,omitempty"`
-			ContentPreview *string `json:"content_preview,omitempty"`
-			CreatedAt      *int64  `json:"created_at,omitempty"`
-			MessageId      *string `json:"message_id,omitempty"`
-			Sender         *string `json:"sender,omitempty"`
-			SenderName     *string `json:"sender_name"`
-		}
+		var dest []SearchResult
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51752,17 +54190,7 @@ func ParseListSoundboardSoundsResponse(rsp *http.Response) (*ListSoundboardSound
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []struct {
-			CreatedAt  *int64  `json:"created_at,omitempty"`
-			DurationMs *int64  `json:"duration_ms,omitempty"`
-			Emoji      *string `json:"emoji"`
-			Id         *string `json:"id,omitempty"`
-			Name       *string `json:"name,omitempty"`
-			SizeBytes  *int64  `json:"size_bytes,omitempty"`
-
-			// Uploader Pubkey of the member who uploaded it; empty for a clip the hub ships with
-			Uploader *string `json:"uploader,omitempty"`
-		}
+		var dest []SoundboardClip
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51788,15 +54216,7 @@ func ParseCreateSoundboardSoundResponse(rsp *http.Response) (*CreateSoundboardSo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest struct {
-			CreatedAt  *int64  `json:"created_at,omitempty"`
-			DurationMs *int64  `json:"duration_ms,omitempty"`
-			Emoji      *string `json:"emoji"`
-			Id         *string `json:"id,omitempty"`
-			Name       *string `json:"name,omitempty"`
-			SizeBytes  *int64  `json:"size_bytes,omitempty"`
-			Uploader   *string `json:"uploader,omitempty"`
-		}
+		var dest SoundboardClip
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51822,13 +54242,7 @@ func ParseGetSoundboardSettingsResponse(rsp *http.Response) (*GetSoundboardSetti
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			// MaxClipBytes Largest clip file, following max_clip_secs at 512 KB per 10 s
-			MaxClipBytes *int64 `json:"max_clip_bytes,omitempty"`
-
-			// MaxClipSecs Longest clip, in seconds; default 10
-			MaxClipSecs *int64 `json:"max_clip_secs,omitempty"`
-		}
+		var dest SoundboardSettings
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51854,10 +54268,7 @@ func ParseUpdateSoundboardSettingsResponse(rsp *http.Response) (*UpdateSoundboar
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			MaxClipBytes *int64 `json:"max_clip_bytes,omitempty"`
-			MaxClipSecs  *int64 `json:"max_clip_secs,omitempty"`
-		}
+		var dest SoundboardSettings
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -51899,15 +54310,7 @@ func ParseUpdateSoundboardSoundResponse(rsp *http.Response) (*UpdateSoundboardSo
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			CreatedAt  *int64  `json:"created_at,omitempty"`
-			DurationMs *int64  `json:"duration_ms,omitempty"`
-			Emoji      *string `json:"emoji"`
-			Id         *string `json:"id,omitempty"`
-			Name       *string `json:"name,omitempty"`
-			SizeBytes  *int64  `json:"size_bytes,omitempty"`
-			Uploader   *string `json:"uploader,omitempty"`
-		}
+		var dest SoundboardClip
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -52159,6 +54562,18 @@ func ParseGetSurveyCurrentResponse(rsp *http.Response) (*GetSurveyCurrentRespons
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			union json.RawMessage
+		}
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -52173,6 +54588,16 @@ func ParseSubmitSurveyResponse(rsp *http.Response) (*SubmitSurveyResponse, error
 	response := &SubmitSurveyResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SurveySubmitResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -52293,19 +54718,7 @@ func ParseExplainUserPermissionsResponse(rsp *http.Response) (*ExplainUserPermis
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Allowed    *bool   `json:"allowed,omitempty"`
-			ChannelId  *string `json:"channel_id"`
-			IsOwner    *bool   `json:"is_owner,omitempty"`
-			Permission *string `json:"permission,omitempty"`
-			PublicKey  *string `json:"public_key,omitempty"`
-			Sources    *[]struct {
-				ChannelId *string                               `json:"channel_id"`
-				Kind      *ExplainUserPermissions200SourcesKind `json:"kind,omitempty"`
-				RoleId    *string                               `json:"role_id,omitempty"`
-				RoleName  *string                               `json:"role_name,omitempty"`
-			} `json:"sources,omitempty"`
-		}
+		var dest PermissionExplanation
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -52331,51 +54744,7 @@ func ParseGetUserProfileResponse(rsp *http.Response) (*GetUserProfileResponse, e
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest struct {
-			Avatar *string `json:"avatar"`
-
-			// Badges The member's active catalogue badges on this hub (an award whose certificate is neither revoked nor expired, of a badge an admin has not hidden), oldest award first. Behind the `badges.earned` capability; an older hub listed hub-to-hub badges here, which never matched a member.
-			Badges *[]struct {
-				// Hidden Only present, and true, on the holder's own read of a badge they hid from others. Everyone else's read omits hidden badges. Behind the `badges.hide` capability.
-				Hidden *bool `json:"hidden,omitempty"`
-
-				// Icon The badge's icon, when it has one.
-				Icon *string `json:"icon,omitempty"`
-
-				// Id The catalogue badge id (`GET /badges/defs`), stable across levels: the id `PATCH /me` `hidden_badges` names.
-				Id *string `json:"id,omitempty"`
-
-				// Label The name of the level held, else the badge's name.
-				Label *string `json:"label,omitempty"`
-
-				// ProgramPubkey The program that owns the badge, when a program made it.
-				ProgramPubkey *string `json:"program_pubkey,omitempty"`
-			} `json:"badges,omitempty"`
-
-			// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
-			Crest       *WornCrest `json:"crest,omitempty"`
-			DisplayName *string    `json:"display_name"`
-
-			// Exit How the membership ended. Present only for a former member, and only to a caller who may kick or ban.
-			Exit *struct {
-				At   *int64                     `json:"at,omitempty"`
-				By   *string                    `json:"by"`
-				Kind *GetUserProfile200ExitKind `json:"kind,omitempty"`
-
-				// Reason The ban reason, while the ban stands
-				Reason *string `json:"reason"`
-			} `json:"exit,omitempty"`
-
-			// FormerMember Left, kicked or banned. Every field but the name is then empty. Behind the `members.former` capability.
-			FormerMember *bool   `json:"former_member,omitempty"`
-			JoinedAt     *int64  `json:"joined_at,omitempty"`
-			PublicKey    *string `json:"public_key,omitempty"`
-			Roles        *[]struct {
-				Color *string `json:"color"`
-				Id    *string `json:"id,omitempty"`
-				Name  *string `json:"name,omitempty"`
-			} `json:"roles,omitempty"`
-		}
+		var dest UserProfile
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -52473,6 +54842,16 @@ func ParseListVoiceParticipantsResponse(rsp *http.Response) (*ListVoiceParticipa
 		HTTPResponse: rsp,
 	}
 
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest map[string][]VoiceParticipant
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
 	return response, nil
 }
 
@@ -52493,7 +54872,7 @@ func ParseExecuteWebhookResponse(rsp *http.Response) (*ExecuteWebhookResponse, e
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest struct {
 			// Id Created message ID
-			Id *string `json:"id,omitempty"`
+			Id string `json:"id"`
 		}
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err

@@ -97,46 +97,67 @@ A fuller one is [examples/echobot](examples/echobot/main.go).
 | Slash command and button webhooks | `DispatchHandler` (an `http.Handler`), `VerifyDispatch` |
 | Outgoing webhook receiver | `VerifyOutgoingWebhook` |
 | Mini-app host | `EventStream.AnnounceApp`, `DismissApp`, `SendMiniAppMessage` |
-| E2E encrypted DMs (1:1 only, double ratchet) | `Client.PublishDHKey`, `Client.DMs()` -> `*Dms` |
+| E2E encrypted DMs (1:1 only, every device reads and writes) | `Client.DMs()` -> `*Dms` |
+| This install's device key, its idle setting, everyone's verified device lists | `Client.Devices()` -> `*Devices`: `Start`, `HandleEvent`, `List`, `SetIdleDays`, `Retire`, `OnEvent` |
+| Masters and device keys, pinned on first use | `Devices.AcceptMaster`, `AcceptDeviceKey`; state in `ClientOptions.Store` |
 | A voice room (E2E Opus, proximity) | `voice.Join` -> `*voice.Voice`: `Events`, `SendOpus`, `SendPCM` |
-| Peer DH keys, pinned on first use | `Client.PeerDHKey`, `AcceptDHKey`; state in `ClientOptions.Store` |
 
 Errors are typed: `*HubError` (a definitive 4xx), `*HubUnavailableError` (the
 retry budget ran out; not an answer), `*UnsupportedByHubError` (also matches
 `errors.Is(err, wavvon.ErrUnsupportedByHub)`), `*AuthSchemeError`,
-`*WebhookVerificationError`, and for DMs `*RecipientHasNoKeyError`,
-`*DHKeyChangedError`, `*DHKeyUnsignedError` and the per-message `*DMError`.
+`*WebhookVerificationError`, and for DMs `*RecipientHasNoDevicesError`,
+`*MasterChangedError`, `*DeviceDetachedError` and the per-message `*DMError`.
 Use `errors.As`.
 
 ## E2E DMs
 
-A program with a published DH key gets encrypted DMs, the way both clients do
-([sdk-dm.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/sdk-dm.md)).
-The SDK never sends in the clear because encryption was impossible: that is
-the separate, explicit `SendPlaintext`.
+Every linked device reads and writes every conversation
+([multi-device-dms.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/multi-device-dms.md),
+[sdk-dm.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/sdk-dm.md)).
+Each install has its own random X25519 device key. The program's seed is its
+account: the SDK derives the master from it, certifies the signing key, names
+the hub it reached as its home hub when none is named yet, and publishes the
+device record there with an idle setting (default 90 days; choices in
+`IdleDayChoices`, 0 = never). A message is sealed once (envelope v3) and its
+key wrapped for every device of the peer and every other device of the
+program. The SDK never sends in the clear because encryption was impossible:
+that is the separate, explicit `SendPlaintext`.
 
 ```go
-client.PublishDHKey(ctx)            // once per hub; without it nobody can encrypt to you
+devices := client.Devices()
+devices.Start(ctx)                  // publish, report use now and every 24 hours
 dms := client.DMs()
 conv, _ := dms.CreateConversation(ctx, peer)
-dms.SendText(ctx, conv.ID, "hello") // double ratchet
+dms.SendText(ctx, conv.ID, "hello") // to every device of both sides
 msgs, _ := dms.Poll(ctx, conv.ID)   // after a *DMEvent; msg.Err is per message
+devices.HandleEvent(ctx, ev)        // every socket event: dm_devices_changed refreshes a list
 ```
 
-DH pins and ratchet sessions live in a `StateStore` (default: in
-memory). Losing the ratchet leaves the conversations it belongs to unreadable,
-so a program that must survive restarts passes its own in `ClientOptions.Store`.
-A changed peer key is `*DHKeyChangedError` until the program calls
-`AcceptDHKey`. A ratchet cannot read the program's own messages.
-[examples/dmecho](examples/dmecho/main.go) is a complete echo program.
+Device lists are verified here, so a hub can hide a device but never add one.
+Trust is anchored on the master, pinned on first use: a new device of a known
+master is a `DeviceAdded` notice (`Devices.OnEvent`), a known device whose key
+changed is left out alone until `AcceptDeviceKey`, and another master behind a
+peer's key is `*MasterChangedError` for the whole conversation until
+`AcceptMaster`. A hub that answers `devices_changed` gets the message sealed
+again. A device its home hubs detached for going unused retires itself and
+returns `*DeviceDetachedError`; the next `Start` publishes a new device.
+
+The device key, pins, ratchet sessions and the plaintext of what was already
+read live in a `StateStore` (default: in memory). A ratchet spends a message
+key on its first read, so the SDK keeps read and sent plaintext in the store
+(`dmkept.go`). Losing the store makes a new device and leaves older messages
+unreadable, so a program that must survive restarts passes its own in
+`ClientOptions.Store`. [examples/dmecho](examples/dmecho/main.go) is a
+complete echo program.
 
 ## Voice
 
 `voice.Join` puts a program in a voice channel the way both clients do
 ([sdk-voice.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/sdk-voice.md)):
-it publishes the DH key, joins over a socket of its own, opens a WebRTC data
-channel to the hub (which must advertise `voice.webrtc`) and distributes a sender key to everyone in the room, rotating it
-when someone leaves.
+it publishes the device key, joins over a socket of its own with its device
+record, opens a WebRTC data channel to the hub (which must advertise
+`voice.webrtc` and `voice.devicekeys`) and wraps a sender key to the device
+each participant joined with, rotating it when someone leaves.
 
 ```go
 room, _ := voice.Join(ctx, client, channelID)
@@ -146,14 +167,14 @@ for ev := range room.Events() {          // read them, or they pile up
 	switch e := ev.(type) {
 	case voice.Audio:           // e.Frame.From, .Opus, .PCM (with -tags opus)
 	case voice.PositionRefused: // the hub refused a position update: e.Reason
-	case voice.KeySkipped:      // a peer without a usable DH key cannot hear you
+	case voice.KeySkipped:      // a peer whose device key or master changed cannot hear you
 	}
 }
 room.Leave(ctx)
 ```
 
 The package decides nothing for the program: mute, deafen, AFK moves
-(`MoveRequested`) and a changed DH key are events and calls. Only a real
+(`MoveRequested`) and a changed device key are events and calls. Only a real
 interop constraint refuses input: an Opus packet that is not exactly 20 ms.
 `SendOpus` and `Audio.Opus` are pure Go. PCM (`SendPCM`, `Audio.PCM`) needs cgo
 and libopus: build with `-tags opus`.
@@ -174,6 +195,8 @@ advertise returns `*UnsupportedByHubError`.
 | Paging `GET /users`, `/conversations/{id}/messages`, `/admin/reports` | `list.cursor` |
 | Paging bans, mutes, invites, pending, conversations, pins, polls | `list.cursor.lists` |
 | `ping` / `pong` over the socket | `ws.ping` |
+| `Devices.Start`, `EnsurePublished`, `Dms.Send` | `dms.devices` |
+| `voice.Join` | `channels.voice`, `voice.webrtc`, `voice.devicekeys` |
 
 Login, REST, the socket and polling need no capability.
 

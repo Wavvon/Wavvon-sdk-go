@@ -55,10 +55,10 @@ func Join(ctx context.Context, hub string, owner *wavvon.Client) (*wavvon.Client
 	}
 	pub := id.PublicKey
 	inv, err := wavvon.Check(owner.Rest.CreateInviteWithResponse(ctx, rest.CreateInviteJSONRequestBody{BoundPubkey: &pub}))
-	if err != nil || inv.JSON201 == nil || inv.JSON201.Code == nil {
+	if err != nil || inv.JSON201 == nil || inv.JSON201.Code == "" {
 		return nil, fmt.Errorf("create invite: %v", err)
 	}
-	c, err := wavvon.NewClient(wavvon.ClientOptions{HubURL: hub, Identity: id, InviteCode: *inv.JSON201.Code})
+	c, err := wavvon.NewClient(wavvon.ClientOptions{HubURL: hub, Identity: id, InviteCode: inv.JSON201.Code})
 	if err != nil {
 		return nil, err
 	}
@@ -76,8 +76,8 @@ func VoiceChannel(ctx context.Context, owner *wavvon.Client) (string, error) {
 	res, err := wavvon.Check(owner.Rest.CreateChannelWithResponse(ctx, rest.CreateChannelJSONRequestBody{
 		Name: fmt.Sprintf("voice-smoke-%x", b), ChannelType: &typ,
 	}))
-	if err != nil || res.JSON201 == nil || res.JSON201.Id == nil {
+	if err != nil || res.JSON201 == nil || res.JSON201.Id == "" {
 		return "", fmt.Errorf("create voice channel: %v", err)
 	}
-	return *res.JSON201.Id, nil
+	return res.JSON201.Id, nil
 }

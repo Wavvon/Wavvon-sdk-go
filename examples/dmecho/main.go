@@ -1,7 +1,7 @@
 // Command dmecho is an echo program over end-to-end encrypted DMs: whoever
 // writes to it gets their own text back, encrypted. It shows the three things
-// a DM program does: publish its DH key, learn of new messages from dm
-// events, read them with Poll.
+// a DM program does: publish its device key (and keep the device lists
+// fresh), learn of new messages from dm events, read them with Poll.
 //
 //	WAVVON_HUB=http://localhost:3000 WAVVON_SEED=<64 hex> [WAVVON_INVITE=code] go run ./examples/dmecho
 package main
@@ -30,10 +30,13 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// Without a published key nobody can encrypt to this program.
-	if _, err := client.PublishDHKey(ctx); err != nil {
+	// Without a published device key nobody can encrypt to this program.
+	// Start also reports the device in use now and every 24 hours.
+	devices := client.Devices()
+	if _, err := devices.Start(ctx); err != nil {
 		log.Fatal(err)
 	}
+	defer devices.Stop()
 	dms := client.DMs()
 	log.Println("echoing DMs as", id.PublicKey)
 
@@ -58,6 +61,8 @@ func main() {
 			}
 			return
 		}
+		// dm_devices_changed drops the cached device list of that master.
+		devices.HandleEvent(ctx, ev)
 		dm, ok := ev.(*wavvon.DMEvent)
 		if !ok {
 			continue

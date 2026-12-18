@@ -46,10 +46,14 @@ type ClientOptions struct {
 	Retry          RetryOptions
 	// HTTPClient defaults to http.DefaultClient.
 	HTTPClient *http.Client
-	// Store keeps DH pins, DM ratchet sessions and group sender chains. It
-	// defaults to a MemoryStore: state is then lost when the process ends,
-	// and with it the DM conversations it belongs to.
+	// Store keeps this install's device key, the master and device pins, the
+	// DM ratchet sessions and the plaintext of DMs already read. It defaults
+	// to a MemoryStore: state is then lost when the process ends, and with it
+	// this device and the DM conversations it belongs to.
 	Store StateStore
+	// Device names this install in the user's device lists and sets its first
+	// idle setting.
+	Device DeviceOptions
 }
 
 // Client is a program's connection to one hub: a session that renews itself,
@@ -74,8 +78,9 @@ type Client struct {
 	handlers map[int]func(SessionState)
 	nextID   int
 
-	store StateStore
-	dms   *Dms
+	store   StateStore
+	dms     *Dms
+	devices *Devices
 }
 
 // NewClient builds a Client. It does not contact the hub.

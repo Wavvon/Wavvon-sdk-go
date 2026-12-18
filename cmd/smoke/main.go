@@ -181,7 +181,7 @@ func local(ctx context.Context) error {
 		return fmt.Errorf("create role: %v", err)
 	}
 	invite, err := wavvon.Check(owner.Rest.CreateInviteWithResponse(ctx, rest.CreateInviteJSONRequestBody{
-		GrantRoleId: role.JSON201.Id, MaxUses: ptr[int64](1),
+		GrantRoleId: &role.JSON201.Id, MaxUses: ptr[int64](1),
 	}))
 	if err != nil || invite.JSON201 == nil {
 		return fmt.Errorf("create invite: %v", err)
@@ -192,7 +192,7 @@ func local(ctx context.Context) error {
 	}
 	step("role, invite and channel ready")
 
-	err = smoke(ctx, hubURL, deref(invite.JSON201.Code), deref(channel.JSON201.Id))
+	err = smoke(ctx, hubURL, invite.JSON201.Code, channel.JSON201.Id)
 	if err != nil && os.Getenv("WAVVON_SMOKE_VERBOSE") != "" {
 		fmt.Println(log.String())
 	}
@@ -303,8 +303,8 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 			return err
 		}
 		for _, c := range deref(chans.JSON200) {
-			if !deref(c.IsCategory) && (c.ChannelType == nil || *c.ChannelType == "text") {
-				channelID = deref(c.Id)
+			if !c.IsCategory && (c.ChannelType == "" || c.ChannelType == "text") {
+				channelID = c.Id
 				break
 			}
 		}
@@ -342,7 +342,7 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 	if err := post(text); err != nil {
 		return err
 	}
-	if _, err := waitFor("our own message over the socket", func(m wavvon.MessageEvent) bool { return deref(m.Message.Content) == text }); err != nil {
+	if _, err := waitFor("our own message over the socket", func(m wavvon.MessageEvent) bool { return m.Message.Content == text }); err != nil {
 		return err
 	}
 	step("posted a message and saw it come back")
@@ -350,7 +350,7 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 	if err := post("/" + command + " ping"); err != nil {
 		return err
 	}
-	reply, err := waitFor("the slash command reply", func(m wavvon.MessageEvent) bool { return deref(m.Message.Content) == "pong: ping" })
+	reply, err := waitFor("the slash command reply", func(m wavvon.MessageEvent) bool { return m.Message.Content == "pong: ping" })
 	if err != nil {
 		return err
 	}
@@ -362,8 +362,8 @@ func smoke(ctx context.Context, hubURL, inviteCode, channelID string) error {
 	default:
 		return errors.New("the reply landed but the handler never saw the invocation")
 	}
-	if deref(reply.Message.Sender) != session.CanonicalPubkey {
-		return fmt.Errorf("reply sent by %s", deref(reply.Message.Sender))
+	if reply.Message.Sender != session.CanonicalPubkey {
+		return fmt.Errorf("reply sent by %s", reply.Message.Sender)
 	}
 	step("verified the invocation and the reply landed")
 

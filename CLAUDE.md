@@ -41,14 +41,26 @@ explain choices in the commit message.
    re-authenticates on 401), capabilities, app registration, polling, `Check`;
    `pager.go`; `events.go` the WebSocket stream and frame types; `webhooks.go`
    dispatch and outgoing-webhook verification, reply types, `DispatchHandler`.
-   E2E DMs: `dm.go` (`Client.DMs()`, ratchet and sender-key sessions),
-   `dhkey.go` (publish, verify, pin a DH key), `dmcrypto.go` (pure derivations
-   and AEADs, plus the exported voice key wrap and packet seal), `wire.go`
-   (signing bytes), `store.go` (`StateStore`, in-memory default). The crypto is
-   a port of Wavvon-server `crates/identity/src/{dm,voice}.rs`; the Rust SDK is
-   the API reference. Voice: package `voice/` (`voice.go` the room,
+   E2E DMs (multi-device-dms.md): `devices.go` (`Client.Devices()`: this
+   install's random device key, the self-cert, the home hub designation,
+   publication, use reports, the idle setting, verified device lists, master
+   and device pins and their notices), `dm.go` (`Client.DMs()`, envelope v3
+   sealed once and wrapped per device, the 409 `devices_changed` retry),
+   `ratchet.go` (one double ratchet per pair of devices), `dmkept.go` (the
+   only place read and sent plaintext is stored), `dmcrypto.go` (pure
+   derivations and AEADs, the voice key wrap and packet seal), `wire.go` and
+   `devicewire.go` (signing bytes and the signed records), `hubcall.go`
+   (authenticated calls to this hub, unauthenticated ones to any home hub),
+   `store.go` (`StateStore`, in-memory default). The seed is the account
+   entropy: the signing key is subkey 0 and the master is derived from it
+   (`wavvon/master/v1`). The crypto is a port of Wavvon-server
+   `crates/identity/src/{device,dm,voice}.rs`; the Rust SDK is the API
+   reference. There is no pairing, so no history transfer. Voice: package `voice/` (`voice.go` the room,
    `transport.go` the WebRTC data channel over pion (voice-transport-v3.md),
-   `opus.go` the 20 ms check, `pcm_*.go` the optional codec). Events that
+   `opus.go` the 20 ms check, `pcm_*.go` the optional codec). Voice keys are
+   wrapped to the device each participant joined with (`device_record` on
+   `voice_join`); a bundle or key request that arrives before that record is
+   held until the participant's join is seen. Events that
    arrive while `voice_rtc_answer` is awaited are replayed after the join: a
    dropped `voice_key_received` there leaves a listener deaf to that speaker.
 3. **Conformance** - `conformance_test.go` reads Wavvon-server
@@ -82,7 +94,9 @@ explain choices in the commit message.
   format: signed bytes come from wire-format.md and the vectors; a new one is
   a server-side change first. Never model a bot as an account or send
   `is_bot`. Tier 1 is community-axis plus E2E DMs and voice (sdk-dm.md,
-  sdk-voice.md); no pairing or home hub. The SDK offers mechanisms, never
+  sdk-voice.md); no pairing. A program names the hub it reached as its home
+  hub and publishes its device record there before its first DM or voice
+  join (multi-device-dms-plan.md section 3); it decides nothing about it. The SDK offers mechanisms, never
   program policy: only a real interop constraint (a non-20 ms Opus packet)
   refuses input.
 

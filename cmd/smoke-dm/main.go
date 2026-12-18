@@ -1,7 +1,8 @@
-// Command smoke-dm exercises E2E DMs against a real hub with fresh identities:
-// a 1:1 double ratchet (round trip, reply, ratchet step, history re-read), a
-// refused send to a peer with no DH key, a group with sender keys and a
-// rotation, and an explicit plaintext DM.
+// Command smoke-dm exercises multi-device E2E DMs against a real hub with
+// fresh identities: device publication, envelope v3 (round trip, reply,
+// ratchet step, history re-read), a second install of the same account that
+// reads and writes the conversation, a refused send to a peer with no device,
+// and an explicit plaintext DM.
 //
 //	WAVVON_SMOKE_HUB=http://localhost:3000 [WAVVON_SMOKE_SEED=<64 hex>] go run ./cmd/smoke-dm
 //
@@ -71,28 +72,26 @@ func run(ctx context.Context) error {
 	fmt.Println("joined A", a.Identity.PublicKey[:8], "B", b.Identity.PublicKey[:8], "C", c.Identity.PublicKey[:8])
 
 	for _, cl := range []*wavvon.Client{a, b} {
-		if _, err := cl.PublishDHKey(ctx); err != nil {
+		if _, err := cl.Devices().Start(ctx); err != nil {
 			return err
 		}
-	}
-	if again, err := b.PublishDHKey(ctx); err != nil || again {
-		return fmt.Errorf("a second publish must be a no-op: %v, %v", again, err)
+		defer cl.Devices().Stop()
 	}
 	da, db := a.DMs(), b.DMs()
 
-	// C has published no key: encrypting to it is refused, never downgraded.
+	// C has published no device: encrypting to it is refused, never downgraded.
 	toC, err := da.CreateConversation(ctx, c.Identity.PublicKey)
 	if err != nil {
 		return err
 	}
-	var noKey *wavvon.RecipientHasNoKeyError
-	if _, err := da.SendText(ctx, toC.ID, "secret"); !errors.As(err, &noKey) {
-		return fmt.Errorf("expected RecipientHasNoKeyError, got %v", err)
+	var noDevices *wavvon.RecipientHasNoDevicesError
+	if _, err := da.SendText(ctx, toC.ID, "secret"); !errors.As(err, &noDevices) {
+		return fmt.Errorf("expected RecipientHasNoDevicesError, got %v", err)
 	}
 	if left, err := da.Messages(ctx, toC.ID, wavvon.MessagesPage{}); err != nil || len(left) != 0 {
 		return fmt.Errorf("a refused send left %d messages (%v)", len(left), err)
 	}
-	fmt.Println("no DH key: refused, nothing sent")
+	fmt.Println("no device: refused, nothing sent")
 
 	conv, err := da.CreateConversation(ctx, b.Identity.PublicKey)
 	if err != nil {
@@ -154,6 +153,55 @@ func run(ctx context.Context) error {
 		return fmt.Errorf("history re-read lost messages: %d readable", readable)
 	}
 	fmt.Println("1:1 double ratchet: round trip, reply, ratchet step, re-read")
+
+	// A second install of A's account: its own device under the same master.
+	a2, err := wavvon.NewClient(wavvon.ClientOptions{HubURL: hub, Identity: a.Identity, Device: wavvon.DeviceOptions{Label: "second"}})
+	if err != nil {
+		return err
+	}
+	if _, err := a2.Devices().Start(ctx); err != nil {
+		return err
+	}
+	defer a2.Devices().Stop()
+	da2 := a2.DMs()
+	if err := da2.SkipExisting(ctx, conv.ID); err != nil {
+		return err
+	}
+	// The hub refuses B's stale list (409 devices_changed); B seals again.
+	sent, err := db.SendText(ctx, conv.ID, "to both of A")
+	if err != nil {
+		return err
+	}
+	if sent.Devices != 2 {
+		return fmt.Errorf("sealed by B to %d devices, want the two of A", sent.Devices)
+	}
+	for _, d := range []*wavvon.Dms{da, da2} {
+		got, err := d.Poll(ctx, conv.ID)
+		if err != nil {
+			return err
+		}
+		if t, err := texts(got, b.Identity.PublicKey); err != nil {
+			return err
+		} else if err := expect("each device of A reads B", t, "to both of A"); err != nil {
+			return err
+		}
+	}
+	if _, err := da2.SendText(ctx, conv.ID, "from A's second device"); err != nil {
+		return err
+	}
+	a.Devices().Invalidate(a.Identity.MasterPublicKey())
+	for _, d := range []*wavvon.Dms{db, da} {
+		got, err := d.Poll(ctx, conv.ID)
+		if err != nil {
+			return err
+		}
+		if t, err := texts(got, a.Identity.PublicKey); err != nil {
+			return err
+		} else if err := expect("B and A's first device read A's second", t, "from A's second device"); err != nil {
+			return err
+		}
+	}
+	fmt.Println("multi-device: a second install reads and writes, the stale list is refreshed")
 
 	clear, err := da.SendPlaintext(ctx, conv.ID, "explicit plaintext")
 	if err != nil {

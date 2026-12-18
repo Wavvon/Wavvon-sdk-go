@@ -5,22 +5,28 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
 
-// End-to-end encrypted DMs for a program (sdk-dm.md): 1:1 double ratchet (v2
-// send, v2 and v1 receive); direct messages are 1:1 only. Nothing here ever falls
-// back to plaintext: that is the separate, explicit SendPlaintext.
+// End-to-end encrypted DMs for a program (sdk-dm.md, multi-device-dms.md):
+// every linked device reads and writes every conversation. A message is
+// sealed once under a fresh key K (envelope v3), and K is wrapped in one slot
+// per device of the peer and of this program's own other devices, each
+// through a double ratchet between the two device keys. Nothing here ever
+// falls back to plaintext: that is the separate, explicit SendPlaintext.
 
 const (
-	maxSkip    = 1000
-	plainCache = 2048
-	seenCap    = 4096
+	maxSkip     = 1000
+	plainCache  = 2048
+	seenCap     = 4096
+	sendAttempt = 4
 )
 
 // DMPlaintext is what a DM carries inside its ciphertext.
@@ -39,8 +45,9 @@ type Conversation struct {
 }
 
 // DMMessage is one message of a conversation as read. Err is per message: a
-// program keeps going past one it cannot read. A row the hub stored in the
-// clear has Encrypted false; what to do about that is the program's call.
+// program keeps going past one it cannot read (ErrDMNotForThisDevice for one
+// sealed before this device was linked). A row the hub stored in the clear
+// has Encrypted false; what to do about that is the program's call.
 type DMMessage struct {
 	ID             string
 	ConversationID string
@@ -48,10 +55,13 @@ type DMMessage struct {
 	SenderName     *string
 	CreatedAt      int64
 	Encrypted      bool
+	// SenderDeviceID is the device that sent an encrypted message.
+	SenderDeviceID string
+	DeliveryFailed bool
 	// Content is valid when Err is nil.
 	Content DMPlaintext
-	// Err says why the message could not be read: a *DMError, a pin or
-	// missing-key error for the sender.
+	// Err says why the message could not be read: a *DMError, or a
+	// *RecipientHasNoDevicesError or *MasterChangedError for the sender.
 	Err error
 }
 
@@ -59,6 +69,20 @@ type DMMessage struct {
 type Sent struct {
 	ID        string
 	CreatedAt int64
+	// Stashed is false when the message went out but this device's readable
+	// copy could not be stored (always false for a plaintext send).
+	Stashed bool
+	// Devices is how many devices it was sealed to: the peer's and this
+	// program's other ones.
+	Devices int
+}
+
+// Via says where a person on another hub is reached, for
+// CreateConversationVia.
+type Via struct {
+	HubURL string
+	// MasterPubkey is their master key, when known ("" otherwise).
+	MasterPubkey string
 }
 
 // MessagesPage selects a page of Messages.
@@ -69,322 +93,46 @@ type MessagesPage struct {
 	Cursor string
 }
 
-type dmShared struct {
+// Dms is a program's DMs. Obtain it with Client.DMs.
+type Dms struct {
+	c       *Client
+	devices *Devices
+
 	mu sync.Mutex // one ratchet is never advanced by two goroutines at once
 
-	cacheMu sync.Mutex
-	plain   map[string]DMPlaintext
-	order   []string
-
+	cacheMu   sync.Mutex
+	plain     map[string]DMPlaintext
+	order     []string
 	seen      map[string]struct{}
 	seenOrder []string
 }
 
-// Dms is a program's DMs. Obtain it with Client.DMs.
-type Dms struct {
-	c *Client
-	s dmShared
-}
-
-// DMs returns the client's E2E DMs. Publish the DH key first (PublishDHKey).
-// Every call returns the same value: its sessions and caches are shared.
+// DMs returns the client's E2E DMs, sealing with Client.Devices. Every call
+// returns the same value: its sessions and caches are shared.
 func (c *Client) DMs() *Dms {
+	devices := c.Devices()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if c.dms == nil {
-		c.dms = &Dms{c: c, s: dmShared{plain: map[string]DMPlaintext{}, seen: map[string]struct{}{}}}
+		c.dms = &Dms{c: c, devices: devices, plain: map[string]DMPlaintext{}, seen: map[string]struct{}{}}
 	}
 	return c.dms
 }
 
-func (d *Dms) me() string { return d.c.Identity.PublicKey }
+// Devices is the device layer these DMs seal with.
+func (d *Dms) Devices() *Devices { return d.devices }
+
+func (d *Dms) me() string {
+	if k := d.c.CanonicalPubkey(); k != "" {
+		return k
+	}
+	return d.c.Identity.PublicKey
+}
+
+func (d *Dms) store() StateStore { return d.c.store }
 
 // ---------------------------------------------------------------------------
-// State, persisted as JSON (the ratchet's shape matches the desktop client's)
-// ---------------------------------------------------------------------------
-
-type drSession struct {
-	RK        string            `json:"rk"`
-	CKS       *string           `json:"cks"`
-	CKR       *string           `json:"ckr"`
-	NS        uint32            `json:"ns"`
-	NR        uint32            `json:"nr"`
-	PN        uint32            `json:"pn"`
-	DHSPriv   string            `json:"dhs_priv"`
-	DHSPub    string            `json:"dhs_pub"`
-	DHR       *string           `json:"dhr"`
-	MKSkipped map[string]string `json:"mkskipped"`
-}
-
-func hexp(k key32) *string { s := hex.EncodeToString(k[:]); return &s }
-
-func h32(s string) (key32, error) {
-	k, ok := hex32(s)
-	if !ok {
-		return key32{}, dmErr(ErrDMMalformed, "expected 32 bytes of hex")
-	}
-	return k, nil
-}
-
-func cryptoErr(err error) error { return dmErr(ErrDMMalformed, err.Error()) }
-
-func newDRInitiator(myStatic, theirStatic key32, conv string, eph key32) (*drSession, error) {
-	in, err := drInitiatorInit(myStatic, theirStatic, conv, eph)
-	if err != nil {
-		return nil, cryptoErr(err)
-	}
-	return &drSession{
-		RK: hex.EncodeToString(in.rk[:]), CKS: hexp(in.cks),
-		DHSPriv: hex.EncodeToString(eph[:]), DHSPub: hex.EncodeToString(in.ephPub[:]),
-		MKSkipped: map[string]string{},
-	}, nil
-}
-
-func newDRResponder(myStatic, theirStatic key32, conv, incomingDHR string, eph key32) (*drSession, error) {
-	inc, err := h32(incomingDHR)
-	if err != nil {
-		return nil, err
-	}
-	in, err := drResponderInit(myStatic, theirStatic, conv, inc, eph)
-	if err != nil {
-		return nil, cryptoErr(err)
-	}
-	dhr := incomingDHR
-	return &drSession{
-		RK: hex.EncodeToString(in.rk[:]), CKS: hexp(in.cks), CKR: hexp(in.ckr),
-		DHSPriv: hex.EncodeToString(eph[:]), DHSPub: hex.EncodeToString(in.ephPub[:]),
-		DHR: &dhr, MKSkipped: map[string]string{},
-	}, nil
-}
-
-// seal seals plaintext, advancing the sending chain; it returns the
-// ciphertext, message_index and prev_count.
-func (s *drSession) seal(plaintext []byte) ([]byte, uint32, uint32, error) {
-	if s.CKS == nil {
-		return nil, 0, 0, dmErr(ErrDMNoSession, "")
-	}
-	cks, err := h32(*s.CKS)
-	if err != nil {
-		return nil, 0, 0, err
-	}
-	mk, next := drKDFCK(cks)
-	ct := drMessageSeal(mk, plaintext)
-	index, prev := s.NS, s.PN
-	s.CKS = hexp(next)
-	s.NS++
-	return ct, index, prev, nil
-}
-
-// open is the receive algorithm of e2e-encryption.md "1:1 DM Encryption - v2":
-// skipped-key cache, DH-ratchet step on a new remote key, chain advance. The
-// caller works on a copy and keeps it only on success.
-func (s *drSession) open(dhPub string, index, prev uint32, ct []byte) ([]byte, error) {
-	opened := func(mk key32) ([]byte, error) {
-		out, err := drMessageOpen(mk, ct)
-		if err != nil {
-			return nil, dmErr(ErrDMDecryptionFailed, "")
-		}
-		return out, nil
-	}
-	if mkHex, ok := s.MKSkipped[dhPub+":"+strconv.FormatUint(uint64(index), 10)]; ok {
-		delete(s.MKSkipped, dhPub+":"+strconv.FormatUint(uint64(index), 10))
-		mk, err := h32(mkHex)
-		if err != nil {
-			return nil, err
-		}
-		return opened(mk)
-	}
-	if s.DHR == nil || *s.DHR != dhPub {
-		if s.CKR != nil {
-			old := ""
-			if s.DHR != nil {
-				old = *s.DHR
-			}
-			ckr, err := h32(*s.CKR)
-			if err != nil {
-				return nil, err
-			}
-			if _, err := s.skip(old, ckr, s.NR, prev); err != nil {
-				return nil, err
-			}
-		}
-		their, err := h32(dhPub)
-		if err != nil {
-			return nil, err
-		}
-		rk, err := h32(s.RK)
-		if err != nil {
-			return nil, err
-		}
-		mySecret, err := h32(s.DHSPriv)
-		if err != nil {
-			return nil, err
-		}
-		d1, err := x25519(mySecret, their)
-		if err != nil {
-			return nil, cryptoErr(err)
-		}
-		rk, ckr := drKDFRK(rk, d1)
-		newPriv := randomKey()
-		d2, err := x25519(newPriv, their)
-		if err != nil {
-			return nil, cryptoErr(err)
-		}
-		rk, cks := drKDFRK(rk, d2)
-		pub := x25519Pub(newPriv)
-		s.RK = hex.EncodeToString(rk[:])
-		s.CKS = hexp(cks)
-		s.PN = s.NS
-		s.NS = 0
-		s.NR = 0
-		d := dhPub
-		s.DHR = &d
-		s.CKR = hexp(ckr)
-		s.DHSPriv = hex.EncodeToString(newPriv[:])
-		s.DHSPub = hex.EncodeToString(pub[:])
-	}
-	if s.CKR == nil {
-		return nil, dmErr(ErrDMNoSession, "")
-	}
-	ckr, err := h32(*s.CKR)
-	if err != nil {
-		return nil, err
-	}
-	ckr, err = s.skip(dhPub, ckr, s.NR, index)
-	if err != nil {
-		return nil, err
-	}
-	mk, next := drKDFCK(ckr)
-	plain, err := opened(mk)
-	if err != nil {
-		return nil, err
-	}
-	s.CKR = hexp(next)
-	s.NR = index + 1
-	return plain, nil
-}
-
-// skip caches the message keys of chain dh from `from` up to (not including)
-// `to` and returns the chain key at `to`.
-func (s *drSession) skip(dh string, ck key32, from, to uint32) (key32, error) {
-	var gap int
-	if to > from {
-		gap = int(to - from)
-	}
-	if len(s.MKSkipped)+gap > maxSkip {
-		return key32{}, dmErr(ErrDMTooManySkipped, "")
-	}
-	if s.MKSkipped == nil {
-		s.MKSkipped = map[string]string{}
-	}
-	for n := from; n < to; n++ {
-		mk, next := drKDFCK(ck)
-		s.MKSkipped[dh+":"+strconv.FormatUint(uint64(n), 10)] = hex.EncodeToString(mk[:])
-		ck = next
-	}
-	return ck, nil
-}
-
-func getJSON[T any](s StateStore, key string) (*T, error) {
-	b, err := s.Get(key)
-	if err != nil || b == nil {
-		return nil, err
-	}
-	v := new(T)
-	if err := json.Unmarshal(b, v); err != nil {
-		return nil, fmt.Errorf("wavvon: state %s is not valid: %w", key, err)
-	}
-	return v, nil
-}
-
-func putJSON(s StateStore, key string, v any) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	return s.Put(key, b)
-}
-
-// ---------------------------------------------------------------------------
-// Envelope checks
-// ---------------------------------------------------------------------------
-
-type envelope map[string]any
-
-func (e envelope) text(k string) string { s, _ := e[k].(string); return s }
-
-func (e envelope) u32(k string) (uint32, bool) {
-	f, ok := e[k].(float64)
-	if !ok || f < 0 || f > 1<<32-1 || f != float64(uint32(f)) {
-		return 0, false
-	}
-	return uint32(f), true
-}
-
-// verifyEnvelope checks that sender (the member the hub names) signed the
-// envelope: directly, or through a device whose SubkeyCert sender issued. The
-// hub checked too; a program does not rely on that.
-func verifyEnvelope(conv string, env envelope, sender string) error {
-	bad := dmErr(ErrDMNotSignedBySender, "")
-	if env.text("sender_pubkey") != sender {
-		return bad
-	}
-	var signed []byte
-	if v, _ := env["v"].(float64); v == 2 {
-		index, ok1 := env.u32("message_index")
-		prev, ok2 := env.u32("prev_count")
-		if !ok1 || !ok2 {
-			return bad
-		}
-		signed = DREnvelopeSigningBytes(conv, index, prev, env.text("ciphertext_hex"), env.text("dh_pubkey_hex"))
-	} else {
-		signed = DMEnvelopeSigningBytes(conv, env.text("ciphertext_hex"), env.text("nonce_hex"), env.text("dh_pubkey_hex"))
-	}
-	sig, err := hex.DecodeString(env.text("signature_hex"))
-	if err != nil {
-		return bad
-	}
-	signer := sender
-	if raw, ok := env["signer_cert"]; ok && raw != nil {
-		b, _ := json.Marshal(raw)
-		var cert SubkeyCert
-		if json.Unmarshal(b, &cert) != nil || cert.MasterPubkey != sender || cert.Verify() != nil {
-			return bad
-		}
-		signer = cert.SubkeyPubkey
-	}
-	if verifySig(signer, signed, sig) != nil {
-		return bad
-	}
-	return nil
-}
-
-func parsePlaintext(b []byte) (DMPlaintext, error) {
-	var p DMPlaintext
-	if err := json.Unmarshal(b, &p); err != nil {
-		return p, dmErr(ErrDMMalformed, "plaintext JSON: "+err.Error())
-	}
-	return p, nil
-}
-
-func (e envelope) hexField(k string) ([]byte, error) {
-	b, err := hex.DecodeString(e.text(k))
-	if err != nil {
-		return nil, dmErr(ErrDMMalformed, k+" is not hex")
-	}
-	return b, nil
-}
-
-func (e envelope) mustU32(k string) (uint32, error) {
-	v, ok := e.u32(k)
-	if !ok {
-		return 0, dmErr(ErrDMMalformed, k+" missing")
-	}
-	return v, nil
-}
-
-// ---------------------------------------------------------------------------
-// Conversations and sending
+// Conversations
 // ---------------------------------------------------------------------------
 
 // Conversation fetches one conversation.
@@ -396,8 +144,8 @@ func (d *Dms) Conversation(ctx context.Context, id string) (*Conversation, error
 	return &conv, nil
 }
 
-// Conversations lists every conversation, paged to exhaustion where the hub
-// pages (capability list.cursor.lists).
+// Conversations lists every direct conversation, paged to exhaustion where
+// the hub pages (capability list.cursor.lists).
 func (d *Dms) Conversations(ctx context.Context) ([]Conversation, error) {
 	paged, err := d.c.HasCapability(ctx, "list.cursor.lists")
 	if err != nil {
@@ -418,8 +166,6 @@ func (d *Dms) Conversations(ctx context.Context) ([]Conversation, error) {
 		}
 		out = append(out, page...)
 		if !paged || len(page) < 500 {
-			// Direct messages are 1:1 only: a group an older hub still holds
-			// is not listed.
 			direct := out[:0]
 			for _, c := range out {
 				if isDirect(&c) {
@@ -435,44 +181,279 @@ func (d *Dms) Conversations(ctx context.Context) ([]Conversation, error) {
 // the caller). One with a member you already talk to is returned, not
 // duplicated.
 func (d *Dms) CreateConversation(ctx context.Context, member string) (*Conversation, error) {
+	return d.create(ctx, member, nil)
+}
+
+// CreateConversationVia is CreateConversation for a person on another hub:
+// where to reach them and, when known, their master key (pinned).
+func (d *Dms) CreateConversationVia(ctx context.Context, member string, via Via) (*Conversation, error) {
+	return d.create(ctx, member, &via)
+}
+
+func (d *Dms) create(ctx context.Context, member string, via *Via) (*Conversation, error) {
+	body := map[string]any{"members": []string{member}}
+	if via != nil {
+		body["member_hubs"] = map[string]string{member: via.HubURL}
+		if via.MasterPubkey != "" {
+			body["member_masters"] = map[string]string{member: via.MasterPubkey}
+		}
+	}
 	var conv Conversation
-	if err := d.c.jsonCall(ctx, http.MethodPost, "/conversations", nil, map[string]any{"members": []string{member}}, &conv); err != nil {
+	if err := d.c.jsonCall(ctx, http.MethodPost, "/conversations", nil, body, &conv); err != nil {
 		return nil, err
+	}
+	if via != nil {
+		if err := d.devices.RememberPeer(member, via.HubURL, via.MasterPubkey); err != nil {
+			return nil, err
+		}
 	}
 	return &conv, nil
 }
+
+func isDirect(c *Conversation) bool {
+	return c.ConvType == "dm" && len(c.Members) == 2
+}
+
+// peerOf is the other member of a direct conversation, held to the one first
+// seen.
+func (d *Dms) peerOf(c *Conversation, me string) (string, error) {
+	peer := ""
+	for _, m := range c.Members {
+		if m == me {
+			continue
+		}
+		if peer != "" && peer != m {
+			return "", dmErr(ErrDMNoPeer, "")
+		}
+		peer = m
+	}
+	if peer == "" {
+		return "", dmErr(ErrDMNoPeer, "")
+	}
+	key := "peer/" + c.ID
+	pinned, err := d.store().Get(key)
+	switch {
+	case err != nil:
+		return "", err
+	case pinned == nil:
+		return peer, d.store().Put(key, []byte(peer))
+	case string(pinned) != peer:
+		return "", dmErr(ErrDMPeerChanged, "")
+	}
+	return peer, nil
+}
+
+// PeerMasterChanged is the *MasterChangedError that blocks the conversation
+// because the peer's master changed, or nil. A failed lookup is not a change:
+// sending checks again and refuses then.
+func (d *Dms) PeerMasterChanged(ctx context.Context, c *Conversation) error {
+	me := d.me()
+	for _, m := range c.Members {
+		if m == me {
+			continue
+		}
+		_, err := d.devices.List(ctx, m, ListOptions{})
+		var mc *MasterChangedError
+		if errors.As(err, &mc) {
+			return mc
+		}
+		return nil
+	}
+	return nil
+}
+
+// AcceptMaster records that the user checked with pubkey and accepts the
+// master its devices now name.
+func (d *Dms) AcceptMaster(ctx context.Context, pubkey string) error {
+	return d.devices.AcceptMaster(ctx, pubkey)
+}
+
+// AcceptDeviceKey records that the user checked and accepts the new key of
+// one known device.
+func (d *Dms) AcceptDeviceKey(master, deviceID string) error {
+	return d.devices.AcceptDeviceKey(master, deviceID)
+}
+
+// ---------------------------------------------------------------------------
+// Sending
+// ---------------------------------------------------------------------------
 
 // SendText is Send with a text-only message.
 func (d *Dms) SendText(ctx context.Context, conv, text string) (*Sent, error) {
 	return d.Send(ctx, conv, DMPlaintext{Content: text})
 }
 
-// Send encrypts with the double ratchet and sends. It fails with
-// *RecipientHasNoKeyError or *DHKeyChangedError rather than ever sending in
-// the clear.
+func newUUID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
+}
+
+// Send seals the message once and wraps its key for every live device of the
+// peer and of this program's other devices, then sends. A devices_changed
+// answer refreshes the lists and seals again. It fails with
+// *RecipientHasNoDevicesError, *MasterChangedError or a hub error (a
+// transient lookup failure included) rather than ever sending in the clear.
 func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent, error) {
-	d.s.mu.Lock()
-	defer d.s.mu.Unlock()
-	c, err := d.Conversation(ctx, conv)
-	if err != nil {
+	if err := d.c.RequireCapability(ctx, "dms.devices"); err != nil {
 		return nil, err
 	}
-	plaintext, err := json.Marshal(message)
+	if _, err := d.devices.EnsurePublished(ctx); err != nil {
+		return nil, err
+	}
+	me := d.me()
+	c, err := d.Conversation(ctx, conv)
 	if err != nil {
 		return nil, err
 	}
 	if !isDirect(c) {
 		return nil, dmErr(ErrDMMalformed, "not a direct conversation")
 	}
-	body, err := d.sealDR(ctx, c, plaintext)
+	peer, err := d.peerOf(c, me)
 	if err != nil {
 		return nil, err
 	}
-	return d.postMessage(ctx, conv, body)
+	// A session of the shared-key model can never be read again.
+	if err := d.store().Delete("dr/" + conv); err != nil {
+		return nil, err
+	}
+	plaintext, err := json.Marshal(message)
+	if err != nil {
+		return nil, err
+	}
+	cert, err := d.devices.OwnCert(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ownMaster := d.devices.OwnMaster()
+	messageID, err := newUUID()
+	if err != nil {
+		return nil, err
+	}
+	fresh := false
+	for range sendAttempt {
+		opts := ListOptions{Fresh: fresh}
+		mine, err := d.devices.List(ctx, ownMaster, opts)
+		if err != nil {
+			return nil, err
+		}
+		theirs, err := d.devices.List(ctx, peer, opts)
+		if err != nil {
+			return nil, err
+		}
+		d.mu.Lock()
+		env, err := d.seal(c.ID, me, messageID, peer, mine, theirs, plaintext)
+		d.mu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+		env.SignerCert = &cert
+		env.SignatureHex = hex.EncodeToString(d.c.Identity.Sign(env.SigningBytes()))
+		var v struct {
+			ID        string `json:"id"`
+			CreatedAt int64  `json:"created_at"`
+		}
+		err = d.c.jsonCall(ctx, http.MethodPost, "/conversations/"+url.PathEscape(conv)+"/messages", nil, map[string]any{"encrypted_envelope": env}, &v)
+		var he *HubError
+		if errors.As(err, &he) && he.Status == http.StatusConflict {
+			if strings.Contains(he.Body, "message_id_taken") {
+				if messageID, err = newUUID(); err != nil {
+					return nil, err
+				}
+				continue
+			}
+			var body struct {
+				Error   string                     `json:"error"`
+				Masters map[string]json.RawMessage `json:"masters"`
+			}
+			if json.Unmarshal([]byte(he.Body), &body) == nil && body.Error == "devices_changed" {
+				if err := d.devices.ingestFromConflict(ctx, body.Masters); err != nil {
+					return nil, err
+				}
+				fresh = true
+				continue
+			}
+			return nil, err
+		}
+		if err != nil {
+			return nil, err
+		}
+		return &Sent{ID: v.ID, CreatedAt: v.CreatedAt, Stashed: keepSent(d.store(), v.ID, message), Devices: len(env.Slots)}, nil
+	}
+	return nil, dmErr(ErrDMDevicesChanged, "")
 }
 
-func isDirect(c *Conversation) bool {
-	return c.ConvType == "dm" && len(c.Members) == 2
+func sessionKey(conv, mine, theirs string) string { return "dr3/" + conv + "/" + mine + "/" + theirs }
+
+func prevKey(conv, mine, theirs string) string { return "dr3prev/" + conv + "/" + mine + "/" + theirs }
+
+// seal builds the envelope, unsigned. The caller holds d.mu.
+func (d *Dms) seal(conv, me, messageID, peer string, mine, theirs *DeviceList, plaintext []byte) (*DMEnvelopeV3, error) {
+	own, err := d.devices.OwnKey()
+	if err != nil {
+		return nil, err
+	}
+	secret, err := d.devices.ownSecret()
+	if err != nil {
+		return nil, err
+	}
+	var targets []LiveDevice
+	for _, t := range theirs.Devices {
+		if !t.Blocked {
+			targets = append(targets, t)
+		}
+	}
+	if len(targets) == 0 {
+		return nil, &RecipientHasNoDevicesError{PublicKey: peer}
+	}
+	for _, t := range mine.Devices {
+		if !t.Blocked && t.Record.DeviceID != own.DeviceID {
+			targets = append(targets, t)
+		}
+	}
+	k := randomKey()
+	var nonce [12]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		return nil, err
+	}
+	body := dmV3BodySeal(k, nonce, conv, messageID, plaintext)
+	slots := make([]DMSlot, 0, len(targets))
+	for _, t := range targets {
+		theirsID := t.Record.DeviceID
+		sk := sessionKey(conv, own.DeviceID, theirsID)
+		session, err := getJSON[drSession](d.store(), sk)
+		if err != nil {
+			return nil, err
+		}
+		if session == nil {
+			dh, err := h32(t.Record.DHPubkeyHex)
+			if err != nil {
+				return nil, err
+			}
+			if session, err = newDRInitiator(secret, dh, conv, randomKey()); err != nil {
+				return nil, err
+			}
+		}
+		dhPub := session.DHSPub
+		keyCt, index, prev, err := session.seal(k[:])
+		if err != nil {
+			return nil, err
+		}
+		// Persisted before the POST: a key is never used twice, and a failed
+		// send leaves a gap the receiver skips over.
+		if err := putJSON(d.store(), sk, session); err != nil {
+			return nil, err
+		}
+		slots = append(slots, DMSlot{DeviceID: theirsID, DHPubkeyHex: dhPub, MessageIndex: index, PrevCount: prev, KeyCtHex: hex.EncodeToString(keyCt)})
+	}
+	return &DMEnvelopeV3{
+		V: 3, ConvID: conv, MessageID: messageID, SenderPubkey: me, SenderDeviceID: own.DeviceID,
+		BodyNonceHex: hex.EncodeToString(nonce[:]), BodyCtHex: hex.EncodeToString(body), Slots: slots,
+	}, nil
 }
 
 // SendPlaintext is the explicit, signed plaintext DM. Whether to ever call it
@@ -486,13 +467,10 @@ func (d *Dms) SendPlaintext(ctx context.Context, conv, content string) (*Sent, e
 	if err != nil {
 		return nil, err
 	}
-	var rnd [16]byte
-	if _, err := rand.Read(rnd[:]); err != nil {
+	messageID, err := newUUID()
+	if err != nil {
 		return nil, err
 	}
-	rnd[6] = rnd[6]&0x0f | 0x40
-	rnd[8] = rnd[8]&0x3f | 0x80
-	messageID := fmt.Sprintf("%x-%x-%x-%x-%x", rnd[0:4], rnd[4:6], rnd[6:8], rnd[8:10], rnd[10:])
 	createdAt := uint64(time.Now().Unix())
 	var signing []byte
 	if v2 {
@@ -509,10 +487,6 @@ func (d *Dms) SendPlaintext(ctx context.Context, conv, content string) (*Sent, e
 		body["message_id"] = messageID
 		body["created_at"] = createdAt
 	}
-	return d.postMessage(ctx, conv, body)
-}
-
-func (d *Dms) postMessage(ctx context.Context, conv string, body any) (*Sent, error) {
 	var v struct {
 		ID        string `json:"id"`
 		CreatedAt int64  `json:"created_at"`
@@ -523,63 +497,28 @@ func (d *Dms) postMessage(ctx context.Context, conv string, body any) (*Sent, er
 	return &Sent{ID: v.ID, CreatedAt: v.CreatedAt}, nil
 }
 
-func (d *Dms) sealDR(ctx context.Context, c *Conversation, plaintext []byte) (any, error) {
-	me := d.me()
-	peer := ""
-	for _, m := range c.Members {
-		if m != me {
-			peer = m
-			break
-		}
-	}
-	if peer == "" {
-		return nil, dmErr(ErrDMMalformed, "conversation has no other member")
-	}
-	key := "dr/" + c.ID
-	session, err := getJSON[drSession](d.c.store, key)
-	if err != nil {
-		return nil, err
-	}
-	if session == nil {
-		their, err := d.c.PeerDHKey(ctx, peer)
-		if err != nil {
-			return nil, err
-		}
-		if session, err = newDRInitiator(d.c.Identity.dhSecret(), their, c.ID, randomKey()); err != nil {
-			return nil, err
-		}
-	}
-	dhPub := session.DHSPub
-	ct, index, prev, err := session.seal(plaintext)
-	if err != nil {
-		return nil, err
-	}
-	// Persisted before the POST: a key is never used twice, and a failed send
-	// leaves a gap the receiver skips over.
-	if err := putJSON(d.c.store, key, session); err != nil {
-		return nil, err
-	}
-	ctHex := hex.EncodeToString(ct)
-	sig := hex.EncodeToString(d.c.Identity.Sign(DREnvelopeSigningBytes(c.ID, index, prev, ctHex, dhPub)))
-	return map[string]any{"encrypted_envelope": map[string]any{
-		"sender_pubkey": me, "conv_id": c.ID, "ciphertext_hex": ctHex, "nonce_hex": "",
-		"dh_pubkey_hex": dhPub, "signature_hex": sig, "v": 2, "message_index": index, "prev_count": prev,
-	}}, nil
-}
-
 // ---------------------------------------------------------------------------
 // Receiving
 // ---------------------------------------------------------------------------
 
 type dmRow struct {
-	ID                string   `json:"id"`
-	ConversationID    string   `json:"conversation_id"`
-	Sender            string   `json:"sender"`
-	SenderName        *string  `json:"sender_name"`
-	Content           *string  `json:"content"`
-	CreatedAt         int64    `json:"created_at"`
-	Attachments       []any    `json:"attachments"`
-	EncryptedEnvelope envelope `json:"encrypted_envelope"`
+	ID                string          `json:"id"`
+	ConversationID    string          `json:"conversation_id"`
+	Sender            string          `json:"sender"`
+	SenderName        *string         `json:"sender_name"`
+	Content           *string         `json:"content"`
+	CreatedAt         int64           `json:"created_at"`
+	Attachments       []any           `json:"attachments"`
+	IsEncrypted       bool            `json:"is_encrypted"`
+	DeliveryFailed    bool            `json:"delivery_failed"`
+	EncryptedEnvelope json.RawMessage `json:"encrypted_envelope"`
+}
+
+func (r *dmRow) envelope() json.RawMessage {
+	if len(r.EncryptedEnvelope) == 0 || string(r.EncryptedEnvelope) == "null" {
+		return nil
+	}
+	return r.EncryptedEnvelope
 }
 
 // Messages reads a page of a conversation, each message decrypted. Transient
@@ -654,32 +593,40 @@ func (d *Dms) rows(ctx context.Context, conv string, q url.Values) ([]dmRow, err
 }
 
 func (d *Dms) isSeen(id string) bool {
-	d.s.cacheMu.Lock()
-	defer d.s.cacheMu.Unlock()
-	_, ok := d.s.seen[id]
+	d.cacheMu.Lock()
+	defer d.cacheMu.Unlock()
+	_, ok := d.seen[id]
 	return ok
 }
 
 func (d *Dms) markSeen(id string) {
-	d.s.cacheMu.Lock()
-	defer d.s.cacheMu.Unlock()
-	if _, ok := d.s.seen[id]; ok {
+	d.cacheMu.Lock()
+	defer d.cacheMu.Unlock()
+	if _, ok := d.seen[id]; ok {
 		return
 	}
-	d.s.seen[id] = struct{}{}
-	d.s.seenOrder = append(d.s.seenOrder, id)
-	if len(d.s.seenOrder) > seenCap {
-		delete(d.s.seen, d.s.seenOrder[0])
-		d.s.seenOrder = d.s.seenOrder[1:]
+	d.seen[id] = struct{}{}
+	d.seenOrder = append(d.seenOrder, id)
+	if len(d.seenOrder) > seenCap {
+		delete(d.seen, d.seenOrder[0])
+		d.seenOrder = d.seenOrder[1:]
 	}
 }
 
 func (d *Dms) readRow(ctx context.Context, conv string, row dmRow) (DMMessage, error) {
+	env := row.envelope()
 	m := DMMessage{
 		ID: row.ID, ConversationID: row.ConversationID, Sender: row.Sender, SenderName: row.SenderName,
-		CreatedAt: row.CreatedAt, Encrypted: row.EncryptedEnvelope != nil,
+		CreatedAt: row.CreatedAt, Encrypted: row.IsEncrypted || env != nil, DeliveryFailed: row.DeliveryFailed,
 	}
-	plain, err := d.openRow(ctx, conv, row)
+	if env != nil {
+		var head struct {
+			SenderDeviceID string `json:"sender_device_id"`
+		}
+		_ = json.Unmarshal(env, &head)
+		m.SenderDeviceID = head.SenderDeviceID
+	}
+	plain, err := d.openRow(ctx, conv, row, m.Encrypted)
 	if err != nil && !perMessage(err) {
 		return m, err
 	}
@@ -687,113 +634,285 @@ func (d *Dms) readRow(ctx context.Context, conv string, row dmRow) (DMMessage, e
 	return m, nil
 }
 
-func (d *Dms) openRow(ctx context.Context, conv string, row dmRow) (DMPlaintext, error) {
-	d.s.cacheMu.Lock()
-	hit, ok := d.s.plain[row.ID]
-	d.s.cacheMu.Unlock()
+func (d *Dms) cached(id string) (*DMPlaintext, error) {
+	d.cacheMu.Lock()
+	hit, ok := d.plain[id]
+	d.cacheMu.Unlock()
 	if ok {
-		return hit, nil
+		return &hit, nil
 	}
-	d.s.mu.Lock()
-	defer d.s.mu.Unlock()
-	var plain DMPlaintext
-	switch {
-	case row.EncryptedEnvelope != nil:
-		if err := verifyEnvelope(conv, row.EncryptedEnvelope, row.Sender); err != nil {
-			return plain, err
-		}
-		if row.Sender == d.me() {
-			return plain, dmErr(ErrDMOwnMessage, "")
-		}
-		var raw []byte
-		var err error
-		if v, _ := row.EncryptedEnvelope["v"].(float64); v == 2 {
-			raw, err = d.openDR(ctx, conv, row.EncryptedEnvelope, row.Sender)
-		} else {
-			raw, err = d.openV1(conv, row.EncryptedEnvelope)
-		}
-		if err != nil {
-			return plain, err
-		}
-		if plain, err = parsePlaintext(raw); err != nil {
-			return plain, err
-		}
-	default:
-		plain = DMPlaintext{Attachments: row.Attachments}
+	return keptPlaintext(d.store(), id)
+}
+
+func (d *Dms) openRow(ctx context.Context, conv string, row dmRow, encrypted bool) (DMPlaintext, error) {
+	if !encrypted {
+		p := DMPlaintext{Attachments: row.Attachments}
 		if row.Content != nil {
-			plain.Content = *row.Content
+			p.Content = *row.Content
+		}
+		return p, nil
+	}
+	if hit, err := d.cached(row.ID); err != nil || hit != nil {
+		if hit == nil {
+			return DMPlaintext{}, err
+		}
+		return *hit, nil
+	}
+	plain, err := d.decrypt(ctx, conv, row)
+	if err != nil {
+		return plain, err
+	}
+	d.cacheMu.Lock()
+	if _, ok := d.plain[row.ID]; !ok {
+		d.plain[row.ID] = plain
+		d.order = append(d.order, row.ID)
+		if len(d.order) > plainCache {
+			delete(d.plain, d.order[0])
+			d.order = d.order[1:]
 		}
 	}
-	d.s.cacheMu.Lock()
-	defer d.s.cacheMu.Unlock()
-	if _, ok := d.s.plain[row.ID]; !ok {
-		d.s.plain[row.ID] = plain
-		d.s.order = append(d.s.order, row.ID)
-		if len(d.s.order) > plainCache {
-			delete(d.s.plain, d.s.order[0])
-			d.s.order = d.s.order[1:]
-		}
-	}
+	d.cacheMu.Unlock()
+	keepReceived(d.store(), row.ID, plain)
 	return plain, nil
 }
 
-func (d *Dms) openV1(conv string, env envelope) ([]byte, error) {
-	their, ok := hex32(env.text("dh_pubkey_hex"))
-	if !ok {
-		return nil, dmErr(ErrDMMalformed, "dh_pubkey_hex")
+// verifyEnvelope checks that sender (the member the hub names) signed the
+// envelope: directly, or through a cert whose master signature is valid and
+// whose subkey signed. It returns the signing key and the cert's master ("").
+// The hub checked too; a program does not rely on that.
+func verifyEnvelope(conv string, env *DMEnvelopeV3, sender string) (signer, certMaster string, err error) {
+	bad := dmErr(ErrDMNotSignedBySender, "")
+	if env.V != 3 {
+		return "", "", dmErr(ErrDMMalformed, "not an envelope v3")
 	}
-	key, err := dmKeyV1(d.c.Identity.dhSecret(), their, conv)
-	if err != nil {
-		return nil, cryptoErr(err)
+	if env.SenderPubkey != sender || env.ConvID != conv {
+		return "", "", bad
 	}
-	nonce, err := env.hexField("nonce_hex")
-	if err != nil {
-		return nil, err
+	signer = sender
+	if env.SignerCert != nil {
+		if env.SignerCert.Verify() != nil {
+			return "", "", bad
+		}
+		signer, certMaster = env.SignerCert.SubkeyPubkey, env.SignerCert.MasterPubkey
 	}
-	ct, err := env.hexField("ciphertext_hex")
-	if err != nil {
-		return nil, err
+	if verifySigHex(signer, env.SigningBytes(), env.SignatureHex) != nil {
+		return "", "", bad
 	}
-	out, err := aeadOpen(key, nonce, ct, nil)
-	if err != nil {
-		return nil, dmErr(ErrDMDecryptionFailed, "")
-	}
-	return out, nil
+	return signer, certMaster, nil
 }
 
-func (d *Dms) openDR(ctx context.Context, conv string, env envelope, sender string) ([]byte, error) {
-	key := "dr/" + conv
-	dhPub := env.text("dh_pubkey_hex")
-	session, err := getJSON[drSession](d.c.store, key)
-	if err != nil {
-		return nil, err
+func parsePlaintext(b []byte) (DMPlaintext, error) {
+	var p DMPlaintext
+	if err := json.Unmarshal(b, &p); err != nil {
+		return p, dmErr(ErrDMMalformed, "plaintext JSON: "+err.Error())
 	}
-	if session == nil {
-		// First inbound message of a conversation this side never sent in:
-		// responder-init from the sender's published key.
-		their, err := d.c.PeerDHKey(ctx, sender)
+	return p, nil
+}
+
+func (d *Dms) decrypt(ctx context.Context, conv string, row dmRow) (DMPlaintext, error) {
+	raw := row.envelope()
+	if raw == nil {
+		return DMPlaintext{}, dmErr(ErrDMMalformed, "the hub sent an encrypted message without its envelope")
+	}
+	var env DMEnvelopeV3
+	if json.Unmarshal(raw, &env) != nil {
+		return DMPlaintext{}, dmErr(ErrDMMalformed, "not an envelope v3")
+	}
+	if env.MessageID != row.ID {
+		return DMPlaintext{}, dmErr(ErrDMNotSignedBySender, "")
+	}
+	signer, certMaster, err := verifyEnvelope(conv, &env, row.Sender)
+	if err != nil {
+		return DMPlaintext{}, err
+	}
+	own, err := d.devices.OwnKey()
+	if err != nil {
+		return DMPlaintext{}, err
+	}
+	me := d.me()
+	if row.Sender == me && env.SenderDeviceID == own.DeviceID {
+		return DMPlaintext{}, dmErr(ErrDMNotForThisDevice, "")
+	}
+	senderDH, err := d.senderDevice(ctx, row.Sender, me, &env, signer, certMaster)
+	if err != nil {
+		return DMPlaintext{}, err
+	}
+	var slot *DMSlot
+	for i := range env.Slots {
+		if env.Slots[i].DeviceID == own.DeviceID {
+			slot = &env.Slots[i]
+		}
+	}
+	if slot == nil {
+		return DMPlaintext{}, dmErr(ErrDMNotForThisDevice, "")
+	}
+	d.mu.Lock()
+	k, err := d.openSlot(conv, own.DeviceID, env.SenderDeviceID, senderDH, slot)
+	d.mu.Unlock()
+	if err != nil {
+		return DMPlaintext{}, err
+	}
+	nonce, err1 := hex.DecodeString(env.BodyNonceHex)
+	ct, err2 := hex.DecodeString(env.BodyCtHex)
+	if err1 != nil || err2 != nil {
+		return DMPlaintext{}, dmErr(ErrDMMalformed, "body is not hex")
+	}
+	b, err := dmV3BodyOpen(k, nonce, conv, env.MessageID, ct)
+	if err != nil {
+		return DMPlaintext{}, dmErr(ErrDMDecryptionFailed, "")
+	}
+	return parsePlaintext(b)
+}
+
+// senderDevice is the sending device's DM key: a device of the master pinned
+// for the sender, whose record is signed by the key that signed the envelope,
+// and not one whose key changed. One that has left the list since is read
+// from its pin.
+func (d *Dms) senderDevice(ctx context.Context, sender, me string, env *DMEnvelopeV3, signer, certMaster string) (string, error) {
+	ownMaster := d.devices.OwnMaster()
+	who := sender
+	if sender == me {
+		who = ownMaster
+	}
+	list, err := d.devices.List(ctx, who, ListOptions{})
+	var mc *MasterChangedError
+	var nd *RecipientHasNoDevicesError
+	switch {
+	case errors.As(err, &mc):
+		return "", dmErr(ErrDMMasterChanged, "")
+	case errors.As(err, &nd):
+		list = nil
+	case err != nil:
+		return "", err
+	}
+	var master string
+	switch {
+	case list != nil:
+		master = list.Master
+	case sender == me:
+		master = ownMaster
+	default:
+		b, err := d.store().Get("master/" + sender)
 		if err != nil {
-			return nil, err
+			return "", err
 		}
-		if session, err = newDRResponder(d.c.Identity.dhSecret(), their, conv, dhPub, randomKey()); err != nil {
-			return nil, err
+		if b == nil {
+			return "", dmErr(ErrDMUnknownDevice, "")
+		}
+		master = string(b)
+	}
+	if certMaster != "" && certMaster != master {
+		return "", dmErr(ErrDMMasterChanged, "")
+	}
+	var gone *DeviceKeyRecord
+	if list != nil {
+		for _, live := range list.Devices {
+			if live.Record.DeviceID != env.SenderDeviceID {
+				continue
+			}
+			if live.Blocked {
+				return "", dmErr(ErrDMDeviceBlocked, "")
+			}
+			if live.Record.SignerPubkey != signer {
+				return "", dmErr(ErrDMNotSignedBySender, "")
+			}
+			return live.Record.DHPubkeyHex, nil
+		}
+		for _, x := range list.Detached {
+			if x.Record.DeviceID == env.SenderDeviceID {
+				r := x.Record
+				gone = &r
+			}
 		}
 	}
-	index, err := env.mustU32("message_index")
+	pin, err := d.devices.PinnedDevice(master, env.SenderDeviceID)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	prev, _ := env.u32("prev_count")
-	ct, err := env.hexField("ciphertext_hex")
+	if gone != nil && (pin == nil || pin.DH == gone.DHPubkeyHex) && gone.SignerPubkey == signer {
+		return gone.DHPubkeyHex, nil
+	}
+	if pin != nil && pin.Blocked == "" && (pin.Signer == "" || pin.Signer == signer) {
+		return pin.DH, nil
+	}
+	return "", dmErr(ErrDMUnknownDevice, "")
+}
+
+// openSlot opens this device's slot to K. The caller holds d.mu.
+func (d *Dms) openSlot(conv, mine, theirs, theirDH string, slot *DMSlot) (key32, error) {
+	secret, err := d.devices.ownSecret()
 	if err != nil {
-		return nil, err
+		return key32{}, err
 	}
-	plain, err := session.open(dhPub, index, prev, ct)
+	keyCt, err := hex.DecodeString(slot.KeyCtHex)
 	if err != nil {
-		return nil, err
+		return key32{}, dmErr(ErrDMMalformed, "key_ct_hex")
 	}
-	if err := putJSON(d.c.store, key, session); err != nil {
-		return nil, err
+	sk, pk := sessionKey(conv, mine, theirs), prevKey(conv, mine, theirs)
+	current, err := getJSON[drSession](d.store(), sk)
+	if err != nil {
+		return key32{}, err
 	}
-	return plain, nil
+	previous, err := getJSON[drSession](d.store(), pk)
+	if err != nil {
+		return key32{}, err
+	}
+	var failure error
+	attempt := func(s *drSession) (*drSession, key32, bool) {
+		s = s.clone()
+		out, err := s.open(slot.DHPubkeyHex, slot.MessageIndex, slot.PrevCount, keyCt)
+		if err == nil && len(out) != 32 {
+			err = dmErr(ErrDMMalformed, "slot key is not 32 bytes")
+		}
+		if err != nil {
+			if failure == nil {
+				failure = err
+			}
+			return nil, key32{}, false
+		}
+		return s, key32(out), true
+	}
+	if current != nil {
+		if s, k, ok := attempt(current); ok {
+			return k, putJSON(d.store(), sk, s)
+		}
+	}
+	if previous != nil {
+		if s, k, ok := attempt(previous); ok {
+			return k, putJSON(d.store(), pk, s)
+		}
+	}
+	// A chain that never took a DH-ratchet step is a fresh start from the two
+	// device keys: the first message of this pair, or both sides starting at
+	// once, where the incoming session is adopted and ours kept for what is
+	// in flight.
+	known := false
+	for _, s := range []*drSession{current, previous} {
+		if s != nil && s.DHR != nil && *s.DHR == slot.DHPubkeyHex {
+			known = true
+		}
+	}
+	if slot.PrevCount == 0 && !known {
+		their, err := h32(theirDH)
+		if err != nil {
+			return key32{}, err
+		}
+		fresh, err := newDRResponder(secret, their, conv, slot.DHPubkeyHex, randomKey())
+		if err != nil {
+			if failure == nil {
+				failure = err
+			}
+		} else if s, k, ok := attempt(fresh); ok {
+			if current != nil {
+				if err := putJSON(d.store(), pk, current); err != nil {
+					return key32{}, err
+				}
+			}
+			return k, putJSON(d.store(), sk, s)
+		}
+	}
+	if failure == nil {
+		failure = dmErr(ErrDMDecryptionFailed, "")
+	}
+	return key32{}, failure
 }
