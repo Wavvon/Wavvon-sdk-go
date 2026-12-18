@@ -28,6 +28,7 @@ type dmHub struct {
 	msgs    map[string][]map[string]any
 	next    int
 	log     []string
+	leftOut []string
 }
 
 type hubDevice struct {
@@ -205,6 +206,7 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case parts[0] == "conversations" && len(parts) == 3:
 		var b struct {
 			Envelope DMEnvelopeV3 `json:"encrypted_envelope"`
+			LeftOut  []string     `json:"left_out_devices"`
 		}
 		_ = json.Unmarshal(body, &b)
 		env := b.Envelope
@@ -216,18 +218,27 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		for _, s := range env.Slots {
 			got = append(got, s.DeviceID)
 		}
-		slices.Sort(got)
-		var want []string
+		var want, all []string
 		masters := map[string]any{}
 		for _, m := range h.convs[parts[1]] {
 			master := h.masterOf(m)
 			masters[master] = h.listOf(master)
 			for _, id := range h.live(master) {
+				all = append(all, id)
 				if id != env.SenderDeviceID {
 					want = append(want, id)
 				}
 			}
 		}
+		for _, id := range b.LeftOut {
+			if !slices.Contains(all, id) || slices.Contains(got, id) {
+				writeJSON(w, 400, map[string]string{"error": "left_out_devices"})
+				return
+			}
+		}
+		h.leftOut = b.LeftOut
+		got = append(got, b.LeftOut...)
+		slices.Sort(got)
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
 			writeJSON(w, 409, map[string]any{"error": "devices_changed", "masters": masters})
@@ -430,6 +441,25 @@ func TestAChangedKeyBlocksOnlyThatDevice(t *testing.T) {
 		return ok && c.DeviceID == k2.DeviceID
 	}) {
 		t.Fatalf("blocked %d, events %#v", blocked, events.all())
+	}
+	// Only that device is left out: the send still reaches alice-1, and the
+	// blocked one is named so the hub accepts it (Wavvon-server#656).
+	s, err := bob.DMs().SendText(ctx, conv.ID, "two")
+	if err != nil || s.Devices != 1 {
+		t.Fatalf("send with one device blocked: %+v %v", s, err)
+	}
+	h.mu.Lock()
+	left := slices.Clone(h.leftOut)
+	h.mu.Unlock()
+	if !slices.Equal(left, []string{k2.DeviceID}) {
+		t.Fatalf("left_out_devices %v, want %v", left, []string{k2.DeviceID})
+	}
+	got, err := alice.DMs().Messages(ctx, conv.ID, MessagesPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := len(got); n != 2 || got[1].Err != nil || got[1].Content.Content != "two" {
+		t.Fatalf("alice-1 reads %#v", got)
 	}
 	if err := bob.Devices().AcceptDeviceKey(master, k2.DeviceID); err != nil {
 		t.Fatal(err)

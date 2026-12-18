@@ -357,7 +357,12 @@ func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent
 			ID        string `json:"id"`
 			CreatedAt int64  `json:"created_at"`
 		}
-		err = d.c.jsonCall(ctx, http.MethodPost, "/conversations/"+url.PathEscape(conv)+"/messages", nil, map[string]any{"encrypted_envelope": env}, &v)
+		own, err := d.devices.OwnKey()
+		if err != nil {
+			return nil, err
+		}
+		body := map[string]any{"encrypted_envelope": env, "left_out_devices": leftOut(own.DeviceID, mine, theirs)}
+		err = d.c.jsonCall(ctx, http.MethodPost, "/conversations/"+url.PathEscape(conv)+"/messages", nil, body, &v)
 		var he *HubError
 		if errors.As(err, &he) && he.Status == http.StatusConflict {
 			if strings.Contains(he.Body, "message_id_taken") {
@@ -385,6 +390,21 @@ func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent
 		return &Sent{ID: v.ID, CreatedAt: v.CreatedAt, Stashed: keepSent(d.store(), v.ID, message), Devices: len(env.Slots)}, nil
 	}
 	return nil, dmErr(ErrDMDevicesChanged, "")
+}
+
+// leftOut names the blocked devices of both sides, which have no slot: the
+// hub then accepts the send for the others instead of answering
+// devices_changed for good.
+func leftOut(ownDevice string, mine, theirs *DeviceList) []string {
+	out := []string{}
+	for _, l := range []*DeviceList{theirs, mine} {
+		for _, t := range l.Devices {
+			if t.Blocked && t.Record.DeviceID != ownDevice {
+				out = append(out, t.Record.DeviceID)
+			}
+		}
+	}
+	return out
 }
 
 func sessionKey(conv, mine, theirs string) string { return "dr3/" + conv + "/" + mine + "/" + theirs }
