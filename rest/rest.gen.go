@@ -4168,6 +4168,9 @@ type CreateConversationMessageJSONBody struct {
 	// EncryptedEnvelope One body sealed once, its key wrapped per device. `message_id` is a fresh UUID chosen by the sender and becomes the message id. The hub stores it verbatim and checks only its shape, the signature and the device set.
 	EncryptedEnvelope *DmEnvelopeV3 `json:"encrypted_envelope,omitempty"`
 
+	// LeftOutDevices With an encrypted_envelope: the device_ids the sender deliberately leaves out of the slots, outside the signed envelope. A device the sender blocked (a known device_id whose key changed, multi-device-dms.md §7) goes here, and the hub accepts the send without a slot for it. Each id must be a live device of a conversation member, as far as this hub knows the lists, must not also have a slot, and may appear once. Ignored without an encrypted_envelope.
+	LeftOutDevices *[]string `json:"left_out_devices,omitempty"`
+
 	// MessageId With a v2 plaintext_signature: the id the client chose and signed. The hub adopts it. Required alongside a signature on a dms.plaintext.v2 hub.
 	MessageId *openapi_types.UUID `json:"message_id,omitempty"`
 
