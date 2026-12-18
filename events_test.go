@@ -20,7 +20,7 @@ func TestParseFrameTypesKnownFrames(t *testing.T) {
 		t.Fatalf("got %#v", e)
 	}
 	m, ok := ParseFrame([]byte(`{"type":"message_edited","channel_id":"c","message":{"id":"m","content":"hi"}}`)).(*MessageEvent)
-	if !ok || m.EventType() != "message_edited" || *m.Message.Content != "hi" {
+	if !ok || m.EventType() != "message_edited" || m.Message.Content != "hi" {
 		t.Fatalf("got %#v", m)
 	}
 }
