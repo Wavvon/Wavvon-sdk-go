@@ -25,6 +25,21 @@ func TestParseFrameTypesKnownFrames(t *testing.T) {
 	}
 }
 
+func TestParseFrameTypesIdentityControlFrames(t *testing.T) {
+	c, ok := ParseFrame([]byte(`{"type":"identity_control_changed","identity_id":"ab","sequence":2}`)).(*IdentityControlChanged)
+	if !ok || c.IdentityID != "ab" || c.Sequence != 2 {
+		t.Fatalf("got %#v", c)
+	}
+	r, ok := ParseFrame([]byte(`{"type":"identity_recovery_requested","identity_id":"ab","request_id":"r","request_hash":"h","running_hub":"k","device_label":"new laptop","opened_at":10,"wait_ends_at":null}`)).(*IdentityRecoveryRequested)
+	if !ok || r.RequestID != "r" || r.WaitEndsAt != nil || r.OpenedAt != 10 {
+		t.Fatalf("got %#v", r)
+	}
+	a, ok := ParseFrame([]byte(`{"type":"recovery_approval_requested","friend_id":"f","identity_id":"ab","request_id":"r","request_hash":"h","factor_id":"f-friend","salt":"00","running_hub_url":"https://hub.example","device_label":"x","opened_at":10}`)).(*RecoveryApprovalRequested)
+	if !ok || a.FriendID != "f" || a.RunningHubURL != "https://hub.example" {
+		t.Fatalf("got %#v", a)
+	}
+}
+
 func TestParseFrameDeliversUnknownTypesWithTheRawPayload(t *testing.T) {
 	raw := `{"type":"voice_zone_created","zone_id":"z"}`
 	u, ok := ParseFrame([]byte(raw)).(*UnknownEvent)

@@ -1,7 +1,6 @@
 package wavvon
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -14,16 +13,19 @@ import (
 	"testing"
 )
 
-// dmHub is an in-process hub with just enough of the device-key and DM
-// routes for the multi-device flows: certs, designations, device records with
-// retirements and detachment, conversations and messages with the 409
-// devices_changed check. Each bearer token is the caller's public key.
+// dmHub is an in-process hub with just enough of the identity, device-key
+// and DM routes for the multi-device flows: logins with a cert and a control
+// chain, chains and designations, device records with retirements, idle
+// policies and detachment, conversations and messages with the 409
+// devices_changed check. Each bearer token is the caller's signing key.
 type dmHub struct {
 	mu      sync.Mutex
 	url     string
-	certs   map[string]string // subkey -> master
+	canon   map[string]string // signing key -> identity id
+	chains  map[string][]ControlRecord
 	desig   map[string]json.RawMessage
-	devices map[string]map[string]*hubDevice // master -> device id -> device
+	devices map[string]map[string]*hubDevice // identity id -> device id -> device
+	revoked []string
 	convs   map[string][]string
 	msgs    map[string][]map[string]any
 	next    int
@@ -41,7 +43,7 @@ type hubDevice struct {
 
 func newDMHub(t *testing.T) *dmHub {
 	h := &dmHub{
-		certs: map[string]string{}, desig: map[string]json.RawMessage{},
+		canon: map[string]string{}, chains: map[string][]ControlRecord{}, desig: map[string]json.RawMessage{},
 		devices: map[string]map[string]*hubDevice{}, convs: map[string][]string{}, msgs: map[string][]map[string]any{},
 	}
 	srv := httptest.NewServer(h)
@@ -56,16 +58,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	_ = json.NewEncoder(w).Encode(v)
 }
 
-func (h *dmHub) masterOf(pubkey string) string {
-	if m, ok := h.certs[pubkey]; ok {
-		return m
+func (h *dmHub) chainOf(id string) *ControlChain {
+	c, err := VerifyControlChain(id, h.chains[id])
+	if err != nil {
+		return nil
 	}
-	return pubkey
+	return c
 }
 
-func (h *dmHub) listOf(master string) map[string]any {
+func (h *dmHub) listOf(id string) map[string]any {
 	devs, rets, det := []any{}, []any{}, []any{}
-	for _, d := range h.devices[master] {
+	for _, d := range h.devices[id] {
 		switch {
 		case d.retired != nil:
 			rets = append(rets, d.retired)
@@ -75,14 +78,14 @@ func (h *dmHub) listOf(master string) map[string]any {
 			devs = append(devs, map[string]any{"record": d.record, "idle_policy": d.policy, "last_seen_at": d.seen})
 		}
 	}
-	return map[string]any{"devices": devs, "retirements": rets, "detached": det}
+	return map[string]any{"devices": devs, "retirements": rets, "detached": det, "control": h.chains[id]}
 }
 
-func (h *dmHub) live(master string) []string {
+func (h *dmHub) live(id string) []string {
 	var out []string
-	for id, d := range h.devices[master] {
+	for dev, d := range h.devices[id] {
 		if d.retired == nil && !d.detached {
-			out = append(out, id)
+			out = append(out, dev)
 		}
 	}
 	slices.Sort(out)
@@ -96,29 +99,55 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	var body json.RawMessage
 	_ = json.NewDecoder(r.Body).Decode(&body)
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
-	me := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	me := h.canon[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
 	switch {
 	case r.URL.Path == "/info":
-		writeJSON(w, 200, map[string]any{"public_key": "aa", "capabilities": []string{"dms.devices", "voice.devicekeys"}})
+		writeJSON(w, 200, map[string]any{"public_key": "aa", "capabilities": []string{"identity.control", "dms.devices", "voice.devicekeys", "dms.plaintext.v2", "dms.plaintext.signercert"}})
 	case r.URL.Path == "/auth/challenge":
 		writeJSON(w, 200, map[string]string{"challenge": strings.Repeat("00", 32), "scheme": "tagged-v2"})
 	case r.URL.Path == "/auth/verify":
 		var v struct {
-			PublicKey string `json:"public_key"`
+			PublicKey string          `json:"public_key"`
+			Cert      *SubkeyCert     `json:"subkey_cert"`
+			Chain     []ControlRecord `json:"control_chain"`
 		}
 		_ = json.Unmarshal(body, &v)
-		writeJSON(w, 200, map[string]string{"token": v.PublicKey, "scope": "member", "canonical_pubkey": v.PublicKey})
-	case parts[0] == "identity" && len(parts) == 3 && parts[2] == "devices":
-		var c SubkeyCert
-		_ = json.Unmarshal(body, &c)
-		if c.SubkeyPubkey != me || c.Verify() != nil {
-			writeJSON(w, 403, map[string]string{"error": "forbidden"})
+		canonical := v.PublicKey
+		if v.Cert != nil {
+			chain, err := VerifyControlChain(v.Cert.IdentityID, v.Chain)
+			if err != nil || v.Cert.SubkeyPubkey != v.PublicKey || chain.VerifyCert(v.Cert) != nil {
+				writeJSON(w, 401, map[string]string{"error": "bad cert"})
+				return
+			}
+			canonical = v.Cert.IdentityID
+			if len(v.Chain) > len(h.chains[canonical]) {
+				h.chains[canonical] = v.Chain
+			}
+		}
+		h.canon[v.PublicKey] = canonical
+		writeJSON(w, 200, map[string]string{"token": v.PublicKey, "scope": "member", "canonical_pubkey": canonical})
+	case parts[0] == "identity" && len(parts) == 3 && parts[2] == "control":
+		var records []ControlRecord
+		_ = json.Unmarshal(body, &records)
+		if _, err := VerifyControlChain(parts[1], records); err != nil {
+			writeJSON(w, 400, map[string]string{"error": err.Error()})
 			return
 		}
-		h.certs[c.SubkeyPubkey] = c.MasterPubkey
+		h.chains[parts[1]] = records
 		writeJSON(w, 200, map[string]any{})
 	case parts[0] == "identity" && len(parts) == 3 && parts[2] == "designation":
 		if r.Method == http.MethodPost {
+			var l HomeHubList
+			_ = json.Unmarshal(body, &l)
+			c := h.chainOf(parts[1])
+			if c == nil {
+				writeJSON(w, 409, map[string]string{"error": "no chain"})
+				return
+			}
+			if c.VerifyHomeHubList(&l) != nil {
+				writeJSON(w, 400, map[string]string{"error": "bad list"})
+				return
+			}
 			h.desig[parts[1]] = body
 			writeJSON(w, 200, map[string]any{})
 		} else if d, ok := h.desig[parts[1]]; ok {
@@ -126,26 +155,33 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		} else {
 			writeJSON(w, 404, map[string]string{"error": "not_found"})
 		}
+	case parts[0] == "identity" && len(parts) == 3 && parts[2] == "revocations":
+		var e RevocationEntry
+		_ = json.Unmarshal(body, &e)
+		if c := h.chainOf(parts[1]); c == nil || c.VerifyRevocation(&e) != nil {
+			writeJSON(w, 400, map[string]string{"error": "bad revocation"})
+			return
+		}
+		h.revoked = append(h.revoked, e.SubkeyPubkey)
+		writeJSON(w, 200, map[string]any{})
 	case parts[0] == "identity" && len(parts) == 3 && parts[2] == "device-keys" && r.Method == http.MethodPut:
 		var b struct {
-			Record     json.RawMessage `json:"record"`
-			IdlePolicy json.RawMessage `json:"idle_policy"`
+			Record json.RawMessage `json:"record"`
 		}
 		_ = json.Unmarshal(body, &b)
 		var rec DeviceKeyRecord
 		_ = json.Unmarshal(b.Record, &rec)
-		if rec.Verify() != nil || rec.MasterPubkey != parts[1] {
+		if rec.IdentityID != parts[1] || rec.Verify(h.chainOf(parts[1])) != nil {
 			writeJSON(w, 400, map[string]string{"error": "bad_record"})
 			return
 		}
-		if h.devices[rec.MasterPubkey] == nil {
-			h.devices[rec.MasterPubkey] = map[string]*hubDevice{}
+		if h.devices[rec.IdentityID] == nil {
+			h.devices[rec.IdentityID] = map[string]*hubDevice{}
 		}
-		d := h.devices[rec.MasterPubkey][rec.DeviceID]
+		d := h.devices[rec.IdentityID][rec.DeviceID]
 		switch {
 		case d == nil:
-			d = &hubDevice{record: b.Record}
-			h.devices[rec.MasterPubkey][rec.DeviceID] = d
+			h.devices[rec.IdentityID][rec.DeviceID] = &hubDevice{record: b.Record}
 		case d.retired != nil:
 			writeJSON(w, 409, map[string]string{"error": "device_retired"})
 			return
@@ -153,17 +189,13 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, 409, map[string]string{"error": "device_detached"})
 			return
 		}
-		if len(b.IdlePolicy) > 0 {
-			d.policy = b.IdlePolicy
-		}
 		writeJSON(w, 200, map[string]any{})
 	case parts[0] == "identity" && len(parts) == 3 && parts[2] == "device-keys":
-		master := h.masterOf(parts[1])
-		if len(h.devices[master]) == 0 {
+		if len(h.devices[parts[1]]) == 0 {
 			writeJSON(w, 404, map[string]string{"error": "not_found"})
 			return
 		}
-		writeJSON(w, 200, h.listOf(master))
+		writeJSON(w, 200, h.listOf(parts[1]))
 	case parts[0] == "identity" && len(parts) == 5 && parts[4] == "seen":
 		d := h.devices[parts[1]][parts[3]]
 		switch {
@@ -175,6 +207,16 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			d.seen = 100
 			writeJSON(w, 200, map[string]any{})
 		}
+	case parts[0] == "identity" && len(parts) == 5 && parts[4] == "idle-policy":
+		var p DeviceIdlePolicy
+		_ = json.Unmarshal(body, &p)
+		d := h.devices[parts[1]][parts[3]]
+		if d == nil || p.Verify(h.chainOf(parts[1])) != nil {
+			writeJSON(w, 400, map[string]string{"error": "bad policy"})
+			return
+		}
+		d.policy = body
+		writeJSON(w, 200, map[string]any{})
 	case parts[0] == "identity" && len(parts) == 5 && parts[4] == "retire":
 		if d := h.devices[parts[1]][parts[3]]; d != nil {
 			d.retired = body
@@ -210,7 +252,7 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		_ = json.Unmarshal(body, &b)
 		env := b.Envelope
-		if _, _, err := verifyEnvelope(parts[1], &env, me); err != nil {
+		if _, err := verifyEnvelope(parts[1], &env, me, h.chainOf(me)); err != nil {
 			writeJSON(w, 400, map[string]string{"error": err.Error()})
 			return
 		}
@@ -219,11 +261,10 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			got = append(got, s.DeviceID)
 		}
 		var want, all []string
-		masters := map[string]any{}
+		lists := map[string]any{}
 		for _, m := range h.convs[parts[1]] {
-			master := h.masterOf(m)
-			masters[master] = h.listOf(master)
-			for _, id := range h.live(master) {
+			lists[m] = h.listOf(m)
+			for _, id := range h.live(m) {
 				all = append(all, id)
 				if id != env.SenderDeviceID {
 					want = append(want, id)
@@ -241,7 +282,7 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		slices.Sort(got)
 		slices.Sort(want)
 		if !slices.Equal(got, want) {
-			writeJSON(w, 409, map[string]any{"error": "devices_changed", "masters": masters})
+			writeJSON(w, 409, map[string]any{"error": "devices_changed", "masters": lists})
 			return
 		}
 		h.next++
@@ -256,13 +297,46 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-func dmClient(t *testing.T, h *dmHub, seed byte, label string) *Client {
+func programIdentity(t *testing.T, label string) *Identity {
 	t.Helper()
-	c, err := NewClient(ClientOptions{HubURL: h.url, Seed: bytes.Repeat([]byte{seed}, 32), Device: DeviceOptions{Label: label}, Retry: RetryOptions{MaxAttempts: 1}})
+	id, err := CreateProgramIdentity(ProgramIdentityOptions{DeviceLabel: label})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.Devices().Start(context.Background()); err != nil {
+	return id
+}
+
+// linkedDevice is another device of master's identity, certified by its
+// controller: what a person's second install looks like to a program.
+func linkedDevice(t *testing.T, master *Identity, label string) *Identity {
+	t.Helper()
+	ctrl, chain, err := master.master("link a device")
+	if err != nil {
+		t.Fatal(err)
+	}
+	k, err := randomSigner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cert := buildSubkeyCert(ctrl, chain.IdentityID(), chain.Sequence(), signer{k}.public(), label, unixNow(), nil)
+	return &Identity{PublicKey: signer{k}.public(), key: k, identityID: chain.IdentityID(), label: label, cert: &cert, chain: chain}
+}
+
+func dmClient(t *testing.T, h *dmHub, id *Identity) *Client {
+	t.Helper()
+	c, err := NewClient(ClientOptions{HubURL: h.url, Identity: id, Retry: RetryOptions{MaxAttempts: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if id.IsMaster() {
+		if _, _, err := c.Devices().PublishHomeHubs(ctx, []string{h.url}); err != nil {
+			t.Fatal(err)
+		}
+	} else if _, err := c.Login(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Devices().Start(ctx); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(c.Devices().Stop)
@@ -295,21 +369,64 @@ func (l *eventLog) all() []DeviceEvent {
 	return slices.Clone(l.ev)
 }
 
+func has[T DeviceEvent](l *eventLog, match func(T) bool) bool {
+	return slices.ContainsFunc(l.all(), func(e DeviceEvent) bool {
+		x, ok := e.(T)
+		return ok && match(x)
+	})
+}
+
+func TestNothingNamesAHomeHubByItself(t *testing.T) {
+	ctx := context.Background()
+	h := newDMHub(t)
+	id := programIdentity(t, "bot")
+	c, err := NewClient(ClientOptions{HubURL: h.url, Identity: id, Retry: RetryOptions{MaxAttempts: 1}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Devices().EnsurePublished(ctx); !errors.Is(err, ErrNoHomeHub) {
+		t.Fatalf("publish with no home hub: %v", err)
+	}
+	if _, err := c.DMs().SendText(ctx, "conv-1", "hi"); !errors.Is(err, ErrNoHomeHub) {
+		t.Fatalf("send with no home hub: %v", err)
+	}
+	h.mu.Lock()
+	n := len(h.desig)
+	h.mu.Unlock()
+	if n != 0 {
+		t.Fatal("a home hub was designated without the program asking")
+	}
+	l, out, err := c.Devices().PublishHomeHubs(ctx, []string{h.url + "/"})
+	if err != nil || !slices.Equal(out.Accepted, []string{h.url}) || l.Sequence != 1 || l.ControlSeq != 0 {
+		t.Fatalf("publish: %+v %+v %v", l, out, err)
+	}
+	if hubs, err := c.Devices().HomeHubs(ctx); err != nil || !slices.Equal(hubs, []string{h.url}) {
+		t.Fatalf("home hubs %v, %v", hubs, err)
+	}
+	if l, _, err := c.Devices().PublishHomeHubs(ctx, []string{h.url}); err != nil || l.Sequence != 2 {
+		t.Fatalf("a second list: %+v %v", l, err)
+	}
+	// A device that is not the master cannot name home hubs.
+	other := dmClient(t, h, linkedDevice(t, id, "phone"))
+	var nm *NotMasterError
+	if _, _, err := other.Devices().PublishHomeHubs(ctx, []string{h.url}); !errors.As(err, &nm) {
+		t.Fatalf("not master: %v", err)
+	}
+	// A bare key has no identity to name hubs for.
+	bare, _ := NewClient(ClientOptions{HubURL: h.url, Seed: make([]byte, 32)})
+	if _, _, err := bare.Devices().PublishHomeHubs(ctx, []string{h.url}); !errors.Is(err, ErrNoIdentityControl) {
+		t.Fatalf("bare key: %v", err)
+	}
+}
+
 func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 	ctx := context.Background()
 	h := newDMHub(t)
-	alice := dmClient(t, h, 1, "alice-1")
-	bob := dmClient(t, h, 2, "bob")
+	aliceID := programIdentity(t, "alice-1")
+	alice := dmClient(t, h, aliceID)
+	bob := dmClient(t, h, programIdentity(t, "bob"))
 
-	// The device publishes its idle setting with the default and names its hub.
-	own, _ := alice.Devices().OwnKey()
-	var policy DeviceIdlePolicy
-	_ = json.Unmarshal(h.devices[alice.Identity.MasterPublicKey()][own.DeviceID].policy, &policy)
-	if policy.MaxIdleDays != DefaultIdleDays || h.desig[alice.Identity.MasterPublicKey()] == nil {
-		t.Fatalf("published policy %+v, designation %s", policy, h.desig[alice.Identity.MasterPublicKey()])
-	}
-
-	conv, err := alice.DMs().CreateConversation(ctx, bob.Identity.PublicKey)
+	conv, err := alice.DMs().CreateConversation(ctx, bob.Identity.IdentityID())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,10 +444,11 @@ func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 		t.Fatalf("alice reads her own %+v", m)
 	}
 
-	// A second install of the same account: a new device under the same master.
-	var bobEvents eventLog
+	// A second device of alice's identity, certified by her controller.
+	var bobEvents, aliceEvents eventLog
 	bob.Devices().OnEvent(bobEvents.add)
-	alice2 := dmClient(t, h, 1, "alice-2")
+	alice.Devices().OnEvent(aliceEvents.add)
+	alice2 := dmClient(t, h, linkedDevice(t, aliceID, "alice-2"))
 	if m := readAll(t, alice2, conv.ID)[first.ID]; !errors.Is(m.Err, ErrDMNotForThisDevice) {
 		t.Fatalf("a message from before the link: %+v", m)
 	}
@@ -343,10 +461,7 @@ func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 	if reply.Devices != 2 {
 		t.Fatalf("reply sealed to %d devices", reply.Devices)
 	}
-	if !slices.ContainsFunc(bobEvents.all(), func(e DeviceEvent) bool {
-		a, ok := e.(DeviceAdded)
-		return ok && a.Record.Label == "alice-2" && !a.Own
-	}) {
+	if !has(&bobEvents, func(a DeviceAdded) bool { return a.Record.Label == "alice-2" && !a.Own }) {
 		t.Fatalf("no DeviceAdded notice: %#v", bobEvents.all())
 	}
 	for _, c := range []*Client{alice, alice2} {
@@ -363,12 +478,32 @@ func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 	if fromTwo.Devices != 2 {
 		t.Fatalf("sealed to %d devices", fromTwo.Devices)
 	}
-	// The hub tells alice's first device its list changed when alice-2 published.
-	alice.Devices().HandleEvent(ctx, &DMDevicesChanged{Master: alice.Identity.MasterPublicKey()})
+	// The hub tells alice's master its list changed when alice-2 published:
+	// the master signs the new device's idle limit.
+	alice.Devices().HandleEvent(ctx, &DMDevicesChanged{Master: aliceID.IdentityID()})
 	for _, c := range []*Client{alice, bob, alice2} {
 		if m := readAll(t, c, conv.ID)[fromTwo.ID]; m.Err != nil || m.Content.Content != "from my phone" {
 			t.Fatalf("reads %+v", m)
 		}
+	}
+	k2, _ := alice2.Devices().OwnKey()
+	if !has(&aliceEvents, func(e IdleLimitSet) bool { return e.DeviceID == k2.DeviceID && e.Days == DefaultIdleDays }) {
+		t.Fatalf("no IdleLimitSet: %#v", aliceEvents.all())
+	}
+	alice2.Devices().Invalidate(aliceID.IdentityID())
+	if days, err := alice2.Devices().IdleDays(ctx, ""); err != nil || days != DefaultIdleDays {
+		t.Fatalf("idle days %d, %v", days, err)
+	}
+	if _, err := alice.Devices().SetIdleDays(ctx, k2.DeviceID, 30); err != nil {
+		t.Fatal(err)
+	}
+	ownKey, _ := alice.Devices().OwnKey()
+	if _, err := alice.Devices().SetIdleDays(ctx, ownKey.DeviceID, 30); err == nil {
+		t.Fatal("the master device took an idle limit")
+	}
+	var nm *NotMasterError
+	if _, err := alice2.Devices().SetIdleDays(ctx, ownKey.DeviceID, 30); !errors.As(err, &nm) {
+		t.Fatalf("a linked device set an idle limit: %v", err)
 	}
 	// Read again: the ratchet key is spent, the kept copy answers.
 	alice.DMs().plain = map[string]DMPlaintext{}
@@ -380,7 +515,7 @@ func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 	if _, err := alice2.Devices().Retire(ctx, ""); err != nil {
 		t.Fatal(err)
 	}
-	bob.Devices().HandleEvent(ctx, &DMDevicesChanged{Master: alice.Identity.MasterPublicKey()})
+	bob.Devices().HandleEvent(ctx, &DMDevicesChanged{Master: aliceID.IdentityID()})
 	last, err := bob.DMs().SendText(ctx, conv.ID, "just you")
 	if err != nil {
 		t.Fatal(err)
@@ -388,13 +523,7 @@ func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 	if last.Devices != 1 {
 		t.Fatalf("sealed to %d devices after a retirement", last.Devices)
 	}
-	if !slices.ContainsFunc(bobEvents.all(), func(e DeviceEvent) bool {
-		// A retirement signed by the device itself cannot be checked once the
-		// hub stops listing its record, so it reads as gone, as in the
-		// reference SDKs.
-		r, ok := e.(DeviceRemoved)
-		return ok && r.Label == "alice-2"
-	}) {
+	if !has(&bobEvents, func(r DeviceRemoved) bool { return r.Label == "alice-2" }) {
 		t.Fatalf("no DeviceRemoved notice: %#v", bobEvents.all())
 	}
 }
@@ -402,10 +531,13 @@ func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 func TestAChangedKeyBlocksOnlyThatDevice(t *testing.T) {
 	ctx := context.Background()
 	h := newDMHub(t)
-	alice := dmClient(t, h, 1, "alice-1")
-	alice2 := dmClient(t, h, 1, "alice-2")
-	bob := dmClient(t, h, 2, "bob")
-	conv, err := bob.DMs().CreateConversation(ctx, alice.Identity.PublicKey)
+	aliceID := programIdentity(t, "alice-1")
+	alice := dmClient(t, h, aliceID)
+	alice2ID := linkedDevice(t, aliceID, "alice-2")
+	alice2 := dmClient(t, h, alice2ID)
+	bob := dmClient(t, h, programIdentity(t, "bob"))
+	id := aliceID.IdentityID()
+	conv, err := bob.DMs().CreateConversation(ctx, id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -416,17 +548,16 @@ func TestAChangedKeyBlocksOnlyThatDevice(t *testing.T) {
 	bob.Devices().OnEvent(events.add)
 
 	// The hub now serves alice-2's device id under another key, validly signed.
-	master := alice.Identity.MasterPublicKey()
 	k2, _ := alice2.Devices().OwnKey()
-	cert, _ := alice2.Devices().OwnCert(ctx)
+	cert, _ := alice2.Devices().OwnCert()
 	other := x25519Pub(randomKey())
-	forged := buildDeviceKeyRecord(alice2.Identity.key, cert, k2.DeviceID, fmt.Sprintf("%x", other[:]), "alice-2", 9)
+	forged := buildDeviceKeyRecord(alice2ID.device(), cert, k2.DeviceID, fmt.Sprintf("%x", other[:]), "alice-2", 9)
 	raw, _ := json.Marshal(forged)
 	h.mu.Lock()
-	h.devices[master][k2.DeviceID].record = raw
+	h.devices[id][k2.DeviceID].record = raw
 	h.mu.Unlock()
 
-	list, err := bob.Devices().List(ctx, alice.Identity.PublicKey, ListOptions{Fresh: true})
+	list, err := bob.Devices().List(ctx, id, ListOptions{Fresh: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -436,10 +567,7 @@ func TestAChangedKeyBlocksOnlyThatDevice(t *testing.T) {
 			blocked++
 		}
 	}
-	if blocked != 1 || !slices.ContainsFunc(events.all(), func(e DeviceEvent) bool {
-		c, ok := e.(DeviceKeyChanged)
-		return ok && c.DeviceID == k2.DeviceID
-	}) {
+	if blocked != 1 || !has(&events, func(c DeviceKeyChanged) bool { return c.DeviceID == k2.DeviceID }) {
 		t.Fatalf("blocked %d, events %#v", blocked, events.all())
 	}
 	// Only that device is left out: the send still reaches alice-1, and the
@@ -461,10 +589,10 @@ func TestAChangedKeyBlocksOnlyThatDevice(t *testing.T) {
 	if n := len(got); n != 2 || got[1].Err != nil || got[1].Content.Content != "two" {
 		t.Fatalf("alice-1 reads %#v", got)
 	}
-	if err := bob.Devices().AcceptDeviceKey(master, k2.DeviceID); err != nil {
+	if err := bob.Devices().AcceptDeviceKey(id, k2.DeviceID); err != nil {
 		t.Fatal(err)
 	}
-	list, _ = bob.Devices().List(ctx, master, ListOptions{})
+	list, _ = bob.Devices().List(ctx, id, ListOptions{})
 	for _, d := range list.Devices {
 		if d.Blocked {
 			t.Fatal("still blocked after AcceptDeviceKey")
@@ -472,52 +600,124 @@ func TestAChangedKeyBlocksOnlyThatDevice(t *testing.T) {
 	}
 }
 
-func TestAnotherMasterBlocksTheConversation(t *testing.T) {
+// transferOf is a transfer record extending chain to a fresh controller,
+// signed by the head's controller, carrying every subkey given.
+func transferOf(t *testing.T, ctrl signer, chain *ControlChain, issuedAt uint64, carried ...string) ControlRecord {
+	t.Helper()
+	next, err := randomSigner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	head := chain.Head()
+	r := ControlRecord{
+		IdentityID: chain.IdentityID(), Sequence: head.Sequence + 1, PrevHash: chain.HeadHash(), Kind: ControlTransfer,
+		ControllerPubkey: signer{next}.public(), ControllerSubkey: head.ControllerSubkey,
+		CarriedSubkeys: carried, CarriedRecords: []string{}, IssuedAt: issuedAt,
+	}
+	r.Signature = ctrl.signHex(ControlRecordSigningBytes(&r))
+	return r
+}
+
+func TestAPeerChainIsPinnedAndNeverGoesBack(t *testing.T) {
 	ctx := context.Background()
 	h := newDMHub(t)
-	alice := dmClient(t, h, 1, "alice")
-	bob := dmClient(t, h, 2, "bob")
-	conv, _ := bob.DMs().CreateConversation(ctx, alice.Identity.PublicKey)
+	aliceID := programIdentity(t, "alice")
+	alice := dmClient(t, h, aliceID)
+	bob := dmClient(t, h, programIdentity(t, "bob"))
+	id := aliceID.IdentityID()
+	conv, _ := bob.DMs().CreateConversation(ctx, id)
 	if _, err := bob.DMs().SendText(ctx, conv.ID, "one"); err != nil {
 		t.Fatal(err)
 	}
-	// The hub now says alice's key belongs to mallory's master.
-	mallory := dmClient(t, h, 3, "mallory")
+	var events eventLog
+	bob.Devices().OnEvent(events.add)
+
+	ctrl, chain, _ := aliceID.master("test")
+	genesis := chain.Records()
+	subkey := aliceID.PublicKey
+
+	// The chain advances by a transfer that keeps alice's device: a notice, no block.
+	t1 := transferOf(t, ctrl, chain, 1700000100, subkey)
 	h.mu.Lock()
-	h.certs[alice.Identity.PublicKey] = mallory.Identity.MasterPublicKey()
+	h.chains[id] = append(slices.Clone(genesis), t1)
 	h.mu.Unlock()
-	bob.Devices().Invalidate(alice.Identity.MasterPublicKey())
-	bob.Devices().mu.Lock()
-	delete(bob.Devices().masterOfKey, alice.Identity.PublicKey)
-	bob.Devices().mu.Unlock()
-	var mc *MasterChangedError
-	if _, err := bob.DMs().SendText(ctx, conv.ID, "two"); !errors.As(err, &mc) || mc.Pinned != alice.Identity.MasterPublicKey() {
+	bob.Devices().HandleEvent(ctx, &IdentityControlChanged{IdentityID: id, Sequence: 1})
+	if !has(&events, func(e IdentityChanged) bool {
+		return e.IdentityID == id && e.Kind == ControlTransfer && e.Sequence == 1
+	}) {
+		t.Fatalf("no IdentityChanged: %#v", events.all())
+	}
+	if s, err := bob.DMs().SendText(ctx, conv.ID, "after the transfer"); err != nil || s.Devices != 1 {
+		t.Fatalf("send after a transfer: %+v %v", s, err)
+	}
+
+	// A hub serving the old chain is behind: the pin holds.
+	h.mu.Lock()
+	h.chains[id] = slices.Clone(genesis)
+	h.mu.Unlock()
+	bob.Devices().Invalidate(id)
+	list, err := bob.Devices().List(ctx, id, ListOptions{Fresh: true})
+	if err != nil || list.Chain.Sequence() != 1 {
+		t.Fatalf("list from a hub behind: %v", err)
+	}
+	if !has(&events, func(e ControlBehind) bool {
+		return e.IdentityID == id && e.PinnedSequence == 1 && e.ServedSequence == 0
+	}) {
+		t.Fatalf("no ControlBehind: %#v", events.all())
+	}
+
+	// A second transfer off the same head: an identity conflict blocks the conversation.
+	t2 := transferOf(t, ctrl, chain, 1700000200, subkey)
+	h.mu.Lock()
+	h.chains[id] = append(slices.Clone(genesis), t2)
+	h.mu.Unlock()
+	bob.Devices().Invalidate(id)
+	var conflict *IdentityConflictError
+	if _, err := bob.DMs().SendText(ctx, conv.ID, "two"); !errors.As(err, &conflict) || conflict.IdentityID != id {
 		t.Fatalf("send: %v", err)
 	}
-	if err := bob.DMs().PeerMasterChanged(ctx, conv); !errors.As(err, &mc) {
-		t.Fatalf("PeerMasterChanged: %v", err)
+	if !has(&events, func(e IdentityConflict) bool { return e.IdentityID == id }) {
+		t.Fatalf("no IdentityConflict: %#v", events.all())
 	}
+	if err := bob.DMs().PeerIdentityConflict(ctx, conv); !errors.As(err, &conflict) {
+		t.Fatalf("PeerIdentityConflict: %v", err)
+	}
+	// It stays blocked until the user accepts the head served now.
+	if _, err := bob.Devices().List(ctx, id, ListOptions{Fresh: true}); !errors.As(err, &conflict) {
+		t.Fatalf("still in conflict: %v", err)
+	}
+	if err := bob.DMs().AcceptIdentityHead(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	if err := bob.DMs().PeerIdentityConflict(ctx, conv); err != nil {
+		t.Fatalf("after accepting: %v", err)
+	}
+	if s, err := bob.DMs().SendText(ctx, conv.ID, "three"); err != nil || s.Devices != 1 {
+		t.Fatalf("send after accepting: %+v %v", s, err)
+	}
+	_ = alice
 }
 
-func TestADetachedDeviceGivesItselfUp(t *testing.T) {
+func TestADetachedMasterDevicePublishesAgain(t *testing.T) {
 	ctx := context.Background()
 	h := newDMHub(t)
-	bob := dmClient(t, h, 2, "bob")
+	bobID := programIdentity(t, "bob")
+	bob := dmClient(t, h, bobID)
 	var events eventLog
 	bob.Devices().OnEvent(events.add)
 	own, _ := bob.Devices().OwnKey()
 	h.mu.Lock()
-	h.devices[bob.Identity.MasterPublicKey()][own.DeviceID].detached = true
+	h.devices[bobID.IdentityID()][own.DeviceID].detached = true
 	h.mu.Unlock()
 	var det *DeviceDetachedError
 	if err := bob.Devices().Seen(ctx); !errors.As(err, &det) || det.DeviceID != own.DeviceID || det.MustRelink {
 		t.Fatalf("seen: %v", err)
 	}
-	if !slices.ContainsFunc(events.all(), func(e DeviceEvent) bool { _, ok := e.(DeviceDetached); return ok }) {
+	if !has(&events, func(DeviceDetached) bool { return true }) {
 		t.Fatal("no DeviceDetached notice")
 	}
 	h.mu.Lock()
-	retired := h.devices[bob.Identity.MasterPublicKey()][own.DeviceID].retired
+	retired := h.devices[bobID.IdentityID()][own.DeviceID].retired
 	h.mu.Unlock()
 	if retired == nil {
 		t.Fatal("the detached device did not retire itself")
@@ -526,5 +726,37 @@ func TestADetachedDeviceGivesItselfUp(t *testing.T) {
 	again, err := bob.Devices().Start(ctx)
 	if err != nil || again.DeviceID == own.DeviceID {
 		t.Fatalf("restart: %v, %s", err, again.DeviceID)
+	}
+}
+
+func TestTheMasterRevokesADetachedDevicesSubkey(t *testing.T) {
+	ctx := context.Background()
+	h := newDMHub(t)
+	aliceID := programIdentity(t, "alice")
+	alice := dmClient(t, h, aliceID)
+	phoneID := linkedDevice(t, aliceID, "phone")
+	phone := dmClient(t, h, phoneID)
+	var events eventLog
+	alice.Devices().OnEvent(events.add)
+	k, _ := phone.Devices().OwnKey()
+	h.mu.Lock()
+	h.devices[aliceID.IdentityID()][k.DeviceID].detached = true
+	h.mu.Unlock()
+	if _, err := alice.Devices().List(ctx, aliceID.IdentityID(), ListOptions{Fresh: true}); err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	revoked := slices.Clone(h.revoked)
+	h.mu.Unlock()
+	if !slices.Equal(revoked, []string{phoneID.PublicKey}) {
+		t.Fatalf("revoked %v", revoked)
+	}
+	if !has(&events, func(e DeviceRevoked) bool { return e.SubkeyPubkey == phoneID.PublicKey }) {
+		t.Fatalf("no DeviceRevoked: %#v", events.all())
+	}
+	// A linked device that is detached must be linked again.
+	var det *DeviceDetachedError
+	if err := phone.Devices().Seen(ctx); !errors.As(err, &det) || !det.MustRelink {
+		t.Fatalf("seen: %v", err)
 	}
 }

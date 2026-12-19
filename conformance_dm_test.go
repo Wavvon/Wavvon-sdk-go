@@ -2,8 +2,9 @@ package wavvon
 
 // Asserts every DM and voice vector of Wavvon-server's wire-vectors.json
 // (sdk-dm.md section 5, sdk-voice.md section 2) and the identity records the
-// device layer signs: the signing bytes and
-// signatures, and the encryption itself.
+// device layer signs (identity-control.md section 8): the signing bytes and
+// signatures, and the encryption itself. The control chain and recovery
+// vectors are in conformance_control_test.go.
 
 import (
 	"bytes"
@@ -20,7 +21,7 @@ func (v vector) strs(path ...string) []string {
 	for _, p := range path {
 		cur = cur.(map[string]any)[p]
 	}
-	var out []string
+	out := []string{}
 	for _, x := range cur.([]any) {
 		out = append(out, x.(string))
 	}
@@ -70,30 +71,21 @@ func (v vector) cert(t *testing.T) SubkeyCert {
 		t.Fatal("vector has an expiry; this test covers none")
 	}
 	return SubkeyCert{
-		MasterPubkey: v.s("inputs", "master_pubkey"), SubkeyPubkey: v.s("inputs", "subkey_pubkey"),
-		DeviceLabel: v.s("inputs", "device_label"), IssuedAt: v.u("inputs", "issued_at"),
-		FallbackHubs: v.strs("inputs", "fallback_hubs"), Signature: v.s("signature"),
+		IdentityID: v.s("inputs", "identity_id"), ControlSeq: v.u("inputs", "control_seq"),
+		SubkeyPubkey: v.s("inputs", "subkey_pubkey"), DeviceLabel: v.s("inputs", "device_label"),
+		IssuedAt: v.u("inputs", "issued_at"), FallbackHubs: v.strs("inputs", "fallback_hubs"), Signature: v.s("signature"),
 	}
 }
 
-func keyOf(t *testing.T, seedHex string) ed25519.PrivateKey {
+func keyOf(t *testing.T, seedHex string) signer {
 	t.Helper()
-	return ed25519.NewKeyFromSeed(unhex(t, seedHex))
+	return signer{ed25519.NewKeyFromSeed(unhex(t, seedHex))}
 }
 
 func TestConformanceDMAndVoice(t *testing.T) {
 	vec := loadVectors(t)
-
-	t.Run("master_from_entropy", func(t *testing.T) {
-		v := vec("master_from_entropy")
-		id, err := IdentityFromHexSeed(v.s("inputs", "entropy"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if id.MasterPublicKey() != v.s("public_key") {
-			t.Fatalf("got %s", id.MasterPublicKey())
-		}
-	})
+	chains := vectorChains(t, vec)
+	genesisOnly, afterTransfer := chains[0], chains[1]
 
 	t.Run("federated_plaintext_dm", func(t *testing.T) {
 		v := vec("federated_plaintext_dm")
@@ -108,36 +100,54 @@ func TestConformanceDMAndVoice(t *testing.T) {
 	t.Run("subkey_cert", func(t *testing.T) {
 		v := vec("subkey_cert")
 		cert := v.cert(t)
-		signs(t, v, SubkeyCertSigningBytes(cert.MasterPubkey, cert.SubkeyPubkey, cert.DeviceLabel, cert.IssuedAt, nil, cert.FallbackHubs))
-		built := buildSubkeyCert(keyOf(t, v.s("inputs", "signer_seed")), cert.SubkeyPubkey, cert.DeviceLabel, cert.IssuedAt, cert.FallbackHubs)
-		if built.Signature != cert.Signature || built.MasterPubkey != cert.MasterPubkey {
+		signs(t, v, SubkeyCertSigningBytes(cert.IdentityID, cert.ControlSeq, cert.SubkeyPubkey, cert.DeviceLabel, cert.IssuedAt, nil, cert.FallbackHubs))
+		built := buildSubkeyCert(keyOf(t, v.s("inputs", "signer_seed")), cert.IdentityID, cert.ControlSeq, cert.SubkeyPubkey, cert.DeviceLabel, cert.IssuedAt, nil)
+		if built.Signature != cert.Signature {
 			t.Fatalf("built %+v", built)
 		}
-		if err := cert.Verify(); err != nil {
+		if err := genesisOnly.VerifyCert(&cert); err != nil {
 			t.Fatal(err)
 		}
-		cert.DeviceLabel = "other"
-		if cert.Verify() == nil {
+		// The transfer carries the subkey, so the era-0 cert stays live.
+		if err := afterTransfer.VerifyCert(&cert); err != nil {
+			t.Fatalf("a carried cert: %v", err)
+		}
+		changed := cert
+		changed.DeviceLabel = "other"
+		if genesisOnly.VerifyCert(&changed) == nil {
 			t.Fatal("a changed cert verified")
+		}
+		other := cert
+		other.ControlSeq = 1
+		if afterTransfer.VerifyCert(&other) == nil {
+			t.Fatal("a cert verified under another era's controller")
 		}
 	})
 
 	t.Run("home_hub_list", func(t *testing.T) {
 		v := vec("home_hub_list")
+		id, seq := v.s("inputs", "identity_id"), v.u("inputs", "control_seq")
 		hubs := v.strs("inputs", "hubs")
-		signs(t, v, HomeHubListSigningBytes(v.s("inputs", "master_pubkey"), hubs, v.u("inputs", "issued_at"), v.u("inputs", "sequence")))
-		l := buildHomeHubList(keyOf(t, v.s("inputs", "signer_seed")), hubs, v.u("inputs", "issued_at"), v.u("inputs", "sequence"))
-		if l.Signature != v.s("signature") || l.Verify() != nil {
+		signs(t, v, HomeHubListSigningBytes(id, seq, hubs, v.u("inputs", "issued_at"), v.u("inputs", "sequence")))
+		l := buildHomeHubList(keyOf(t, v.s("inputs", "signer_seed")), id, seq, hubs, v.u("inputs", "issued_at"), v.u("inputs", "sequence"))
+		if l.Signature != v.s("signature") || afterTransfer.VerifyHomeHubList(&l) != nil {
 			t.Fatalf("built %+v", l)
+		}
+		if genesisOnly.VerifyHomeHubList(&l) == nil {
+			t.Fatal("a list from an era the chain does not have verified")
 		}
 	})
 
 	t.Run("revocation", func(t *testing.T) {
 		v := vec("revocation")
-		signs(t, v, RevocationSigningBytes(v.s("inputs", "master_pubkey"), v.s("inputs", "subkey_pubkey"), v.u("inputs", "revoked_at")))
-		e := buildRevocation(keyOf(t, v.s("inputs", "signer_seed")), v.s("inputs", "subkey_pubkey"), v.u("inputs", "revoked_at"))
-		if e.Signature != v.s("signature") {
+		id, seq := v.s("inputs", "identity_id"), v.u("inputs", "control_seq")
+		signs(t, v, RevocationSigningBytes(id, seq, v.s("inputs", "subkey_pubkey"), v.u("inputs", "revoked_at")))
+		e := buildRevocation(keyOf(t, v.s("inputs", "signer_seed")), id, seq, v.s("inputs", "subkey_pubkey"), v.u("inputs", "revoked_at"))
+		if e.Signature != v.s("signature") || afterTransfer.VerifyRevocation(&e) != nil {
 			t.Fatalf("built %+v", e)
+		}
+		if chains[2].VerifyRevocation(&e) == nil {
+			t.Fatal("a revocation from an older era verified")
 		}
 	})
 
@@ -148,54 +158,70 @@ func TestConformanceDMAndVoice(t *testing.T) {
 			t.Fatal("the record's cert is no longer the subkey_cert vector")
 		}
 		cert := vec("subkey_cert").cert(t)
-		signs(t, v, DeviceKeyRecordSigningBytes(v.s("inputs", "master_pubkey"), v.s("inputs", "device_id"), v.s("inputs", "signer_pubkey"), v.s("inputs", "dh_pubkey"), v.s("inputs", "label"), v.u("inputs", "issued_at")))
+		signs(t, v, DeviceKeyRecordSigningBytes(v.s("inputs", "identity_id"), v.s("inputs", "device_id"), v.s("inputs", "signer_pubkey"), v.s("inputs", "dh_pubkey"), v.s("inputs", "label"), v.u("inputs", "issued_at")))
 		record = buildDeviceKeyRecord(keyOf(t, v.s("inputs", "signer_seed")), cert, v.s("inputs", "device_id"), v.s("inputs", "dh_pubkey"), v.s("inputs", "label"), v.u("inputs", "issued_at"))
 		if record.Signature != v.s("signature") || record.SignerPubkey != v.s("inputs", "signer_pubkey") {
 			t.Fatalf("built %+v", record)
 		}
-		if err := record.Verify(); err != nil {
+		if err := record.Verify(genesisOnly); err != nil {
 			t.Fatal(err)
+		}
+		if err := record.Verify(chains[2]); err == nil {
+			t.Fatal("a record of a device a recovery unlinked verified")
 		}
 		bad := record
 		bad.DHPubkeyHex = strings.Repeat("ab", 32)
-		if bad.Verify() == nil {
+		if bad.Verify(genesisOnly) == nil {
 			t.Fatal("a record with another key verified")
 		}
 		bad = record
-		bad.SignerCert.SubkeyPubkey = v.s("inputs", "master_pubkey")
-		if bad.Verify() == nil {
+		bad.SignerCert.SubkeyPubkey = v.s("inputs", "identity_id")
+		if bad.Verify(genesisOnly) == nil {
 			t.Fatal("a record whose cert names another subkey verified")
 		}
 	})
 
 	t.Run("device_retire", func(t *testing.T) {
 		v := vec("device_retire")
-		master, id, at := v.s("inputs", "master_pubkey"), v.s("inputs", "device_id"), v.u("inputs", "retired_at")
-		signs(t, v, DeviceKeyRetirementSigningBytes(master, id, at))
-		byMaster := buildDeviceRetirement(keyOf(t, v.s("inputs", "signer_seed")), master, id, at)
-		byDevice := buildDeviceRetirement(keyOf(t, v.s("inputs", "device_signer_seed")), master, id, at)
+		id, seq, dev, at := v.s("inputs", "identity_id"), v.u("inputs", "control_seq"), v.s("inputs", "device_id"), v.u("inputs", "retired_at")
+		signs(t, v, DeviceKeyRetirementSigningBytes(id, seq, dev, at))
+		byMaster := buildDeviceRetirement(keyOf(t, v.s("inputs", "signer_seed")), id, seq, dev, at)
+		byDevice := buildDeviceRetirement(keyOf(t, v.s("inputs", "device_signer_seed")), id, seq, dev, at)
 		if byMaster.Signature != v.s("signature") || byDevice.Signature != v.s("signature_by_device") {
 			t.Fatal("signatures differ")
 		}
-		if byMaster.Verify(nil) != nil || byDevice.Verify(&record) != nil {
+		if byMaster.Verify(afterTransfer, nil) != nil || byDevice.Verify(afterTransfer, &record) != nil {
 			t.Fatal("a valid retirement did not verify")
 		}
-		if byDevice.Verify(nil) == nil {
+		if byDevice.Verify(afterTransfer, nil) == nil {
 			t.Fatal("a device retirement verified without the device's record")
+		}
+		if byMaster.Verify(genesisOnly, nil) == nil {
+			t.Fatal("a retirement verified under a chain without its era")
 		}
 	})
 
 	t.Run("device_idle", func(t *testing.T) {
 		v := vec("device_idle")
-		master, id := v.s("inputs", "master_pubkey"), v.s("inputs", "device_id")
-		days, seq, at := uint32(v.u("inputs", "max_idle_days")), v.u("inputs", "sequence"), v.u("inputs", "issued_at")
-		signs(t, v, DeviceIdlePolicySigningBytes(master, id, days, seq, at))
-		byDevice := buildDeviceIdlePolicy(keyOf(t, v.s("inputs", "device_signer_seed")), master, id, days, seq, at)
-		if byDevice.Signature != v.s("signature_by_device") || byDevice.Verify(&record) != nil {
-			t.Fatal("the device's policy does not match or verify")
+		id, seq, dev := v.s("inputs", "identity_id"), v.u("inputs", "control_seq"), v.s("inputs", "device_id")
+		days, n, at := uint32(v.u("inputs", "max_idle_days")), v.u("inputs", "sequence"), v.u("inputs", "issued_at")
+		signs(t, v, DeviceIdlePolicySigningBytes(id, seq, dev, days, n, at))
+		p := buildDeviceIdlePolicy(keyOf(t, v.s("inputs", "signer_seed")), id, seq, dev, days, n, at)
+		if p.Signature != v.s("signature") {
+			t.Fatal("signature differs")
 		}
-		byDevice.MaxIdleDays = 0
-		if byDevice.Verify(&record) == nil {
+		if p.Verify(genesisOnly) != nil {
+			t.Fatal("the policy does not verify in its era")
+		}
+		// The transfer carries it by hash, so it stays live.
+		if err := p.Verify(afterTransfer); err != nil {
+			t.Fatalf("a carried policy: %v", err)
+		}
+		if p.Verify(chains[2]) == nil {
+			t.Fatal("a policy a recovery did not carry verified")
+		}
+		p.MaxIdleDays = 0
+		if p.Verify(genesisOnly) == nil {
 			t.Fatal("a changed policy verified")
 		}
 	})
