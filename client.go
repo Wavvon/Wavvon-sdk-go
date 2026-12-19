@@ -239,7 +239,7 @@ func (c *Client) do(req *http.Request) (*http.Response, error) {
 }
 
 func (c *Client) send(req *http.Request, token string) (*http.Response, error) {
-	return DoWithRetry(req.Context(), c.opts.Retry, func(ctx context.Context) (*http.Response, error) {
+	return doWithRetry(req.Context(), c.opts.Retry, repeatsAfterLoss(req.Method), func(ctx context.Context) (*http.Response, error) {
 		r := req.Clone(ctx)
 		if req.GetBody != nil {
 			body, err := req.GetBody()
