@@ -137,7 +137,8 @@ type Kicked struct{}
 type Rejoining struct{}
 
 // KeySkipped says a participant could not be given this program's key (its
-// device key changed since it was pinned, or its master did), so it cannot
+// device key changed since it was pinned, its identity is in conflict, or its
+// record does not verify under its control chain), so it cannot
 // hear the program. The same event reports a peer whose key could not be
 // unwrapped for the same reason.
 type KeySkipped struct {
@@ -280,18 +281,25 @@ type Voice struct {
 	lastPosition time.Time
 
 	devices *wavvon.Devices
-	// record is this device's record, sent with every join.
+	// record is this device's record, sent with every join beside its
+	// identity's control chain.
 	record wavvon.DeviceKeyRecord
 
 	keysMu sync.Mutex
-	// records is the record each participant joined with, by pubkey.
-	records map[string]wavvon.DeviceKeyRecord
+	// records is the record each participant joined with, and the chain
+	// presented beside it, by pubkey.
+	records map[string]presented
 	// checked is each checked record, by pubkey/device_id: the peer's device
 	// DM key, or why it is skipped.
 	checked map[string]checkedKey
 	// waiting holds bundles and key requests that came before the record
 	// they need.
 	waiting map[string][]pending
+}
+
+type presented struct {
+	record wavvon.DeviceKeyRecord
+	chain  []wavvon.ControlRecord
 }
 
 type checkedKey struct {
@@ -349,7 +357,7 @@ func JoinWith(ctx context.Context, c *wavvon.Client, channelID string, opts Opti
 		roster: map[uint16]Participant{}, remote: map[remoteID]remoteKey{}, marks: map[markID]uint64{},
 		lastSend: time.Now(), lastPosition: time.Now().Add(-positionEvery),
 		devices: devices, record: record,
-		records: map[string]wavvon.DeviceKeyRecord{}, checked: map[string]checkedKey{}, waiting: map[string][]pending{},
+		records: map[string]presented{}, checked: map[string]checkedKey{}, waiting: map[string][]pending{},
 	}
 	fail := func(err error) (*Voice, error) {
 		cancel()
@@ -411,26 +419,32 @@ func participant(raw any) (Participant, bool) {
 		p.DisplayName = &n
 	}
 	if r, ok := deviceRecord(m); ok {
-		p.DeviceID = r.DeviceID
+		p.DeviceID = r.record.DeviceID
 	}
 	return p, true
 }
 
-// deviceRecord is the record a participant joined with, as the hub relays it.
-func deviceRecord(m map[string]any) (wavvon.DeviceKeyRecord, bool) {
+// deviceRecord is the record a participant joined with and the control
+// chain beside it, as the hub relays them.
+func deviceRecord(m map[string]any) (presented, bool) {
 	raw, ok := m["device_record"]
 	if !ok || raw == nil {
-		return wavvon.DeviceKeyRecord{}, false
+		return presented{}, false
 	}
 	b, err := json.Marshal(raw)
 	if err != nil {
-		return wavvon.DeviceKeyRecord{}, false
+		return presented{}, false
 	}
-	var r wavvon.DeviceKeyRecord
-	if json.Unmarshal(b, &r) != nil || r.DeviceID == "" {
-		return wavvon.DeviceKeyRecord{}, false
+	var p presented
+	if json.Unmarshal(b, &p.record) != nil || p.record.DeviceID == "" {
+		return presented{}, false
 	}
-	return r, true
+	if raw, ok := m["device_chain"]; ok && raw != nil {
+		if b, err := json.Marshal(raw); err == nil {
+			_ = json.Unmarshal(b, &p.chain)
+		}
+	}
+	return p, true
 }
 
 func participants(raw any) []Participant {
@@ -496,7 +510,7 @@ func freshKey() (k [32]byte, salt [4]byte) {
 func (v *Voice) establish(ctx context.Context, channelID string) error {
 	sctx, cancel := stepCtx(ctx)
 	defer cancel()
-	if err := v.stream.Send(sctx, map[string]any{"type": "voice_join", "channel_id": channelID, "device_record": v.record}); err != nil {
+	if err := v.stream.Send(sctx, map[string]any{"type": "voice_join", "channel_id": channelID, "device_record": v.record, "device_chain": v.client.Identity.ControlChain()}); err != nil {
 		return err
 	}
 	var joined map[string]any
@@ -530,7 +544,7 @@ func (v *Voice) establish(ctx context.Context, channelID string) error {
 
 	parts := participants(joined["participants"])
 	v.keysMu.Lock()
-	v.records = map[string]wavvon.DeviceKeyRecord{}
+	v.records = map[string]presented{}
 	v.checked = map[string]checkedKey{}
 	v.waiting = map[string][]pending{}
 	list, _ := joined["participants"].([]any)
@@ -542,7 +556,7 @@ func (v *Voice) establish(ctx context.Context, channelID string) error {
 		}
 	}
 	v.keysMu.Unlock()
-	me := v.client.Identity.PublicKey
+	me := v.me()
 	var others []string
 	for _, p := range parts {
 		if p.PublicKey != me {
@@ -633,18 +647,20 @@ func (v *Voice) connectTransport(ctx context.Context, token string) (*session, [
 }
 
 // deviceKey is the DM key of the device pub joined with, after its record is
-// verified against the master pinned for pub and the key pinned for that
-// device. ok is false when it joined without one (or its join is not seen
+// verified against the control chain presented with it (checked against the
+// chain pinned for pub) and the key pinned for that device. The record's
+// identity must be pub. ok is false when it joined without one (or its join is not seen
 // yet); a non-nil skip says why the peer is skipped, and fatal is a failure of
 // the program's own (its store). deviceID, when set, must be the device that
 // joined.
 func (v *Voice) deviceKey(pub, deviceID string) (key [32]byte, ok bool, skip, fatal error) {
 	v.keysMu.Lock()
-	rec, has := v.records[pub]
+	p, has := v.records[pub]
 	v.keysMu.Unlock()
 	if !has {
 		return key, false, nil, nil
 	}
+	rec := p.record
 	if deviceID != "" && deviceID != rec.DeviceID {
 		return key, true, errors.New("voice: the bundle names another device than the one that joined"), nil
 	}
@@ -656,10 +672,15 @@ func (v *Voice) deviceKey(pub, deviceID string) (key [32]byte, ok bool, skip, fa
 		return hit.key, true, hit.err, nil
 	}
 	var out checkedKey
-	use, err := v.devices.CheckPresented(pub, rec)
-	var mc *wavvon.MasterChangedError
+	var use bool
+	var err error
+	if rec.IdentityID != pub {
+		err = wavvon.ErrDeviceRecordInvalid
+	} else {
+		use, err = v.devices.CheckPresented(rec, p.chain)
+	}
 	switch {
-	case err != nil && !errors.As(err, &mc) && !errors.Is(err, wavvon.ErrDeviceRecordInvalid):
+	case err != nil && !presentedRefusal(err):
 		return key, true, nil, err
 	case err != nil:
 		out.err = err
@@ -718,7 +739,7 @@ func (v *Voice) offer(to []string) {
 				continue
 			}
 			v.keysMu.Lock()
-			deviceID := v.records[pub].DeviceID
+			deviceID := v.records[pub].record.DeviceID
 			v.keysMu.Unlock()
 			ct, nonce, err := v.devices.VoiceKeyWrap(dh, channel, own.key, own.salt, own.keyID)
 			if err != nil {
@@ -843,7 +864,7 @@ func (v *Voice) handleEvent(ev wavvon.Event) {
 		ours := str(m, "channel_id") == "" || str(m, "channel_id") == v.channelID
 		v.mu.Unlock()
 		if ours {
-			v.handleVoice(e, m, v.client.Identity.PublicKey)
+			v.handleVoice(e, m, v.me())
 		}
 	}
 }
@@ -954,7 +975,7 @@ func (v *Voice) handleVoice(e *wavvon.UnknownEvent, m map[string]any, me string)
 		}
 		if newcomer != me && deviceID != "" {
 			v.keysMu.Lock()
-			joinedWith := v.records[newcomer].DeviceID
+			joinedWith := v.records[newcomer].record.DeviceID
 			v.keysMu.Unlock()
 			if joinedWith == deviceID {
 				v.offer([]string{newcomer})
@@ -1472,4 +1493,27 @@ func (q *queue) pop(ctx context.Context) (Event, bool) {
 			return nil, false
 		}
 	}
+}
+
+// presentedRefusal reports an error that skips one peer rather than failing
+// the room: its chain or record does not verify, its identity is in conflict,
+// or its hub served a chain below the pin.
+func presentedRefusal(err error) bool {
+	var conflict *wavvon.IdentityConflictError
+	var rollback *wavvon.ControlRollbackError
+	var chain *wavvon.ControlChainError
+	var none *wavvon.RecipientHasNoDevicesError
+	return errors.Is(err, wavvon.ErrDeviceRecordInvalid) || errors.As(err, &conflict) ||
+		errors.As(err, &rollback) || errors.As(err, &chain) || errors.As(err, &none)
+}
+
+// me is how the hub knows this program: its identity id when it has one.
+func (v *Voice) me() string {
+	if id := v.client.Identity.IdentityID(); id != "" {
+		return id
+	}
+	if k := v.client.CanonicalPubkey(); k != "" {
+		return k
+	}
+	return v.client.Identity.PublicKey
 }

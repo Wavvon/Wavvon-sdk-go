@@ -3,7 +3,6 @@ package wavvon
 import (
 	"bytes"
 	"context"
-	"crypto/ed25519"
 	"encoding/binary"
 	"encoding/hex"
 	"encoding/json"
@@ -26,50 +25,6 @@ const (
 	boundAuthChallengeTag = "wavvon/auth-challenge/v2\x00"
 	authChallengeLen      = 32
 )
-
-// Identity is a keypair the program holds. The private keys never leave it:
-// only signatures do. The seed is the account entropy: the signing key is
-// subkey 0 (the canonical key hubs know) and the master, which certifies it
-// and signs the home hub list, is derived from it (wavvon/master/v1).
-type Identity struct {
-	// PublicKey is the Ed25519 public key, lowercase hex.
-	PublicKey string
-	key       ed25519.PrivateKey
-	master    ed25519.PrivateKey
-}
-
-// IdentityFromSeed builds an Identity from a 32-byte Ed25519 seed that the
-// operator keeps in a file or environment variable.
-func IdentityFromSeed(seed []byte) (*Identity, error) {
-	if len(seed) != ed25519.SeedSize {
-		return nil, fmt.Errorf("wavvon: an Ed25519 seed is 32 bytes, got %d", len(seed))
-	}
-	key := ed25519.NewKeyFromSeed(seed)
-	master := ed25519.NewKeyFromSeed(masterSeedFromEntropy(seed))
-	return &Identity{PublicKey: hex.EncodeToString(key.Public().(ed25519.PublicKey)), key: key, master: master}, nil
-}
-
-// masterSeedFromEntropy is HKDF-SHA256(entropy, no salt, info
-// wavvon/master/v1): the master's Ed25519 seed (vector master_from_entropy).
-func masterSeedFromEntropy(entropy []byte) []byte {
-	return hkdfBytes(entropy, nil, "wavvon/master/v1", 32)
-}
-
-// MasterPublicKey is the master this identity belongs to, lowercase hex: the
-// key its devices chain to and its home hub list is signed by.
-func (id *Identity) MasterPublicKey() string { return pubHex(id.master) }
-
-// IdentityFromHexSeed is IdentityFromSeed for a seed written as 64 hex characters.
-func IdentityFromHexSeed(seed string) (*Identity, error) {
-	b, err := hex.DecodeString(strings.TrimSpace(seed))
-	if err != nil {
-		return nil, fmt.Errorf("wavvon: seed is not hex: %w", err)
-	}
-	return IdentityFromSeed(b)
-}
-
-// Sign signs message with the identity's key.
-func (id *Identity) Sign(message []byte) []byte { return ed25519.Sign(id.key, message) }
 
 // AuthChallengeSigningBytes returns what a client signs to answer a challenge
 // (wire-format.md, "Auth challenge answer"). Under "tagged-v2": the v2 tag,
@@ -196,6 +151,10 @@ func Authenticate(ctx context.Context, hubURL string, id *Identity, opts AuthOpt
 		if len(opts.Certifications) > 0 {
 			verify["certifications"] = opts.Certifications
 		}
+		if cert, chain := id.loginProof(); cert != nil {
+			verify["subkey_cert"] = cert
+			verify["control_chain"] = chain
+		}
 		return post(ctx, "/auth/verify", verify)
 	})
 	if err != nil {
@@ -219,6 +178,9 @@ func Authenticate(ctx context.Context, hubURL string, id *Identity, opts AuthOpt
 	}
 	if s.CanonicalPubkey == "" {
 		s.CanonicalPubkey = id.PublicKey
+		if v := id.IdentityID(); v != "" {
+			s.CanonicalPubkey = v
+		}
 	}
 	return Session{Token: s.Token, Scope: s.Scope, CanonicalPubkey: s.CanonicalPubkey}, nil
 }

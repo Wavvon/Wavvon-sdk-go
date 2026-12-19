@@ -1,8 +1,11 @@
 // Command smoke-dm exercises multi-device E2E DMs against a real hub with
-// fresh identities: device publication, envelope v3 (round trip, reply,
-// ratchet step, history re-read), a second install of the same account that
-// reads and writes the conversation, a refused send to a peer with no device,
-// and an explicit plaintext DM.
+// fresh program identities (identity-control.md): login with a cert and a
+// control chain, the home hub named explicitly (and nothing published
+// without one), device publication, envelope v3 (round trip, reply, ratchet
+// step, history re-read), the peer's chain pinned, a second install from the
+// same key file that reads and writes the conversation, a refused send to a
+// peer with no device, and an explicit plaintext DM signed by the device
+// subkey with its cert.
 //
 //	WAVVON_SMOKE_HUB=http://localhost:3000 [WAVVON_SMOKE_SEED=<64 hex>] go run ./cmd/smoke-dm
 //
@@ -62,14 +65,28 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	var clients [3]*wavvon.Client
-	for i := range clients {
-		if clients[i], err = smokeutil.Join(ctx, hub, owner); err != nil {
-			return err
-		}
+	a, err := smokeutil.Join(ctx, hub, owner, "A", true)
+	if err != nil {
+		return err
 	}
-	a, b, c := clients[0], clients[1], clients[2]
-	fmt.Println("joined A", a.Identity.PublicKey[:8], "B", b.Identity.PublicKey[:8], "C", c.Identity.PublicKey[:8])
+	b, err := smokeutil.Join(ctx, hub, owner, "B", true)
+	if err != nil {
+		return err
+	}
+	// C names no home hub: it can publish nothing, and nothing names one for it.
+	c, err := smokeutil.Join(ctx, hub, owner, "C", false)
+	if err != nil {
+		return err
+	}
+	aID, bID, cID := a.Identity.IdentityID(), b.Identity.IdentityID(), c.Identity.IdentityID()
+	fmt.Println("joined A", aID[:8], "B", bID[:8], "C", cID[:8])
+	if _, err := c.Devices().EnsurePublished(ctx); !errors.Is(err, wavvon.ErrNoHomeHub) {
+		return fmt.Errorf("published for C with no home hub: %v", err)
+	}
+	if _, err := c.Devices().HomeHubs(ctx); !errors.Is(err, wavvon.ErrNoHomeHub) {
+		return fmt.Errorf("a home hub for C that it never named: %v", err)
+	}
+	fmt.Println("no home hub named: nothing published, nothing chosen")
 
 	for _, cl := range []*wavvon.Client{a, b} {
 		if _, err := cl.Devices().Start(ctx); err != nil {
@@ -80,7 +97,7 @@ func run(ctx context.Context) error {
 	da, db := a.DMs(), b.DMs()
 
 	// C has published no device: encrypting to it is refused, never downgraded.
-	toC, err := da.CreateConversation(ctx, c.Identity.PublicKey)
+	toC, err := da.CreateConversation(ctx, cID)
 	if err != nil {
 		return err
 	}
@@ -93,7 +110,7 @@ func run(ctx context.Context) error {
 	}
 	fmt.Println("no device: refused, nothing sent")
 
-	conv, err := da.CreateConversation(ctx, b.Identity.PublicKey)
+	conv, err := da.CreateConversation(ctx, bID)
 	if err != nil {
 		return err
 	}
@@ -123,7 +140,7 @@ func run(ctx context.Context) error {
 	if got, err = da.Poll(ctx, conv.ID); err != nil {
 		return err
 	}
-	if t, err := texts(got, b.Identity.PublicKey); err != nil {
+	if t, err := texts(got, bID); err != nil {
 		return err
 	} else if err := expect("A reads B", t, "hi A"); err != nil {
 		return err
@@ -134,7 +151,7 @@ func run(ctx context.Context) error {
 	if got, err = db.Poll(ctx, conv.ID); err != nil {
 		return err
 	}
-	if t, err := texts(got, a.Identity.PublicKey); err != nil {
+	if t, err := texts(got, aID); err != nil {
 		return err
 	} else if err := expect("B reads A after the ratchet step", t, "third, after the reply"); err != nil {
 		return err
@@ -154,8 +171,24 @@ func run(ctx context.Context) error {
 	}
 	fmt.Println("1:1 double ratchet: round trip, reply, ratchet step, re-read")
 
-	// A second install of A's account: its own device under the same master.
-	a2, err := wavvon.NewClient(wavvon.ClientOptions{HubURL: hub, Identity: a.Identity, Device: wavvon.DeviceOptions{Label: "second"}})
+	// B pinned A's control chain while reading A's devices.
+	pinned, err := b.Devices().PinnedChain(aID)
+	if err != nil || pinned == nil || pinned.Sequence() != 0 || pinned.HeadHash() != a.Identity.Chain().HeadHash() {
+		return fmt.Errorf("pin of A's chain at B: %v", err)
+	}
+	fmt.Println("A's control chain pinned by B at sequence 0")
+
+	// A second install of A from the same key file, with a state store of its
+	// own: another device of the same identity.
+	keyFile, err := a.Identity.KeyFile()
+	if err != nil {
+		return err
+	}
+	a2ID, err := wavvon.LoadIdentity(keyFile)
+	if err != nil {
+		return err
+	}
+	a2, err := wavvon.NewClient(wavvon.ClientOptions{HubURL: hub, Identity: a2ID, Device: wavvon.DeviceOptions{Label: "second"}})
 	if err != nil {
 		return err
 	}
@@ -180,7 +213,7 @@ func run(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		if t, err := texts(got, b.Identity.PublicKey); err != nil {
+		if t, err := texts(got, bID); err != nil {
 			return err
 		} else if err := expect("each device of A reads B", t, "to both of A"); err != nil {
 			return err
@@ -189,13 +222,13 @@ func run(ctx context.Context) error {
 	if _, err := da2.SendText(ctx, conv.ID, "from A's second device"); err != nil {
 		return err
 	}
-	a.Devices().Invalidate(a.Identity.MasterPublicKey())
+	a.Devices().Invalidate(aID)
 	for _, d := range []*wavvon.Dms{db, da} {
 		got, err := d.Poll(ctx, conv.ID)
 		if err != nil {
 			return err
 		}
-		if t, err := texts(got, a.Identity.PublicKey); err != nil {
+		if t, err := texts(got, aID); err != nil {
 			return err
 		} else if err := expect("B and A's first device read A's second", t, "from A's second device"); err != nil {
 			return err

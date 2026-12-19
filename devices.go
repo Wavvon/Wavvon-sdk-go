@@ -15,20 +15,28 @@ import (
 	"time"
 )
 
-// Multi-device DM keys (multi-device-dms.md): this install's own random X25519
-// device key, its publication on every home hub, use reports, the idle
-// setting, and everyone's device lists, verified here so a hub can hide a
-// device but never add one. The pins and the notices they raise live here
-// too; Dms and voice seal to what this hands them.
+// Multi-device DM keys (multi-device-dms.md, identity-control.md sections 6
+// and 8): this install's own random X25519 device key, its publication on
+// every home hub, use reports, idle limits, and everyone's device lists,
+// verified here against the identity's control chain so a hub can hide a
+// device but never add one. Every chain is pinned (id, sequence, head) and
+// never allowed to go back. The notices those checks raise live here too;
+// Dms and voice seal to what this hands them.
 
 // ErrDeviceRecordInvalid: a device record presented inline does not verify
 // (its chain, its signature or its cert's expiry).
 var ErrDeviceRecordInvalid = errors.New("wavvon: the device record does not verify")
 
-// IdleDayChoices are the idle settings a user picks from, in days; 0 is never.
+// ErrNoHomeHub: the identity has no home hub yet. DMs and voice keys wait for
+// one: the program names it with Devices.PublishHomeHubs. Nothing is chosen
+// for it.
+var ErrNoHomeHub = errors.New("wavvon: choose a home hub first (Devices.PublishHomeHubs): this identity has none")
+
+// IdleDayChoices are the idle limits a master picks from, in days; 0 is never.
 var IdleDayChoices = []uint32{7, 30, 90, 180, 365, 0}
 
-// DefaultIdleDays is the idle setting a newly published device carries.
+// DefaultIdleDays is the idle limit the master signs for a linked device that
+// has none.
 const DefaultIdleDays uint32 = 90
 
 const (
@@ -37,14 +45,11 @@ const (
 	warnBefore     = 7 * 86400
 )
 
-// DeviceOptions name this device and its first idle setting
+// DeviceOptions name this install in the identity's device lists
 // (ClientOptions.Device).
 type DeviceOptions struct {
-	// Label is this device's name in the user's other devices' lists.
+	// Label is this device's name in other lists; "" is the cert's label.
 	Label string
-	// IdleDays is the idle setting a newly published device carries, in days
-	// (0 = never); nil is DefaultIdleDays.
-	IdleDays *uint32
 }
 
 // OwnDeviceKey is this install's device id and DM public key.
@@ -58,8 +63,10 @@ type OwnDeviceKey struct {
 type LiveDevice struct {
 	Record     DeviceKeyRecord
 	IdlePolicy *DeviceIdlePolicy
-	// LastSeenAt is shown only to the user's own devices.
+	// LastSeenAt is shown only to the identity's own devices.
 	LastSeenAt *uint64
+	// IsMaster: this device's subkey is the head's master subkey.
+	IsMaster bool
 	// Blocked: its key differs from the one pinned, so it is left out until
 	// Devices.AcceptDeviceKey.
 	Blocked bool
@@ -72,13 +79,20 @@ type DetachedDevice struct {
 	DetachedAt uint64
 }
 
-// DeviceList is a verified device list.
+// DeviceList is an identity's devices as every reachable home hub reported
+// them, each checked against the control chain.
 type DeviceList struct {
-	Master   string
+	IdentityID string
+	// Chain is the chain the list was checked against: the pinned one, or a
+	// newer one adopted now.
+	Chain    *ControlChain
 	Devices  []LiveDevice
 	Detached []DetachedDevice
 	// Retired holds the ids of retired devices.
 	Retired []string
+	// BehindHubs served a chain below the one kept: behind, or hiding newer
+	// records.
+	BehindHubs []string
 }
 
 func (l *DeviceList) clone() *DeviceList {
@@ -86,6 +100,7 @@ func (l *DeviceList) clone() *DeviceList {
 	c.Devices = slices.Clone(l.Devices)
 	c.Detached = slices.Clone(l.Detached)
 	c.Retired = slices.Clone(l.Retired)
+	c.BehindHubs = slices.Clone(l.BehindHubs)
 	return &c
 }
 
@@ -103,41 +118,64 @@ const (
 // for the user. The concrete types follow.
 type DeviceEvent interface{ deviceEvent() }
 
-// DeviceAdded: a device appeared under a master already pinned. A notice,
+// DeviceAdded: a device appeared under an identity already pinned. A notice,
 // not a block.
 type DeviceAdded struct {
-	Master string
-	Own    bool
-	Record DeviceKeyRecord
+	IdentityID string
+	Own        bool
+	Record     DeviceKeyRecord
 }
 
-// DeviceRemoved: a device stopped being live.
+// DeviceRemoved: a device stopped being live (retired, detached for being
+// unused, unlinked by a recovery, or gone from every list).
 type DeviceRemoved struct {
-	Master   string
-	Own      bool
-	DeviceID string
-	Label    string
-	Reason   RemovedReason
-	IdleDays *uint32
+	IdentityID string
+	Own        bool
+	DeviceID   string
+	Label      string
+	Reason     RemovedReason
+	IdleDays   *uint32
 }
 
 // DeviceKeyChanged: a known device id now carries another key. Only that
 // device is left out until Devices.AcceptDeviceKey.
 type DeviceKeyChanged struct {
-	Master   string
-	Own      bool
-	DeviceID string
-	Label    string
-	Pinned   string
-	Fetched  string
+	IdentityID string
+	Own        bool
+	DeviceID   string
+	Label      string
+	Pinned     string
+	Fetched    string
 }
 
-// MasterChanged: the devices of PublicKey belong to another master. The
-// conversation is blocked until Devices.AcceptMaster.
-type MasterChanged struct {
-	PublicKey string
-	Pinned    string
-	Fetched   string
+// IdentityChanged: an identity's control chain moved past the pin. A
+// transfer changed its master device (for a contact: show nothing); a
+// recovery, vouched by VouchedBy, unlinked its old devices (a contact shows
+// a notice in the conversation). Own: persist Identity.KeyFile now.
+type IdentityChanged struct {
+	IdentityID string
+	Own        bool
+	Kind       ControlKind
+	Sequence   uint64
+	// VouchedBy is the key of the hub that vouched for a recovery.
+	VouchedBy string
+}
+
+// IdentityConflict: two transfers extend the same head of an identity. The
+// conversation is blocked until Devices.AcceptIdentityHead.
+type IdentityConflict struct {
+	IdentityID  string
+	PinnedHead  string
+	FetchedHead string
+}
+
+// ControlBehind: a hub served a control chain below the pin, or on a losing
+// fork. Show it as behind or hiding newer records.
+type ControlBehind struct {
+	IdentityID     string
+	HubURL         string
+	PinnedSequence uint64
+	ServedSequence uint64
 }
 
 // DeviceDetached: this device was unlinked; its DM key is deleted.
@@ -147,7 +185,7 @@ type DeviceDetached struct {
 	IdleDays   *uint32
 }
 
-// DeviceIdleWarning: one of the user's own devices will be detached at
+// DeviceIdleWarning: one of the identity's own devices will be detached at
 // DetachesAt (unix seconds) unless it is used.
 type DeviceIdleWarning struct {
 	DeviceID   string
@@ -155,25 +193,34 @@ type DeviceIdleWarning struct {
 	DetachesAt uint64
 }
 
-// DeviceRevoked: this program, which holds the phrase, revoked the subkey of
-// a detached paired device.
+// DeviceRevoked: the master revoked the subkey of a detached device.
 type DeviceRevoked struct {
 	DeviceID     string
 	Label        string
 	SubkeyPubkey string
 }
 
+// IdleLimitSet: the master signed the idle limit of a linked device that had
+// none.
+type IdleLimitSet struct {
+	DeviceID string
+	Days     uint32
+}
+
 // DevicesChanged: a list changed (dm_devices_changed, or a send the hub
 // refused).
-type DevicesChanged struct{ Master string }
+type DevicesChanged struct{ IdentityID string }
 
 func (DeviceAdded) deviceEvent()       {}
 func (DeviceRemoved) deviceEvent()     {}
 func (DeviceKeyChanged) deviceEvent()  {}
-func (MasterChanged) deviceEvent()     {}
+func (IdentityChanged) deviceEvent()   {}
+func (IdentityConflict) deviceEvent()  {}
+func (ControlBehind) deviceEvent()     {}
 func (DeviceDetached) deviceEvent()    {}
 func (DeviceIdleWarning) deviceEvent() {}
 func (DeviceRevoked) deviceEvent()     {}
+func (IdleLimitSet) deviceEvent()      {}
 func (DevicesChanged) deviceEvent()    {}
 
 // PinnedDevice is what this program remembers of a device it has seen.
@@ -192,18 +239,16 @@ type storedKey struct {
 	SecretHex string `json:"secret_hex"`
 	Label     string `json:"label"`
 	IssuedAt  uint64 `json:"issued_at"`
-}
-
-type storedIdle struct {
-	Days      uint32 `json:"days"`
-	Sequence  uint64 `json:"sequence"`
-	Published bool   `json:"published,omitempty"`
+	// RecoverySeq is the last recovery in the chain when the key was made: a
+	// recovery gives every device a new id.
+	RecoverySeq uint64 `json:"recovery_seq"`
 }
 
 type wireList struct {
 	Devices     []wireDevice      `json:"devices"`
 	Retirements []json.RawMessage `json:"retirements"`
 	Detached    []wireDetached    `json:"detached"`
+	Control     []ControlRecord   `json:"control"`
 }
 
 type wireDevice struct {
@@ -225,13 +270,24 @@ type cachedList struct {
 	list *DeviceList
 }
 
+type storedConflict struct {
+	Pinned  string `json:"pinned"`
+	Fetched string `json:"fetched"`
+}
+
 // ListOptions say how Devices.List reads a list.
 type ListOptions struct {
-	// Hub is where a member of another hub lives (default: what
+	// Hub is where an identity on another hub lives (default: what
 	// Devices.RememberPeer stored).
 	Hub string
 	// Fresh skips the ten-minute cache.
 	Fresh bool
+}
+
+// HubFanOut is what a write to several hubs did on each.
+type HubFanOut struct {
+	Accepted []string
+	Failed   map[string]error
 }
 
 // Devices is a program's device layer. Obtain it with Client.Devices.
@@ -242,11 +298,11 @@ type Devices struct {
 	handlers map[int]func(DeviceEvent)
 	nextH    int
 
-	mu          sync.Mutex
-	cache       map[string]cachedList
-	masterOfKey map[string]string
-	warned      map[string]bool
-	stopSeen    context.CancelFunc
+	mu            sync.Mutex
+	cache         map[string]cachedList
+	identityOfKey map[string]string
+	warned        map[string]bool
+	stopSeen      context.CancelFunc
 
 	pinMu sync.Mutex // read-modify-write of the pins in the store
 
@@ -262,7 +318,7 @@ func (c *Client) Devices() *Devices {
 	if c.devices == nil {
 		c.devices = &Devices{
 			c: c, handlers: map[int]func(DeviceEvent){},
-			cache: map[string]cachedList{}, masterOfKey: map[string]string{}, warned: map[string]bool{},
+			cache: map[string]cachedList{}, identityOfKey: map[string]string{}, warned: map[string]bool{},
 		}
 	}
 	return c.devices
@@ -299,8 +355,6 @@ func (d *Devices) store() StateStore { return d.c.store }
 
 func (d *Devices) ownHub() string { return trimURL(d.c.HubURL) }
 
-func unixNow() uint64 { return uint64(time.Now().Unix()) }
-
 func path(parts ...string) string {
 	var b strings.Builder
 	for i, p := range parts {
@@ -315,71 +369,127 @@ func path(parts ...string) string {
 
 // ---- own identity ----
 
-// OwnMaster is the master this program belongs to.
-func (d *Devices) OwnMaster() string { return d.c.Identity.MasterPublicKey() }
+// OwnIdentity is the identity id this program belongs to, "" for a bare key.
+func (d *Devices) OwnIdentity() string { return d.c.Identity.IdentityID() }
 
-// OwnCert is the cert that chains the signing key to the master: the
-// self-cert of subkey 0, made and registered once.
-func (d *Devices) OwnCert(ctx context.Context) (SubkeyCert, error) {
-	id := d.c.Identity
-	stored, err := getJSON[SubkeyCert](d.store(), "device/cert")
-	if err != nil {
-		return SubkeyCert{}, err
+// OwnCert is this device's cert, as presented at login.
+func (d *Devices) OwnCert() (SubkeyCert, error) {
+	c := d.c.Identity.Cert()
+	if c == nil {
+		return SubkeyCert{}, ErrNoIdentityControl
 	}
-	if stored != nil && stored.SubkeyPubkey == id.PublicKey && stored.MasterPubkey == d.OwnMaster() {
-		return *stored, nil
-	}
-	cert := buildSubkeyCert(id.master, id.PublicKey, d.c.opts.Device.Label, unixNow(), []string{d.ownHub()})
-	// The hub accepts a cert only from a session of its subkey.
-	if err := d.c.jsonCall(ctx, http.MethodPost, path("/identity/", cert.MasterPubkey, "/devices"), nil, cert, nil); err != nil {
-		return SubkeyCert{}, err
-	}
-	if err := putJSON(d.store(), "device/cert", cert); err != nil {
-		return SubkeyCert{}, err
-	}
-	return cert, nil
+	return *c, nil
 }
 
-// designation is the home hub list hub holds for master, or nil when it holds
-// none. A list not signed by that master is an error: the hub is not trusted
-// with it.
-func (d *Devices) designation(ctx context.Context, hub, master string, quick bool) (*HomeHubList, error) {
+// OwnChain is the own control chain as this device holds it (its pin).
+func (d *Devices) OwnChain() (*ControlChain, error) {
+	c := d.c.Identity.Chain()
+	if c == nil {
+		return nil, ErrNoIdentityControl
+	}
+	return c, nil
+}
+
+// IsMaster reports whether this device holds the head's controller key.
+func (d *Devices) IsMaster() bool { return d.c.Identity.IsMaster() }
+
+// designation is the home hub list hub holds for identityID, checked against
+// chain, or nil when it holds none. A list that is not live under the chain
+// is an error: the hub is not trusted with it.
+func (d *Devices) designation(ctx context.Context, hub, identityID string, chain *ControlChain, quick bool) (*HomeHubList, error) {
 	var l HomeHubList
-	err := d.c.hubCall(ctx, hub, http.MethodGet, path("/identity/", master, "/designation"), nil, &l, quick)
+	err := d.c.hubCall(ctx, hub, http.MethodGet, path("/identity/", identityID, "/designation"), nil, &l, quick)
 	if hubStatus(err) == http.StatusNotFound {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if l.MasterPubkey != master || l.Verify() != nil {
-		return nil, &HubError{Status: http.StatusOK, Body: "the designation is not signed by the master it was asked for"}
+	if l.IdentityID != identityID || chain.VerifyHomeHubList(&l) != nil {
+		return nil, &HubError{Status: http.StatusOK, Body: "the home hub list is not live under the identity's control chain"}
 	}
 	return &l, nil
 }
 
-// HomeHubs are the hubs the master designated. The program's own hub becomes
-// the first one when none is designated yet.
+// HomeHubs are the home hubs the program named, read from its hub and
+// checked against its chain. Nothing is chosen here: with none named this is
+// ErrNoHomeHub, and the program calls PublishHomeHubs.
 func (d *Devices) HomeHubs(ctx context.Context) ([]string, error) {
-	master, own := d.OwnMaster(), d.ownHub()
-	l, err := d.designation(ctx, own, master, false)
+	chain, err := d.OwnChain()
 	if err != nil {
 		return nil, err
 	}
-	if l != nil && len(l.Hubs) > 0 {
-		out := make([]string, len(l.Hubs))
-		for i, h := range l.Hubs {
-			out[i] = trimURL(h)
+	l, err := d.designation(ctx, d.ownHub(), chain.IdentityID(), chain, false)
+	if err != nil {
+		if cached, cerr := getJSON[[]string](d.store(), "home/own"); cerr == nil && cached != nil && len(*cached) > 0 {
+			return *cached, nil
 		}
-		return out, nil
+		return nil, err
 	}
-	if l == nil {
-		fresh := buildHomeHubList(d.c.Identity.master, []string{own}, unixNow(), 1)
-		if err := d.c.hubCall(ctx, own, http.MethodPost, path("/identity/", master, "/designation"), fresh, nil, false); err != nil {
-			return nil, err
+	if l == nil || len(l.Hubs) == 0 {
+		return nil, ErrNoHomeHub
+	}
+	out := make([]string, len(l.Hubs))
+	for i, h := range l.Hubs {
+		out[i] = trimURL(h)
+	}
+	return out, putJSON(d.store(), "home/own", out)
+}
+
+// PublishHomeHubs names the identity's home hubs, in order of preference:
+// the master signs the list and writes it to every hub in it, after the
+// control chain each hub needs to check it. Each hub must have met the
+// identity (the program signed in there once). This is the program's own
+// decision, taken with the hub its operator configured: the SDK never names
+// a home hub by itself. It fails only when no hub took the list.
+func (d *Devices) PublishHomeHubs(ctx context.Context, hubs []string) (*HomeHubList, HubFanOut, error) {
+	var urls []string
+	for _, h := range hubs {
+		if h = trimURL(h); h != "" && !slices.Contains(urls, h) {
+			urls = append(urls, h)
 		}
 	}
-	return []string{own}, nil
+	if len(urls) == 0 {
+		return nil, HubFanOut{}, errors.New("wavvon: name at least one home hub")
+	}
+	ctrl, chain, err := d.c.Identity.master("choose the home hubs")
+	if err != nil {
+		return nil, HubFanOut{}, err
+	}
+	// A hub takes a chain only for an identity it has met: sign in here first.
+	if _, err := d.c.Login(ctx); err != nil {
+		return nil, HubFanOut{}, err
+	}
+	var current uint64
+	for _, hub := range append([]string{d.ownHub()}, urls...) {
+		if l, err := d.designation(ctx, hub, chain.IdentityID(), chain, true); err == nil && l != nil {
+			current = max(current, l.Sequence)
+		}
+	}
+	list := buildHomeHubList(ctrl, chain.IdentityID(), chain.Sequence(), urls, unixNow(), current+1)
+	records := chain.Records()
+	out := HubFanOut{Failed: map[string]error{}}
+	for _, hub := range urls {
+		err := d.c.hubCall(ctx, hub, http.MethodPost, path("/identity/", list.IdentityID, "/control"), records, nil, false)
+		if err == nil {
+			err = d.c.hubCall(ctx, hub, http.MethodPost, path("/identity/", list.IdentityID, "/designation"), list, nil, false)
+		}
+		if err != nil {
+			out.Failed[hub] = err
+			continue
+		}
+		out.Accepted = append(out.Accepted, hub)
+	}
+	if len(out.Accepted) == 0 {
+		return nil, out, fmt.Errorf("wavvon: no hub took the home hub list: %w", out.Failed[urls[0]])
+	}
+	if err := putJSON(d.store(), "home/own", urls); err != nil {
+		return nil, out, err
+	}
+	d.pubMu.Lock()
+	d.published = nil
+	d.pubMu.Unlock()
+	return &list, out, nil
 }
 
 func (d *Devices) withOwnHub(hubs []string) []string {
@@ -394,16 +504,28 @@ func (d *Devices) withOwnHub(hubs []string) []string {
 }
 
 func (d *Devices) storedKey() (*storedKey, error) {
+	chain, err := d.OwnChain()
+	if err != nil {
+		return nil, err
+	}
+	era := chain.LastRecovery()
 	k, err := getJSON[storedKey](d.store(), "device/self")
-	if err != nil || k != nil {
-		return k, err
+	if err != nil {
+		return nil, err
+	}
+	if k != nil && k.RecoverySeq == era {
+		return k, nil
 	}
 	var id [16]byte
 	if _, err := rand.Read(id[:]); err != nil {
 		return nil, err
 	}
+	label := d.c.opts.Device.Label
+	if label == "" {
+		label = d.c.Identity.DeviceLabel()
+	}
 	secret := randomKey()
-	k = &storedKey{DeviceID: hex.EncodeToString(id[:]), SecretHex: hex.EncodeToString(secret[:]), Label: d.c.opts.Device.Label, IssuedAt: unixNow()}
+	k = &storedKey{DeviceID: hex.EncodeToString(id[:]), SecretHex: hex.EncodeToString(secret[:]), Label: label, IssuedAt: unixNow(), RecoverySeq: era}
 	if err := putJSON(d.store(), "device/self", k); err != nil {
 		return nil, err
 	}
@@ -418,7 +540,8 @@ func (k *storedKey) secret() (key32, error) {
 	return s, nil
 }
 
-// OwnKey is this install's device id and DM public key, made on first use.
+// OwnKey is this install's device id and DM public key, made on first use
+// (and again after a recovery).
 func (d *Devices) OwnKey() (OwnDeviceKey, error) {
 	k, err := d.storedKey()
 	if err != nil {
@@ -441,7 +564,7 @@ func (d *Devices) ownSecret() (key32, error) {
 }
 
 // OwnRecord is this device's signed record.
-func (d *Devices) OwnRecord(ctx context.Context) (DeviceKeyRecord, error) {
+func (d *Devices) OwnRecord() (DeviceKeyRecord, error) {
 	k, err := d.storedKey()
 	if err != nil {
 		return DeviceKeyRecord{}, err
@@ -450,12 +573,12 @@ func (d *Devices) OwnRecord(ctx context.Context) (DeviceKeyRecord, error) {
 	if err != nil {
 		return DeviceKeyRecord{}, err
 	}
-	cert, err := d.OwnCert(ctx)
+	cert, err := d.OwnCert()
 	if err != nil {
 		return DeviceKeyRecord{}, err
 	}
 	pub := x25519Pub(s)
-	return buildDeviceKeyRecord(d.c.Identity.key, cert, k.DeviceID, hex.EncodeToString(pub[:]), k.Label, k.IssuedAt), nil
+	return buildDeviceKeyRecord(d.c.Identity.device(), cert, k.DeviceID, hex.EncodeToString(pub[:]), k.Label, k.IssuedAt), nil
 }
 
 // VoiceKeyWrap wraps a voice sender key (key, salt, keyID) from this device to
@@ -485,11 +608,10 @@ func (d *Devices) VoiceKeyUnwrap(senderDevicePub [32]byte, channelID string, cip
 
 // ---- publication and use ----
 
-// EnsurePublished makes sure the device can seal and be sealed to: the
-// self-cert and the home hub designation, the record (with the default idle
-// setting the first time) on every home hub, and a use report. Done once;
-// Start forces it again. Fails with *DeviceDetachedError when the hubs say
-// this device was unlinked.
+// EnsurePublished makes sure the device can seal and be sealed to: its record
+// on every home hub and a use report. Done once; Start forces it again. Fails
+// with ErrNoHomeHub while the identity has none, *DeviceDetachedError when
+// the hubs say this device was unlinked.
 func (d *Devices) EnsurePublished(ctx context.Context) (DeviceKeyRecord, error) {
 	return d.publish(ctx, false)
 }
@@ -500,51 +622,41 @@ func (d *Devices) publish(ctx context.Context, refresh bool) (DeviceKeyRecord, e
 	if !refresh && d.published != nil {
 		return *d.published, nil
 	}
+	if err := d.c.RequireCapability(ctx, "identity.control"); err != nil {
+		return DeviceKeyRecord{}, err
+	}
 	if err := d.c.RequireCapability(ctx, "dms.devices"); err != nil {
 		return DeviceKeyRecord{}, err
 	}
-	record, err := d.OwnRecord(ctx)
+	chain, err := d.OwnChain()
 	if err != nil {
 		return DeviceKeyRecord{}, err
+	}
+	cert, err := d.OwnCert()
+	if err != nil {
+		return DeviceKeyRecord{}, err
+	}
+	if chain.VerifyCert(&cert) != nil {
+		return DeviceKeyRecord{}, d.detached(ctx, nil, nil)
 	}
 	homes, err := d.HomeHubs(ctx)
 	if err != nil {
 		return DeviceKeyRecord{}, err
 	}
-	idle, err := getJSON[storedIdle](d.store(), "device/idle")
+	record, err := d.OwnRecord()
 	if err != nil {
 		return DeviceKeyRecord{}, err
 	}
-	var policy *DeviceIdlePolicy
-	if idle == nil || !idle.Published {
-		days, seq := DefaultIdleDays, uint64(1)
-		if d.c.opts.Device.IdleDays != nil {
-			days = *d.c.opts.Device.IdleDays
-		}
-		if idle != nil {
-			days, seq = idle.Days, max(idle.Sequence, 1)
-		}
-		p := buildDeviceIdlePolicy(d.c.Identity.key, record.MasterPubkey, record.DeviceID, days, seq, unixNow())
-		policy = &p
-	}
-	body := map[string]any{"record": record}
-	if policy != nil {
-		body["idle_policy"] = policy
-	}
 	own := d.ownHub()
-	p := path("/identity/", record.MasterPubkey, "/device-keys")
+	p := path("/identity/", record.IdentityID, "/device-keys")
+	body := map[string]any{"record": record}
 	for _, hub := range d.withOwnHub(homes) {
 		err := d.c.hubCall(ctx, hub, http.MethodPut, p, body, nil, false)
 		if isConflict(err, "device_detached") || isConflict(err, "device_retired") {
 			d.published = nil
-			return DeviceKeyRecord{}, d.detached(ctx, record, nil)
+			return DeviceKeyRecord{}, d.detached(ctx, &record, nil)
 		}
 		if err != nil && hub == own {
-			return DeviceKeyRecord{}, err
-		}
-	}
-	if policy != nil {
-		if err := putJSON(d.store(), "device/idle", storedIdle{Days: policy.MaxIdleDays, Sequence: policy.Sequence, Published: true}); err != nil {
 			return DeviceKeyRecord{}, err
 		}
 	}
@@ -574,9 +686,9 @@ func (d *Devices) Seen(ctx context.Context) error {
 }
 
 func (d *Devices) reportSeen(ctx context.Context, record DeviceKeyRecord) error {
-	err := d.c.jsonCall(ctx, http.MethodPost, path("/identity/", record.MasterPubkey, "/device-keys/", record.DeviceID, "/seen"), nil, nil, nil)
+	err := d.c.jsonCall(ctx, http.MethodPost, path("/identity/", record.IdentityID, "/device-keys/", record.DeviceID, "/seen"), nil, nil, nil)
 	if isConflict(err, "device_detached") {
-		return d.detached(ctx, record, nil)
+		return d.detached(ctx, &record, nil)
 	}
 	return err
 }
@@ -626,98 +738,105 @@ func (d *Devices) Stop() {
 	}
 }
 
-// HandleEvent follows a dm_devices_changed frame: the list is fetched again
-// and its notices emitted. Other events are ignored.
+// HandleEvent follows dm_devices_changed and identity_control_changed: the
+// list is fetched again, with its chain, and its notices emitted. Other
+// events are ignored.
 func (d *Devices) HandleEvent(ctx context.Context, ev Event) {
-	e, ok := ev.(*DMDevicesChanged)
-	if !ok {
-		return
+	switch e := ev.(type) {
+	case *DMDevicesChanged:
+		d.Invalidate(e.Master)
+		d.emit(DevicesChanged{IdentityID: e.Master})
+		_, _ = d.List(ctx, e.Master, ListOptions{})
+	case *IdentityControlChanged:
+		d.Invalidate(e.IdentityID)
+		_, _ = d.List(ctx, e.IdentityID, ListOptions{Fresh: true})
 	}
-	d.Invalidate(e.Master)
-	d.emit(DevicesChanged{Master: e.Master})
-	_, _ = d.List(ctx, e.Master, ListOptions{})
 }
 
-// Invalidate forgets the cached list of master, so the next use fetches it.
-func (d *Devices) Invalidate(master string) {
+// Invalidate forgets the cached list of identityID, so the next use fetches
+// it.
+func (d *Devices) Invalidate(identityID string) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	delete(d.cache, master)
+	delete(d.cache, identityID)
 }
 
-// detached runs when this device was unlinked: it gives itself up with its own
-// signature, deletes its DM key and says so. It returns the error to hand
-// back. The caller holds pubMu or has cleared published itself.
-func (d *Devices) detached(ctx context.Context, record DeviceKeyRecord, idleDays *uint32) error {
-	ret := buildDeviceRetirement(d.c.Identity.key, record.MasterPubkey, record.DeviceID, unixNow())
-	homes, _ := d.HomeHubs(ctx)
-	p := path("/identity/", ret.MasterPubkey, "/device-keys/", ret.DeviceID, "/retire")
-	for _, hub := range d.withOwnHub(homes) {
-		_ = d.c.hubCall(ctx, hub, http.MethodPost, p, ret, nil, true)
+// detached runs when this device was unlinked: it gives itself up with its
+// own signature (when its record still verifies), deletes its DM key and says
+// so. It returns the error to hand back. The caller holds pubMu or has
+// cleared published itself.
+func (d *Devices) detached(ctx context.Context, record *DeviceKeyRecord, idleDays *uint32) error {
+	deviceID := ""
+	if k, _ := getJSON[storedKey](d.store(), "device/self"); k != nil {
+		deviceID = k.DeviceID
+	}
+	if record != nil {
+		deviceID = record.DeviceID
+		if chain, err := d.OwnChain(); err == nil {
+			ret := buildDeviceRetirement(d.c.Identity.device(), record.IdentityID, chain.Sequence(), record.DeviceID, unixNow())
+			homes, _ := d.HomeHubs(ctx)
+			p := path("/identity/", ret.IdentityID, "/device-keys/", ret.DeviceID, "/retire")
+			for _, hub := range d.withOwnHub(homes) {
+				_ = d.c.hubCall(ctx, hub, http.MethodPost, p, ret, nil, true)
+			}
+		}
 	}
 	_ = d.store().Delete("device/self")
-	_ = d.store().Delete("device/idle")
-	d.emit(DeviceDetached{DeviceID: record.DeviceID, IdleDays: idleDays})
-	return &DeviceDetachedError{DeviceID: record.DeviceID, IdleDays: idleDays}
+	mustRelink := !d.IsMaster()
+	d.emit(DeviceDetached{DeviceID: deviceID, MustRelink: mustRelink, IdleDays: idleDays})
+	return &DeviceDetachedError{DeviceID: deviceID, MustRelink: mustRelink, IdleDays: idleDays}
 }
 
-// ---- settings of the user's own devices ----
+// ---- the master's settings of the identity's devices ----
 
-// SetIdleDays sets how long a device may go unused before its home hubs
-// detach it (0 = never; see IdleDayChoices). deviceID "" is this device; this
-// program holds the phrase, so it may set another device's too.
-func (d *Devices) SetIdleDays(ctx context.Context, days uint32, deviceID string) (*DeviceIdlePolicy, error) {
-	own, err := d.OwnKey()
+// toHomeHubs writes to every home hub; the program's own hub must take it.
+func (d *Devices) toHomeHubs(ctx context.Context, method, p string, body any) error {
+	homes, err := d.HomeHubs(ctx)
+	if err != nil {
+		return err
+	}
+	own := d.ownHub()
+	for _, hub := range d.withOwnHub(homes) {
+		if err := d.c.hubCall(ctx, hub, method, p, body, nil, false); err != nil && hub == own {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetIdleDays sets how long a linked device may go unused before its home
+// hubs detach it (0 = never; see IdleDayChoices). Master only; the master
+// device itself is never detached for being idle.
+func (d *Devices) SetIdleDays(ctx context.Context, deviceID string, days uint32) (*DeviceIdlePolicy, error) {
+	ctrl, chain, err := d.c.Identity.master("set a device's idle limit")
 	if err != nil {
 		return nil, err
 	}
-	target := deviceID
-	if target == "" {
-		target = own.DeviceID
-	}
-	master := d.OwnMaster()
-	list, err := d.List(ctx, master, ListOptions{Fresh: true})
+	list, err := d.List(ctx, chain.IdentityID(), ListOptions{Fresh: true})
 	if err != nil {
 		return nil, err
 	}
 	var current uint64
 	for _, dev := range list.Devices {
-		if dev.Record.DeviceID == target && dev.IdlePolicy != nil {
+		if dev.Record.DeviceID != deviceID {
+			continue
+		}
+		if dev.IsMaster {
+			return nil, errors.New("wavvon: the master device is never detached for being idle")
+		}
+		if dev.IdlePolicy != nil {
 			current = dev.IdlePolicy.Sequence
 		}
 	}
-	isOwn := target == own.DeviceID
-	signer := d.c.Identity.master
-	if isOwn {
-		signer = d.c.Identity.key
-		if idle, err := getJSON[storedIdle](d.store(), "device/idle"); err != nil {
-			return nil, err
-		} else if idle != nil {
-			current = max(current, idle.Sequence)
-		}
-	}
-	policy := buildDeviceIdlePolicy(signer, master, target, days, current+1, unixNow())
-	homes, err := d.HomeHubs(ctx)
-	if err != nil {
+	policy := buildDeviceIdlePolicy(ctrl, chain.IdentityID(), chain.Sequence(), deviceID, days, current+1, unixNow())
+	if err := d.toHomeHubs(ctx, http.MethodPut, path("/identity/", policy.IdentityID, "/device-keys/", deviceID, "/idle-policy"), policy); err != nil {
 		return nil, err
 	}
-	own0 := d.ownHub()
-	p := path("/identity/", master, "/device-keys/", target, "/idle-policy")
-	for _, hub := range d.withOwnHub(homes) {
-		if err := d.c.hubCall(ctx, hub, http.MethodPut, p, policy, nil, false); err != nil && hub == own0 {
-			return nil, err
-		}
-	}
-	if isOwn {
-		if err := putJSON(d.store(), "device/idle", storedIdle{Days: days, Sequence: policy.Sequence, Published: true}); err != nil {
-			return nil, err
-		}
-	}
-	d.Invalidate(master)
+	d.Invalidate(policy.IdentityID)
 	return &policy, nil
 }
 
-// IdleDays is the idle setting of a device in days (0 = never: a device
+// IdleDays is the idle limit of a device in days (0 = never: a device
 // without a policy is never detached). deviceID "" is this device.
 func (d *Devices) IdleDays(ctx context.Context, deviceID string) (uint32, error) {
 	own, err := d.OwnKey()
@@ -727,7 +846,7 @@ func (d *Devices) IdleDays(ctx context.Context, deviceID string) (uint32, error)
 	if deviceID == "" {
 		deviceID = own.DeviceID
 	}
-	list, err := d.List(ctx, d.OwnMaster(), ListOptions{})
+	list, err := d.List(ctx, d.OwnIdentity(), ListOptions{})
 	if err != nil {
 		return 0, err
 	}
@@ -739,11 +858,15 @@ func (d *Devices) IdleDays(ctx context.Context, deviceID string) (uint32, error)
 	return 0, nil
 }
 
-// Retire retires a device for good. deviceID "" is this device, whose DM key
-// is then deleted; this program holds the phrase, so it may retire another
-// device of its master too.
+// Retire retires a device's DM key for good. deviceID "" is this device
+// ("Remove this device": any device may give itself up, and its DM key is
+// then deleted); another device's needs the master.
 func (d *Devices) Retire(ctx context.Context, deviceID string) (*DeviceKeyRetirement, error) {
 	own, err := d.OwnKey()
+	if err != nil {
+		return nil, err
+	}
+	chain, err := d.OwnChain()
 	if err != nil {
 		return nil, err
 	}
@@ -752,74 +875,70 @@ func (d *Devices) Retire(ctx context.Context, deviceID string) (*DeviceKeyRetire
 		target = own.DeviceID
 	}
 	isOwn := target == own.DeviceID
-	signer := d.c.Identity.master
-	if isOwn {
-		signer = d.c.Identity.key
-	}
-	master := d.OwnMaster()
-	ret := buildDeviceRetirement(signer, master, target, unixNow())
-	homes, err := d.HomeHubs(ctx)
-	if err != nil {
-		return nil, err
-	}
-	own0 := d.ownHub()
-	p := path("/identity/", master, "/device-keys/", target, "/retire")
-	for _, hub := range d.withOwnHub(homes) {
-		if err := d.c.hubCall(ctx, hub, http.MethodPost, p, ret, nil, false); err != nil && hub == own0 {
+	by := d.c.Identity.device()
+	if !isOwn {
+		if by, _, err = d.c.Identity.master("retire another device"); err != nil {
 			return nil, err
 		}
+	}
+	ret := buildDeviceRetirement(by, chain.IdentityID(), chain.Sequence(), target, unixNow())
+	if err := d.toHomeHubs(ctx, http.MethodPost, path("/identity/", ret.IdentityID, "/device-keys/", target, "/retire"), ret); err != nil {
+		return nil, err
 	}
 	if isOwn {
 		if err := d.store().Delete("device/self"); err != nil {
-			return nil, err
-		}
-		if err := d.store().Delete("device/idle"); err != nil {
 			return nil, err
 		}
 		d.pubMu.Lock()
 		d.published = nil
 		d.pubMu.Unlock()
 	}
-	d.Invalidate(master)
+	d.Invalidate(ret.IdentityID)
 	return &ret, nil
 }
 
 func (d *Devices) revokeSubkey(ctx context.Context, subkey string) error {
-	entry := buildRevocation(d.c.Identity.master, subkey, unixNow())
-	homes, err := d.HomeHubs(ctx)
+	ctrl, chain, err := d.c.Identity.master("unlink a device")
 	if err != nil {
 		return err
 	}
-	own := d.ownHub()
-	p := path("/identity/", entry.MasterPubkey, "/revocations")
-	for _, hub := range d.withOwnHub(homes) {
-		if err := d.c.hubCall(ctx, hub, http.MethodPost, p, entry, nil, false); err != nil && hub == own {
-			return err
-		}
-	}
-	return nil
+	entry := buildRevocation(ctrl, chain.IdentityID(), chain.Sequence(), subkey, unixNow())
+	return d.toHomeHubs(ctx, http.MethodPost, path("/identity/", entry.IdentityID, "/revocations"), entry)
 }
 
 // ---- lists ----
 
-// List is the verified device list of pubkey: a master, or a member's roster
-// key, which the hub resolves to its master. Every record chain is checked
-// here, so a hub can hide a device but never add one; retirements and
-// detachments are the union of every home hub that answers. Fails with
-// *RecipientHasNoDevicesError when the hub knows no device for it, and
-// *MasterChangedError when the master differs from the one pinned for pubkey.
+func (d *Devices) conflictOf(identityID string) (*IdentityConflictError, error) {
+	c, err := getJSON[storedConflict](d.store(), "conflict/"+identityID)
+	if err != nil || c == nil {
+		return nil, err
+	}
+	return &IdentityConflictError{IdentityID: identityID, PinnedHead: c.Pinned, FetchedHead: c.Fetched}, nil
+}
+
+// List is the verified device list of pubkey, an identity id (the roster key
+// of anyone who signed in with a cert). The chain served with it is verified
+// and compared with the pin: a chain below it is ignored (ControlBehind), two
+// transfers are an *IdentityConflictError until AcceptIdentityHead. Every
+// record's cert is checked against the chain, so a hub can hide a device but
+// never add one; retirements and detachments are the union of every home hub
+// that answers. Fails with *RecipientHasNoDevicesError when no hub knows a
+// device for it.
 func (d *Devices) List(ctx context.Context, pubkey string, opts ListOptions) (*DeviceList, error) {
 	d.mu.Lock()
 	known := pubkey
-	if m, ok := d.masterOfKey[pubkey]; ok {
+	if m, ok := d.identityOfKey[pubkey]; ok {
 		known = m
 	}
 	hit, ok := d.cache[known]
 	d.mu.Unlock()
-	if ok && !opts.Fresh && time.Since(hit.at) < deviceCacheFor {
-		if err := d.checkMasterPin(pubkey, hit.list.Master); err != nil {
+	if conflict, err := d.conflictOf(known); err != nil || conflict != nil {
+		if err != nil {
 			return nil, err
 		}
+		return nil, conflict
+	}
+	if ok && !opts.Fresh && time.Since(hit.at) < deviceCacheFor {
 		return hit.list.clone(), nil
 	}
 	hub := opts.Hub
@@ -846,32 +965,18 @@ func (d *Devices) List(ctx context.Context, pubkey string, opts ListOptions) (*D
 }
 
 // ingestFromConflict takes the lists a hub sent with a 409 devices_changed,
-// keyed by master.
-func (d *Devices) ingestFromConflict(ctx context.Context, masters map[string]json.RawMessage) error {
-	for master, raw := range masters {
-		d.Invalidate(master)
-		d.emit(DevicesChanged{Master: master})
+// keyed by identity id.
+func (d *Devices) ingestFromConflict(ctx context.Context, lists map[string]json.RawMessage) error {
+	for id, raw := range lists {
+		d.Invalidate(id)
+		d.emit(DevicesChanged{IdentityID: id})
 		var wire wireList
 		_ = json.Unmarshal(raw, &wire)
-		if _, err := d.ingest(ctx, master, wire, ""); err != nil {
+		if _, err := d.ingest(ctx, id, wire, ""); err != nil {
 			return err
 		}
 	}
 	return nil
-}
-
-func (d *Devices) isMasterKey(pubkey string) bool {
-	d.mu.Lock()
-	defer d.mu.Unlock()
-	if _, ok := d.cache[pubkey]; ok {
-		return true
-	}
-	for _, m := range d.masterOfKey {
-		if m == pubkey {
-			return true
-		}
-	}
-	return false
 }
 
 func parseRecord(raw json.RawMessage) (*DeviceKeyRecord, bool) {
@@ -896,66 +1001,173 @@ func parsePolicy(raw json.RawMessage) *DeviceIdlePolicy {
 	return &p
 }
 
-func (d *Devices) ingest(ctx context.Context, pubkey string, primary wireList, hint string) (*DeviceList, error) {
-	own := d.OwnMaster()
-	var fetched string
-	for _, raw := range append(recordsOf(primary.Devices), detachedRecordsOf(primary.Detached)...) {
-		if r, ok := parseRecord(raw); ok && r.verifiedAt(0) {
-			fetched = r.MasterPubkey
-			break
-		}
+// PinnedChain is the pinned chain of an identity, nil for one never seen.
+func (d *Devices) PinnedChain(identityID string) (*ControlChain, error) {
+	if identityID != "" && identityID == d.OwnIdentity() {
+		return d.OwnChain()
 	}
-	var master string
+	records, err := getJSON[[]ControlRecord](d.store(), "control/"+identityID)
+	if err != nil || records == nil {
+		return nil, err
+	}
+	return VerifyControlChain(identityID, *records)
+}
+
+// CheckChain checks a chain served for identityID (by servedBy, "" for the
+// program's hub) against the pin and adopts it when it advances or wins a
+// fork. It returns the chain to trust and emits IdentityChanged,
+// ControlBehind and IdentityConflict. With no records it is the pinned chain,
+// or *RecipientHasNoDevicesError for an identity never seen.
+func (d *Devices) CheckChain(identityID string, records []ControlRecord, servedBy string) (*ControlChain, error) {
+	if servedBy == "" {
+		servedBy = d.ownHub()
+	}
+	pinned, err := d.PinnedChain(identityID)
+	if err != nil {
+		return nil, err
+	}
+	if len(records) == 0 {
+		if pinned != nil {
+			return pinned, nil
+		}
+		return nil, &RecipientHasNoDevicesError{PublicKey: identityID}
+	}
+	fetched, err := VerifyControlChain(identityID, records)
+	if err != nil {
+		return nil, err
+	}
+	if pinned == nil {
+		return fetched, putJSON(d.store(), "control/"+identityID, fetched.records)
+	}
+	own := identityID == d.OwnIdentity()
+	cmp, err := CompareChains(pinned, fetched, servedBy)
+	var rollback *ControlRollbackError
+	var conflict *IdentityConflictError
 	switch {
-	case pubkey == own:
-		master = pubkey
-	case fetched != "":
-		master = fetched
+	case errors.As(err, &rollback):
+		d.emit(ControlBehind{IdentityID: identityID, HubURL: servedBy, PinnedSequence: pinned.Sequence(), ServedSequence: fetched.Sequence()})
+		return pinned, nil
+	case errors.As(err, &conflict):
+		if perr := putJSON(d.store(), "conflict/"+identityID, storedConflict{Pinned: conflict.PinnedHead, Fetched: conflict.FetchedHead}); perr != nil {
+			return nil, perr
+		}
+		d.emit(IdentityConflict{IdentityID: identityID, PinnedHead: conflict.PinnedHead, FetchedHead: conflict.FetchedHead})
+		return nil, err
+	case err != nil:
+		return nil, err
+	}
+	switch cmp.Verdict {
+	case ChainSame:
+		return pinned, nil
+	case ChainLoses:
+		d.emit(ControlBehind{IdentityID: identityID, HubURL: servedBy, PinnedSequence: pinned.Sequence(), ServedSequence: fetched.Sequence()})
+		return pinned, nil
+	}
+	from := pinned.Sequence() + 1
+	if cmp.Verdict == ChainReplaced {
+		from = cmp.At
+	}
+	if own {
+		if _, err := d.c.Identity.AdoptChain(fetched.records, servedBy); err != nil {
+			return nil, err
+		}
+		d.pubMu.Lock()
+		d.published = nil
+		d.pubMu.Unlock()
+	} else if err := putJSON(d.store(), "control/"+identityID, fetched.records); err != nil {
+		return nil, err
+	}
+	for _, r := range fetched.records[from:] {
+		if r.Kind == ControlTransfer || r.Kind == ControlRecovery {
+			ev := IdentityChanged{IdentityID: identityID, Own: own, Kind: r.Kind, Sequence: r.Sequence}
+			if r.Kind == ControlRecovery && r.Evidence != nil {
+				ev.VouchedBy = r.Evidence.Vouch.HubPubkey
+			}
+			d.emit(ev)
+		}
+	}
+	return fetched, nil
+}
+
+type listSource struct {
+	list wireList
+	hub  string
+}
+
+func (d *Devices) ingest(ctx context.Context, pubkey string, primary wireList, hint string) (*DeviceList, error) {
+	identityID := ""
+	switch {
+	case len(primary.Control) > 0:
+		identityID = primary.Control[0].IdentityID
 	default:
-		b, err := d.store().Get("master/" + pubkey)
-		if err != nil {
-			return nil, err
-		}
-		switch {
-		case b != nil:
-			master = string(b)
-		case d.isMasterKey(pubkey):
-			master = pubkey
-		default:
-			return nil, &RecipientHasNoDevicesError{PublicKey: pubkey}
+		for _, raw := range append(recordsOf(primary.Devices), detachedRecordsOf(primary.Detached)...) {
+			if r, ok := parseRecord(raw); ok {
+				identityID = r.IdentityID
+				break
+			}
 		}
 	}
-	if pubkey != master {
-		if err := d.checkMasterPin(pubkey, master); err != nil {
-			return nil, err
+	if identityID == "" {
+		d.mu.Lock()
+		identityID = d.identityOfKey[pubkey]
+		d.mu.Unlock()
+		if identityID == "" {
+			identityID = pubkey
 		}
 	}
-
-	sources := []wireList{primary}
-	for _, hub := range d.otherHomeHubs(ctx, master, hint) {
+	if pubkey != identityID {
+		d.mu.Lock()
+		d.identityOfKey[pubkey] = identityID
+		d.mu.Unlock()
+	}
+	chain, err := d.CheckChain(identityID, primary.Control, hint)
+	if err != nil {
+		return nil, err
+	}
+	sources := []listSource{{list: primary, hub: hint}}
+	for _, hub := range d.otherHomeHubs(ctx, identityID, chain, hint) {
 		var l wireList
-		if d.c.hubCall(ctx, hub, http.MethodGet, path("/identity/", master, "/device-keys"), nil, &l, true) == nil {
-			sources = append(sources, l)
+		if d.c.hubCall(ctx, hub, http.MethodGet, path("/identity/", identityID, "/device-keys"), nil, &l, true) != nil {
+			continue
 		}
+		c, err := d.CheckChain(identityID, l.Control, hub)
+		var conflict *IdentityConflictError
+		if errors.As(err, &conflict) {
+			return nil, err
+		}
+		if err != nil {
+			continue
+		}
+		chain = c
+		sources = append(sources, listSource{list: l, hub: hub})
 	}
 
+	list := &DeviceList{IdentityID: identityID, Chain: chain}
+	for _, s := range sources {
+		if n := len(s.list.Control); n > 0 && uint64(n-1) < chain.Sequence() {
+			hub := s.hub
+			if hub == "" {
+				hub = d.ownHub()
+			}
+			list.BehindHubs = append(list.BehindHubs, hub)
+		}
+	}
 	now := unixNow()
 	records := map[string]*DeviceKeyRecord{}
-	list := &DeviceList{Master: master}
-	for _, src := range sources {
-		for _, dev := range src.Devices {
+	for _, s := range sources {
+		for _, dev := range s.list.Devices {
 			r, ok := parseRecord(dev.Record)
-			if !ok || r.MasterPubkey != master || !r.verifiedAt(now) {
+			if !ok || r.IdentityID != identityID || !r.verifiedAt(chain, now) {
 				continue
 			}
 			policy := parsePolicy(dev.IdlePolicy)
-			if policy != nil && policy.Verify(r) != nil {
+			if policy != nil && (policy.DeviceID != r.DeviceID || policy.Verify(chain) != nil) {
 				policy = nil
 			}
 			records[r.DeviceID] = r
 			i := slices.IndexFunc(list.Devices, func(l LiveDevice) bool { return l.Record.DeviceID == r.DeviceID })
 			if i < 0 {
-				list.Devices = append(list.Devices, LiveDevice{Record: *r, IdlePolicy: policy, LastSeenAt: dev.LastSeenAt})
+				list.Devices = append(list.Devices, LiveDevice{Record: *r, IdlePolicy: policy, LastSeenAt: dev.LastSeenAt, IsMaster: r.SignerPubkey == chain.MasterSubkey()})
 				continue
 			}
 			prev := &list.Devices[i]
@@ -970,9 +1182,9 @@ func (d *Devices) ingest(ctx context.Context, pubkey string, primary wireList, h
 				prev.LastSeenAt = &at
 			}
 		}
-		for _, dev := range src.Detached {
+		for _, dev := range s.list.Detached {
 			r, ok := parseRecord(dev.Record)
-			if !ok || r.MasterPubkey != master || !r.verifiedAt(0) {
+			if !ok || r.IdentityID != identityID || !r.verifiedAt(chain, 0) {
 				continue
 			}
 			records[r.DeviceID] = r
@@ -981,13 +1193,13 @@ func (d *Devices) ingest(ctx context.Context, pubkey string, primary wireList, h
 			}
 		}
 	}
-	for _, src := range sources {
-		for _, raw := range src.Retirements {
+	for _, s := range sources {
+		for _, raw := range s.list.Retirements {
 			var r DeviceKeyRetirement
-			if json.Unmarshal(raw, &r) != nil || r.MasterPubkey != master || slices.Contains(list.Retired, r.DeviceID) {
+			if json.Unmarshal(raw, &r) != nil || r.IdentityID != identityID || slices.Contains(list.Retired, r.DeviceID) {
 				continue
 			}
-			if r.Verify(records[r.DeviceID]) == nil {
+			if r.Verify(chain, records[r.DeviceID]) == nil {
 				list.Retired = append(list.Retired, r.DeviceID)
 			}
 		}
@@ -998,18 +1210,13 @@ func (d *Devices) ingest(ctx context.Context, pubkey string, primary wireList, h
 	})
 	list.Detached = slices.DeleteFunc(list.Detached, func(x DetachedDevice) bool { return slices.Contains(list.Retired, x.Record.DeviceID) })
 
-	if pubkey != master {
-		d.mu.Lock()
-		d.masterOfKey[pubkey] = master
-		d.mu.Unlock()
-	}
 	if err := d.pinDevices(list); err != nil {
 		return nil, err
 	}
 	d.mu.Lock()
-	d.cache[master] = cachedList{at: time.Now(), list: list.clone()}
+	d.cache[identityID] = cachedList{at: time.Now(), list: list.clone()}
 	d.mu.Unlock()
-	if master == own {
+	if identityID == d.OwnIdentity() {
 		if err := d.ownHousekeeping(ctx, list); err != nil {
 			return nil, err
 		}
@@ -1033,17 +1240,17 @@ func detachedRecordsOf(devs []wireDetached) []json.RawMessage {
 	return out
 }
 
-func (d *Devices) otherHomeHubs(ctx context.Context, master, hint string) []string {
+func (d *Devices) otherHomeHubs(ctx context.Context, identityID string, chain *ControlChain, hint string) []string {
 	own := d.ownHub()
 	var hubs []string
-	if master == d.OwnMaster() {
+	if identityID == d.OwnIdentity() {
 		hubs, _ = d.HomeHubs(ctx)
 	} else {
 		for _, hub := range []string{own, hint} {
 			if hub == "" {
 				continue
 			}
-			if l, err := d.designation(ctx, hub, master, true); err == nil && l != nil {
+			if l, err := d.designation(ctx, hub, identityID, chain, true); err == nil && l != nil {
 				hubs = l.Hubs
 				break
 			}
@@ -1051,40 +1258,15 @@ func (d *Devices) otherHomeHubs(ctx context.Context, master, hint string) []stri
 	}
 	var out []string
 	for _, h := range hubs {
-		if h = trimURL(h); h != own {
+		if h = trimURL(h); h != own && h != trimURL(hint) {
 			out = append(out, h)
 		}
 	}
 	return out
 }
 
-func (d *Devices) checkMasterPin(pubkey, master string) error {
-	own := d.OwnMaster()
-	if pubkey == master || pubkey == own {
-		return nil
-	}
-	if pubkey == d.c.Identity.PublicKey || pubkey == d.c.CanonicalPubkey() {
-		if master != own {
-			return &MasterChangedError{PublicKey: pubkey, Pinned: own, Fetched: master}
-		}
-		return nil
-	}
-	key := "master/" + pubkey
-	d.pinMu.Lock()
-	b, err := d.store().Get(key)
-	if err == nil && b == nil {
-		err = d.store().Put(key, []byte(master))
-	}
-	d.pinMu.Unlock()
-	if err != nil || b == nil || string(b) == master {
-		return err
-	}
-	d.emit(MasterChanged{PublicKey: pubkey, Pinned: string(b), Fetched: master})
-	return &MasterChangedError{PublicKey: pubkey, Pinned: string(b), Fetched: master}
-}
-
-func (d *Devices) pins(master string) (pins, error) {
-	p, err := getJSON[pins](d.store(), "devs/"+master)
+func (d *Devices) pins(identityID string) (pins, error) {
+	p, err := getJSON[pins](d.store(), "devs/"+identityID)
 	if err != nil || p == nil {
 		return nil, err
 	}
@@ -1092,7 +1274,7 @@ func (d *Devices) pins(master string) (pins, error) {
 }
 
 func (d *Devices) pinDevices(list *DeviceList) error {
-	own := list.Master == d.OwnMaster()
+	own := list.IdentityID == d.OwnIdentity()
 	ownID := ""
 	if own {
 		k, err := getJSON[storedKey](d.store(), "device/self")
@@ -1104,7 +1286,7 @@ func (d *Devices) pinDevices(list *DeviceList) error {
 		}
 	}
 	d.pinMu.Lock()
-	current, err := d.pins(list.Master)
+	current, err := d.pins(list.IdentityID)
 	if err != nil {
 		d.pinMu.Unlock()
 		return err
@@ -1123,12 +1305,12 @@ func (d *Devices) pinDevices(list *DeviceList) error {
 		case !ok:
 			next[id] = PinnedDevice{DH: dev.Record.DHPubkeyHex, Label: dev.Record.Label, Signer: dev.Record.SignerPubkey}
 			if had && id != ownID {
-				events = append(events, DeviceAdded{Master: list.Master, Own: own, Record: dev.Record})
+				events = append(events, DeviceAdded{IdentityID: list.IdentityID, Own: own, Record: dev.Record})
 			}
 		case pin.DH != dev.Record.DHPubkeyHex:
 			dev.Blocked = true
 			if pin.Blocked != dev.Record.DHPubkeyHex {
-				events = append(events, DeviceKeyChanged{Master: list.Master, Own: own, DeviceID: id, Label: pin.Label, Pinned: pin.DH, Fetched: dev.Record.DHPubkeyHex})
+				events = append(events, DeviceKeyChanged{IdentityID: list.IdentityID, Own: own, DeviceID: id, Label: pin.Label, Pinned: pin.DH, Fetched: dev.Record.DHPubkeyHex})
 				pin.Blocked = dev.Record.DHPubkeyHex
 				next[id] = pin
 			}
@@ -1157,10 +1339,10 @@ func (d *Devices) pinDevices(list *DeviceList) error {
 			idle = &days
 		}
 		if had && id != ownID {
-			events = append(events, DeviceRemoved{Master: list.Master, Own: own, DeviceID: id, Label: pin.Label, Reason: reason, IdleDays: idle})
+			events = append(events, DeviceRemoved{IdentityID: list.IdentityID, Own: own, DeviceID: id, Label: pin.Label, Reason: reason, IdleDays: idle})
 		}
 	}
-	err = putJSON(d.store(), "devs/"+list.Master, next)
+	err = putJSON(d.store(), "devs/"+list.IdentityID, next)
 	d.pinMu.Unlock()
 	for _, e := range events {
 		d.emit(e)
@@ -1168,26 +1350,30 @@ func (d *Devices) pinDevices(list *DeviceList) error {
 	return err
 }
 
-// ownHousekeeping reads the program's own list: is this device still in it,
-// should a detached paired subkey be revoked, is any device about to go.
+// ownHousekeeping reads the identity's own list: is this device still in it;
+// on the master, revoke detached subkeys and sign the idle limit of linked
+// devices that have none; warn about devices about to go.
 func (d *Devices) ownHousekeeping(ctx context.Context, list *DeviceList) error {
 	me, err := getJSON[storedKey](d.store(), "device/self")
 	if err != nil {
 		return err
 	}
+	cert, err := d.OwnCert()
+	if err != nil {
+		return err
+	}
 	if me != nil {
 		det := slices.IndexFunc(list.Detached, func(x DetachedDevice) bool { return x.Record.DeviceID == me.DeviceID })
-		if det >= 0 || slices.Contains(list.Retired, me.DeviceID) {
-			var record DeviceKeyRecord
+		if det >= 0 || slices.Contains(list.Retired, me.DeviceID) || list.Chain.VerifyCert(&cert) != nil {
+			var record *DeviceKeyRecord
 			var idle *uint32
 			if det >= 0 {
-				record = list.Detached[det].Record
+				r := list.Detached[det].Record
+				record = &r
 				if p := list.Detached[det].IdlePolicy; p != nil {
 					days := p.MaxIdleDays
 					idle = &days
 				}
-			} else if record, err = d.OwnRecord(ctx); err != nil {
-				return err
 			}
 			d.pubMu.Lock()
 			d.published = nil
@@ -1195,34 +1381,47 @@ func (d *Devices) ownHousekeeping(ctx context.Context, list *DeviceList) error {
 			_ = d.detached(ctx, record, idle)
 		}
 	}
-	for _, x := range list.Detached {
-		subkey := x.Record.SignerPubkey
-		key := "revoked/" + subkey
-		if subkey == d.c.Identity.PublicKey {
-			continue
-		}
-		if b, err := d.store().Get(key); err != nil {
-			return err
-		} else if b != nil {
-			continue
-		}
-		err := d.revokeSubkey(ctx, subkey)
-		var he *HubError
-		var hu *HubUnavailableError
-		switch {
-		case err == nil:
-			if err := d.store().Put(key, []byte("1")); err != nil {
+	if d.IsMaster() {
+		self := d.c.Identity.PublicKey
+		for _, x := range list.Detached {
+			subkey := x.Record.SignerPubkey
+			key := "revoked/" + subkey
+			if subkey == self {
+				continue
+			}
+			if b, err := d.store().Get(key); err != nil {
+				return err
+			} else if b != nil {
+				continue
+			}
+			if err := tolerateHub(d.revokeSubkey(ctx, subkey)); err != nil {
+				return err
+			} else if err := d.store().Put(key, []byte("1")); err != nil {
 				return err
 			}
 			d.emit(DeviceRevoked{DeviceID: x.Record.DeviceID, Label: x.Record.Label, SubkeyPubkey: subkey})
-		case errors.As(err, &he), errors.As(err, &hu):
-		default:
-			return err
+		}
+		for i := range list.Devices {
+			dev := &list.Devices[i]
+			if dev.IsMaster || dev.IdlePolicy != nil || dev.Record.SignerPubkey == self {
+				continue
+			}
+			ctrl, chain, err := d.c.Identity.master("set a device's idle limit")
+			if err != nil {
+				return err
+			}
+			p := buildDeviceIdlePolicy(ctrl, chain.IdentityID(), chain.Sequence(), dev.Record.DeviceID, DefaultIdleDays, 1, unixNow())
+			err = d.toHomeHubs(ctx, http.MethodPut, path("/identity/", p.IdentityID, "/device-keys/", p.DeviceID, "/idle-policy"), p)
+			if err = tolerateHub(err); err != nil {
+				return err
+			}
+			dev.IdlePolicy = &p
+			d.emit(IdleLimitSet{DeviceID: p.DeviceID, Days: p.MaxIdleDays})
 		}
 	}
 	now := unixNow()
 	for _, dev := range list.Devices {
-		if dev.IdlePolicy == nil || dev.IdlePolicy.MaxIdleDays == 0 || dev.LastSeenAt == nil {
+		if dev.IsMaster || dev.IdlePolicy == nil || dev.IdlePolicy.MaxIdleDays == 0 || dev.LastSeenAt == nil {
 			continue
 		}
 		if me != nil && me.DeviceID == dev.Record.DeviceID {
@@ -1244,26 +1443,39 @@ func (d *Devices) ownHousekeeping(ctx context.Context, list *DeviceList) error {
 	return nil
 }
 
+// tolerateHub turns a hub's refusal or absence into nil (housekeeping tries
+// again on the next list) and keeps every other error.
+func tolerateHub(err error) error {
+	var he *HubError
+	var hu *HubUnavailableError
+	if errors.As(err, &he) || errors.As(err, &hu) || errors.Is(err, ErrNoHomeHub) {
+		return nil
+	}
+	return err
+}
+
 // ---- decisions the user makes ----
 
-// AcceptMaster records that the user checked and accepts the master now
-// served for pubkey.
-func (d *Devices) AcceptMaster(ctx context.Context, pubkey string) error {
-	if err := d.store().Delete("master/" + pubkey); err != nil {
+// AcceptIdentityHead: after an identity conflict, the user checked with the
+// peer out of band and accepts the chain the hubs serve now. The pin is
+// replaced and the conversation unblocked.
+func (d *Devices) AcceptIdentityHead(ctx context.Context, identityID string) error {
+	if err := d.store().Delete("conflict/" + identityID); err != nil {
 		return err
 	}
-	d.mu.Lock()
-	delete(d.masterOfKey, pubkey)
-	d.mu.Unlock()
-	_, err := d.List(ctx, pubkey, ListOptions{Fresh: true})
+	if err := d.store().Delete("control/" + identityID); err != nil {
+		return err
+	}
+	d.Invalidate(identityID)
+	_, err := d.List(ctx, identityID, ListOptions{Fresh: true})
 	return err
 }
 
 // AcceptDeviceKey records that the user checked and accepts the new key of a
-// known device of master.
-func (d *Devices) AcceptDeviceKey(master, deviceID string) error {
+// known device of identityID.
+func (d *Devices) AcceptDeviceKey(identityID, deviceID string) error {
 	d.pinMu.Lock()
-	p, err := d.pins(master)
+	p, err := d.pins(identityID)
 	if err == nil {
 		if p == nil {
 			p = pins{}
@@ -1272,37 +1484,25 @@ func (d *Devices) AcceptDeviceKey(master, deviceID string) error {
 			pin.DH, pin.Blocked, pin.Signer = pin.Blocked, "", ""
 			p[deviceID] = pin
 		}
-		err = putJSON(d.store(), "devs/"+master, p)
+		err = putJSON(d.store(), "devs/"+identityID, p)
 	}
 	d.pinMu.Unlock()
-	d.Invalidate(master)
+	d.Invalidate(identityID)
 	return err
 }
 
-// RememberPeer records where a member of another hub is reached and, when the
-// program knows it, the master it belongs to ("" leaves either unset).
-func (d *Devices) RememberPeer(pubkey, hubURL, masterPubkey string) error {
-	if hubURL != "" {
-		if err := d.store().Put("hub/"+pubkey, []byte(trimURL(hubURL))); err != nil {
-			return err
-		}
+// RememberPeer records where an identity on another hub is reached.
+func (d *Devices) RememberPeer(identityID, hubURL string) error {
+	if hubURL == "" {
+		return nil
 	}
-	if masterPubkey != "" {
-		d.pinMu.Lock()
-		defer d.pinMu.Unlock()
-		b, err := d.store().Get("master/" + pubkey)
-		if err != nil || b != nil {
-			return err
-		}
-		return d.store().Put("master/"+pubkey, []byte(masterPubkey))
-	}
-	return nil
+	return d.store().Put("hub/"+identityID, []byte(trimURL(hubURL)))
 }
 
 // PinnedDevice is the pinned key of a known device, for reading what it sent
 // after it left the list; nil when the device was never seen.
-func (d *Devices) PinnedDevice(master, deviceID string) (*PinnedDevice, error) {
-	p, err := d.pins(master)
+func (d *Devices) PinnedDevice(identityID, deviceID string) (*PinnedDevice, error) {
+	p, err := d.pins(identityID)
 	if err != nil {
 		return nil, err
 	}
@@ -1313,19 +1513,28 @@ func (d *Devices) PinnedDevice(master, deviceID string) (*PinnedDevice, error) {
 	return &pin, nil
 }
 
-// CheckPresented checks a record a peer presented inline (a voice roster):
-// verified, and checked against the pins. It returns true to use it, false
-// when the device's key changed since it was pinned.
-func (d *Devices) CheckPresented(pubkey string, record DeviceKeyRecord) (bool, error) {
-	if !record.verifiedAt(unixNow()) {
-		return false, ErrDeviceRecordInvalid
+// CheckPresented checks a record a peer presented inline (a voice roster)
+// with the chain it presented beside it (nil: the pinned chain). The chain is
+// checked against the pin, the record against the chain, and the device
+// against its pin. It returns true to use it, false when the device's key
+// changed since it was pinned.
+func (d *Devices) CheckPresented(record DeviceKeyRecord, chain []ControlRecord) (bool, error) {
+	if conflict, err := d.conflictOf(record.IdentityID); err != nil || conflict != nil {
+		if err != nil {
+			return false, err
+		}
+		return false, conflict
 	}
-	if err := d.checkMasterPin(pubkey, record.MasterPubkey); err != nil {
+	c, err := d.CheckChain(record.IdentityID, chain, "")
+	if err != nil {
 		return false, err
+	}
+	if !record.verifiedAt(c, unixNow()) {
+		return false, ErrDeviceRecordInvalid
 	}
 	d.pinMu.Lock()
 	defer d.pinMu.Unlock()
-	p, err := d.pins(record.MasterPubkey)
+	p, err := d.pins(record.IdentityID)
 	if err != nil {
 		return false, err
 	}
@@ -1336,5 +1545,5 @@ func (d *Devices) CheckPresented(pubkey string, record DeviceKeyRecord) (bool, e
 		p = pins{}
 	}
 	p[record.DeviceID] = PinnedDevice{DH: record.DHPubkeyHex, Label: record.Label, Signer: record.SignerPubkey}
-	return true, putJSON(d.store(), "devs/"+record.MasterPubkey, p)
+	return true, putJSON(d.store(), "devs/"+record.IdentityID, p)
 }

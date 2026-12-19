@@ -55,9 +55,12 @@ func FederatedPlaintextDMV2SigningBytes(convID, convType, content, messageID str
 	return b
 }
 
-// SubkeyCert is a master key's certificate for a device subkey.
+// SubkeyCert is a device's link to an identity, signed by the controller key
+// of era ControlSeq. It is live while that era is the head's, or the head
+// carries the subkey (ControlChain.VerifyCert).
 type SubkeyCert struct {
-	MasterPubkey string  `json:"master_pubkey"`
+	IdentityID   string  `json:"identity_id"`
+	ControlSeq   uint64  `json:"control_seq"`
 	SubkeyPubkey string  `json:"subkey_pubkey"`
 	DeviceLabel  string  `json:"device_label"`
 	IssuedAt     uint64  `json:"issued_at"`
@@ -68,10 +71,12 @@ type SubkeyCert struct {
 	Signature    string   `json:"signature"`
 }
 
-// SubkeyCertSigningBytes is the signing input of a SubkeyCert.
-func SubkeyCertSigningBytes(master, subkey, label string, issuedAt uint64, notAfter *uint64, fallbackHubs []string) []byte {
-	b := wbuf("wavvon/subkey-cert/v1\x00")
-	b.str(master)
+// SubkeyCertSigningBytes is the signing input of a SubkeyCert
+// (wavvon/subkey-cert/v2).
+func SubkeyCertSigningBytes(identityID string, controlSeq uint64, subkey, label string, issuedAt uint64, notAfter *uint64, fallbackHubs []string) []byte {
+	b := wbuf("wavvon/subkey-cert/v2\x00")
+	b.str(identityID)
+	b.u64(controlSeq)
 	b.str(subkey)
 	b.str(label)
 	b.u64(issuedAt)
@@ -85,14 +90,15 @@ func SubkeyCertSigningBytes(master, subkey, label string, issuedAt uint64, notAf
 	return b
 }
 
-// Verify checks that the master key signed the certificate.
-func (c *SubkeyCert) Verify() error {
-	msg := SubkeyCertSigningBytes(c.MasterPubkey, c.SubkeyPubkey, c.DeviceLabel, c.IssuedAt, c.NotAfter, c.FallbackHubs)
-	sig, err := hex.DecodeString(c.Signature)
-	if err != nil {
-		return errors.New("signature is not hex")
-	}
-	return verifySig(c.MasterPubkey, msg, sig)
+// SigningBytes is SubkeyCertSigningBytes of the cert.
+func (c *SubkeyCert) SigningBytes() []byte {
+	return SubkeyCertSigningBytes(c.IdentityID, c.ControlSeq, c.SubkeyPubkey, c.DeviceLabel, c.IssuedAt, c.NotAfter, c.FallbackHubs)
+}
+
+// expiredAt reports whether the cert's NotAfter has passed at now (0 skips
+// the clock).
+func (c *SubkeyCert) expiredAt(now uint64) bool {
+	return now != 0 && c.NotAfter != nil && now >= *c.NotAfter
 }
 
 func verifySig(pubkeyHex string, msg, sig []byte) error {

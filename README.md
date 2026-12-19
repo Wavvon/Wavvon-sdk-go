@@ -42,7 +42,7 @@ go get github.com/Wavvon/Wavvon-sdk-go
 ```go
 client, err := wavvon.NewClient(wavvon.ClientOptions{
 	HubURL:     "https://hub.example",
-	Seed:       seed,                        // 32-byte Ed25519 seed. Never sent anywhere.
+	Seed:       seed,                        // a bare 32-byte Ed25519 key, never sent anywhere; DMs and voice need a program identity
 	InviteCode: os.Getenv("WAVVON_INVITE"), // only needed the first time, on an invite-only hub
 })
 info, err := client.Info(ctx, false)
@@ -86,6 +86,9 @@ A fuller one is [examples/echobot](examples/echobot/main.go).
 | Piece | Entry point |
 |---|---|
 | Login (challenge, sign, verify) that renews itself | `NewClient`, `Client.Login`, `Authenticate`, `IdentityFromSeed` |
+| A program identity: a stable id under a control chain, one device, its key file | `CreateProgramIdentity`, `LoadIdentity`, `Identity.KeyFile`, `Identity.AdoptChain` |
+| The home hub, named by the program and never chosen for it | `Devices.PublishHomeHubs`, `Devices.HomeHubs` |
+| Control chains: verify, compare, pin, refuse a rollback | `VerifyControlChain`, `CompareChains`, `ControlPin`, `Devices.CheckChain` |
 | Every REST route, typed from `openapi.yaml` | `client.Rest.<OperationId>WithResponse`, `Check` |
 | Retry with backoff on 429, 5xx, timeouts | built into `client.Rest`; `DoWithRetry` |
 | Capability checks | `Client.HasCapability`, `Client.RequireCapability` |
@@ -99,48 +102,82 @@ A fuller one is [examples/echobot](examples/echobot/main.go).
 | Mini-app host | `EventStream.AnnounceApp`, `DismissApp`, `SendMiniAppMessage` |
 | E2E encrypted DMs (1:1 only, every device reads and writes) | `Client.DMs()` -> `*Dms` |
 | This install's device key, its idle setting, everyone's verified device lists | `Client.Devices()` -> `*Devices`: `Start`, `HandleEvent`, `List`, `SetIdleDays`, `Retire`, `OnEvent` |
-| Masters and device keys, pinned on first use | `Devices.AcceptMaster`, `AcceptDeviceKey`; state in `ClientOptions.Store` |
+| Identity heads and device keys, pinned on first use | `Devices.AcceptIdentityHead`, `AcceptDeviceKey`; state in `ClientOptions.Store` |
 | A voice room (E2E Opus, proximity) | `voice.Join` -> `*voice.Voice`: `Events`, `SendOpus`, `SendPCM` |
 
 Errors are typed: `*HubError` (a definitive 4xx), `*HubUnavailableError` (the
 retry budget ran out; not an answer), `*UnsupportedByHubError` (also matches
 `errors.Is(err, wavvon.ErrUnsupportedByHub)`), `*AuthSchemeError`,
 `*WebhookVerificationError`, and for DMs `*RecipientHasNoDevicesError`,
-`*MasterChangedError`, `*DeviceDetachedError` and the per-message `*DMError`.
+`*IdentityConflictError`, `*ControlRollbackError`, `*DeviceDetachedError` and
+the per-message `*DMError`; for identity control `*ControlChainError`,
+`*NotMasterError`, `ErrNoIdentityControl` and `ErrNoHomeHub`.
 Use `errors.As`.
+
+## Program identity
+
+DMs and voice keys need an identity behind the key that signs in
+([identity-control.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/identity-control.md)).
+A program's is a stable **identity id** (the public half of a genesis key
+that signs record 0 of its control chain and is then destroyed), a
+**controller key** that signs everything the identity says, and this device's
+**subkey**, certified by the controller. A program is a one-device identity:
+it is its own master, it links no other device and it has no recovery. The
+key file holds the controller key: losing it loses the identity for good, so
+keep it private and back it up.
+
+```go
+id, _ := wavvon.CreateProgramIdentity(wavvon.ProgramIdentityOptions{DeviceLabel: "echo bot"})
+raw, _ := id.KeyFile()                // persist this; wavvon.LoadIdentity(raw) reads it back
+client, _ := wavvon.NewClient(wavvon.ClientOptions{HubURL: hub, Identity: id, InviteCode: code})
+client.Devices().PublishHomeHubs(ctx, []string{hub}) // the program's choice, made once
+```
+
+Every login presents the cert and the control chain; the hub seats the
+identity id, which is what peers see and pin. An invite bound to the program
+names its identity id. **Nothing names a home hub by itself**: until the
+program calls `PublishHomeHubs` (with the hub its operator configured), DMs
+and voice keys fail with `ErrNoHomeHub`. Each hub in the list must have met
+the identity (the program signed in there once). A bare key from
+`IdentityFromSeed` still signs in, as itself, for everything but DMs and
+voice.
 
 ## E2E DMs
 
 Every linked device reads and writes every conversation
 ([multi-device-dms.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/multi-device-dms.md),
 [sdk-dm.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/sdk-dm.md)).
-Each install has its own random X25519 device key. The program's seed is its
-account: the SDK derives the master from it, certifies the signing key, names
-the hub it reached as its home hub when none is named yet, and publishes the
-device record there with an idle setting (default 90 days; choices in
-`IdleDayChoices`, 0 = never). A message is sealed once (envelope v3) and its
-key wrapped for every device of the peer and every other device of the
-program. The SDK never sends in the clear because encryption was impossible:
-that is the separate, explicit `SendPlaintext`.
+Each install has its own random X25519 device key, published on every home
+hub in a record signed by its subkey; as the master, the program signs the
+idle limit (default 90 days; choices in `IdleDayChoices`, 0 = never) of any
+linked device of its identity that has none, and unlinks a detached one. A
+message is sealed once (envelope v3) and its key wrapped for every device of
+the peer and every other device of the program. The SDK never sends in the
+clear because encryption was impossible: that is the separate, explicit
+`SendPlaintext`, signed by the device subkey with its cert beside it.
 
 ```go
 devices := client.Devices()
 devices.Start(ctx)                  // publish, report use now and every 24 hours
 dms := client.DMs()
-conv, _ := dms.CreateConversation(ctx, peer)
+conv, _ := dms.CreateConversation(ctx, peerIdentityID)
 dms.SendText(ctx, conv.ID, "hello") // to every device of both sides
 msgs, _ := dms.Poll(ctx, conv.ID)   // after a *DMEvent; msg.Err is per message
-devices.HandleEvent(ctx, ev)        // every socket event: dm_devices_changed refreshes a list
+devices.HandleEvent(ctx, ev)        // every socket event: dm_devices_changed, identity_control_changed
 ```
 
-Device lists are verified here, so a hub can hide a device but never add one.
-Trust is anchored on the master, pinned on first use: a new device of a known
-master is a `DeviceAdded` notice (`Devices.OnEvent`), a known device whose key
-changed is left out alone until `AcceptDeviceKey`, and another master behind a
-peer's key is `*MasterChangedError` for the whole conversation until
-`AcceptMaster`. A hub that answers `devices_changed` gets the message sealed
-again. A device its home hubs detached for going unused retires itself and
-returns `*DeviceDetachedError`; the next `Start` publishes a new device.
+Device lists are verified here against the identity's control chain, so a hub
+can hide a device but never add one. Each peer's chain is pinned (id,
+sequence, head) and never goes back: a hub that serves an older one is
+`ControlBehind` and the pin holds; a transfer or recovery past the pin is an
+`IdentityChanged` notice; two transfers off the same head are an
+`*IdentityConflictError` for the whole conversation until
+`AcceptIdentityHead`. A new device of a known identity is a `DeviceAdded`
+notice (`Devices.OnEvent`), and a known device whose key changed is left out
+alone until `AcceptDeviceKey`. A hub that answers `devices_changed` gets the
+message sealed again. A device its home hubs detached retires itself and
+returns `*DeviceDetachedError`; on the master the next `Start` publishes a
+new device.
 
 The device key, pins, ratchet sessions and the plaintext of what was already
 read live in a `StateStore` (default: in memory). A ratchet spends a message
@@ -155,9 +192,11 @@ complete echo program.
 `voice.Join` puts a program in a voice channel the way both clients do
 ([sdk-voice.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/sdk-voice.md)):
 it publishes the device key, joins over a socket of its own with its device
-record, opens a WebRTC data channel to the hub (which must advertise
+record and its identity's control chain, opens a WebRTC data channel to the hub (which must advertise
 `voice.webrtc` and `voice.devicekeys`) and wraps a sender key to the device
-each participant joined with, rotating it when someone leaves.
+each participant joined with, after checking that record against the chain
+presented beside it (and the chain against the pin), rotating it when someone
+leaves.
 
 ```go
 room, _ := voice.Join(ctx, client, channelID)
@@ -167,7 +206,7 @@ for ev := range room.Events() {          // read them, or they pile up
 	switch e := ev.(type) {
 	case voice.Audio:           // e.Frame.From, .Opus, .PCM (with -tags opus)
 	case voice.PositionRefused: // the hub refused a position update: e.Reason
-	case voice.KeySkipped:      // a peer whose device key or master changed cannot hear you
+	case voice.KeySkipped:      // a peer whose device key changed, or whose chain does not check, cannot hear you
 	}
 }
 room.Leave(ctx)
@@ -195,8 +234,9 @@ advertise returns `*UnsupportedByHubError`.
 | Paging `GET /users`, `/conversations/{id}/messages`, `/admin/reports` | `list.cursor` |
 | Paging bans, mutes, invites, pending, conversations, pins, polls | `list.cursor.lists` |
 | `ping` / `pong` over the socket | `ws.ping` |
-| `Devices.Start`, `EnsurePublished`, `Dms.Send` | `dms.devices` |
-| `voice.Join` | `channels.voice`, `voice.webrtc`, `voice.devicekeys` |
+| `Devices.Start`, `EnsurePublished`, `Dms.Send` | `identity.control`, `dms.devices` |
+| `Dms.SendPlaintext` | `dms.plaintext.v2`, and `dms.plaintext.signercert` for an identity |
+| `voice.Join` | `channels.voice`, `voice.webrtc`, `voice.devicekeys`, `identity.control` |
 
 Login, REST, the socket and polling need no capability.
 
@@ -219,14 +259,17 @@ Login, REST, the socket and polling need no capability.
 - **Polling reads the same events.** `PollEvents` returns the envelopes the
   socket replays; pass the last `Seq` as the cursor. A cursor older than 72
   hours is `*ReplayUnavailableError`.
-- **The seed stays with you.** No call sends a seed or private key anywhere.
+- **The keys stay with you.** No call sends a seed, the key file or any
+  private key anywhere.
 
 ## Conformance
 
 Every signed byte sequence is checked against the shared wire vectors in
 Wavvon-server (`crates/identity/wire-vectors.json`): the auth challenge, the
-Ed25519 dispatch signature, and the outgoing-webhook HKDF + HMAC. CI reads
-them from Wavvon-server at commit `78ff4aab3ba905ef4480d02d47f24d63762cc697`.
+Ed25519 dispatch signature, the outgoing-webhook HKDF + HMAC, the device and
+DM records, the control chain (genesis, transfer, recovery with its
+evidence), the recovery records and the WebAuthn assertions. CI reads them
+from Wavvon-server at commit `48515bd9caf5e8c8004719c4bba6d8015bedab33`.
 
 The REST client was generated from Wavvon-docs at the commit in
 [rest/SPEC_COMMIT](rest/SPEC_COMMIT).

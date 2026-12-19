@@ -61,7 +61,7 @@ type DMMessage struct {
 	// Content is valid when Err is nil.
 	Content DMPlaintext
 	// Err says why the message could not be read: a *DMError, or a
-	// *RecipientHasNoDevicesError or *MasterChangedError for the sender.
+	// *RecipientHasNoDevicesError or *IdentityConflictError for the sender.
 	Err error
 }
 
@@ -81,8 +81,6 @@ type Sent struct {
 // CreateConversationVia.
 type Via struct {
 	HubURL string
-	// MasterPubkey is their master key, when known ("" otherwise).
-	MasterPubkey string
 }
 
 // MessagesPage selects a page of Messages.
@@ -123,6 +121,9 @@ func (c *Client) DMs() *Dms {
 func (d *Dms) Devices() *Devices { return d.devices }
 
 func (d *Dms) me() string {
+	if id := d.c.Identity.IdentityID(); id != "" {
+		return id
+	}
 	if k := d.c.CanonicalPubkey(); k != "" {
 		return k
 	}
@@ -185,7 +186,7 @@ func (d *Dms) CreateConversation(ctx context.Context, member string) (*Conversat
 }
 
 // CreateConversationVia is CreateConversation for a person on another hub:
-// where to reach them and, when known, their master key (pinned).
+// where to reach them. Their identity is pinned on the first list read.
 func (d *Dms) CreateConversationVia(ctx context.Context, member string, via Via) (*Conversation, error) {
 	return d.create(ctx, member, &via)
 }
@@ -194,16 +195,13 @@ func (d *Dms) create(ctx context.Context, member string, via *Via) (*Conversatio
 	body := map[string]any{"members": []string{member}}
 	if via != nil {
 		body["member_hubs"] = map[string]string{member: via.HubURL}
-		if via.MasterPubkey != "" {
-			body["member_masters"] = map[string]string{member: via.MasterPubkey}
-		}
 	}
 	var conv Conversation
 	if err := d.c.jsonCall(ctx, http.MethodPost, "/conversations", nil, body, &conv); err != nil {
 		return nil, err
 	}
 	if via != nil {
-		if err := d.devices.RememberPeer(member, via.HubURL, via.MasterPubkey); err != nil {
+		if err := d.devices.RememberPeer(member, via.HubURL); err != nil {
 			return nil, err
 		}
 	}
@@ -243,35 +241,35 @@ func (d *Dms) peerOf(c *Conversation, me string) (string, error) {
 	return peer, nil
 }
 
-// PeerMasterChanged is the *MasterChangedError that blocks the conversation
-// because the peer's master changed, or nil. A failed lookup is not a change:
-// sending checks again and refuses then.
-func (d *Dms) PeerMasterChanged(ctx context.Context, c *Conversation) error {
+// PeerIdentityConflict is the *IdentityConflictError that blocks the
+// conversation (two transfers extend the peer's chain), or nil. A failed
+// lookup is not a conflict: sending checks again and refuses then.
+func (d *Dms) PeerIdentityConflict(ctx context.Context, c *Conversation) error {
 	me := d.me()
 	for _, m := range c.Members {
 		if m == me {
 			continue
 		}
 		_, err := d.devices.List(ctx, m, ListOptions{})
-		var mc *MasterChangedError
-		if errors.As(err, &mc) {
-			return mc
+		var conflict *IdentityConflictError
+		if errors.As(err, &conflict) {
+			return conflict
 		}
 		return nil
 	}
 	return nil
 }
 
-// AcceptMaster records that the user checked with pubkey and accepts the
-// master its devices now name.
-func (d *Dms) AcceptMaster(ctx context.Context, pubkey string) error {
-	return d.devices.AcceptMaster(ctx, pubkey)
+// AcceptIdentityHead records that the user checked with the peer out of band
+// and accepts the identity chain its hubs serve now.
+func (d *Dms) AcceptIdentityHead(ctx context.Context, identityID string) error {
+	return d.devices.AcceptIdentityHead(ctx, identityID)
 }
 
 // AcceptDeviceKey records that the user checked and accepts the new key of
 // one known device.
-func (d *Dms) AcceptDeviceKey(master, deviceID string) error {
-	return d.devices.AcceptDeviceKey(master, deviceID)
+func (d *Dms) AcceptDeviceKey(identityID, deviceID string) error {
+	return d.devices.AcceptDeviceKey(identityID, deviceID)
 }
 
 // ---------------------------------------------------------------------------
@@ -296,7 +294,7 @@ func newUUID() (string, error) {
 // Send seals the message once and wraps its key for every live device of the
 // peer and of this program's other devices, then sends. A devices_changed
 // answer refreshes the lists and seals again. It fails with
-// *RecipientHasNoDevicesError, *MasterChangedError or a hub error (a
+// *RecipientHasNoDevicesError, *IdentityConflictError or a hub error (a
 // transient lookup failure included) rather than ever sending in the clear.
 func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent, error) {
 	if err := d.c.RequireCapability(ctx, "dms.devices"); err != nil {
@@ -325,11 +323,11 @@ func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent
 	if err != nil {
 		return nil, err
 	}
-	cert, err := d.devices.OwnCert(ctx)
+	cert, err := d.devices.OwnCert()
 	if err != nil {
 		return nil, err
 	}
-	ownMaster := d.devices.OwnMaster()
+	ownIdentity := d.devices.OwnIdentity()
 	messageID, err := newUUID()
 	if err != nil {
 		return nil, err
@@ -337,7 +335,7 @@ func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent
 	fresh := false
 	for range sendAttempt {
 		opts := ListOptions{Fresh: fresh}
-		mine, err := d.devices.List(ctx, ownMaster, opts)
+		mine, err := d.devices.List(ctx, ownIdentity, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -477,35 +475,37 @@ func (d *Dms) seal(conv, me, messageID, peer string, mine, theirs *DeviceList, p
 }
 
 // SendPlaintext is the explicit, signed plaintext DM. Whether to ever call it
-// is the program's decision; Send never does.
+// is the program's decision; Send never does. A controlled identity signs
+// with its device subkey and sends its cert beside the signature.
 func (d *Dms) SendPlaintext(ctx context.Context, conv, content string) (*Sent, error) {
 	c, err := d.Conversation(ctx, conv)
 	if err != nil {
 		return nil, err
 	}
-	v2, err := d.c.HasCapability(ctx, "dms.plaintext.v2")
-	if err != nil {
+	if err := d.c.RequireCapability(ctx, "dms.plaintext.v2"); err != nil {
 		return nil, err
+	}
+	cert := d.c.Identity.Cert()
+	if cert != nil {
+		if err := d.c.RequireCapability(ctx, "dms.plaintext.signercert"); err != nil {
+			return nil, err
+		}
 	}
 	messageID, err := newUUID()
 	if err != nil {
 		return nil, err
 	}
 	createdAt := uint64(time.Now().Unix())
-	var signing []byte
-	if v2 {
-		signing = FederatedPlaintextDMV2SigningBytes(conv, c.ConvType, content, messageID, createdAt, c.Members)
-	} else {
-		signing = FederatedPlaintextDMSigningBytes(conv, c.ConvType, content)
-	}
+	signing := FederatedPlaintextDMV2SigningBytes(conv, c.ConvType, content, messageID, createdAt, c.Members)
 	body := map[string]any{
 		"content":             content,
 		"attachments":         []any{},
 		"plaintext_signature": hex.EncodeToString(d.c.Identity.Sign(signing)),
+		"message_id":          messageID,
+		"created_at":          createdAt,
 	}
-	if v2 {
-		body["message_id"] = messageID
-		body["created_at"] = createdAt
+	if cert != nil {
+		body["plaintext_signer_cert"] = cert
 	}
 	var v struct {
 		ID        string `json:"id"`
@@ -697,28 +697,29 @@ func (d *Dms) openRow(ctx context.Context, conv string, row dmRow, encrypted boo
 }
 
 // verifyEnvelope checks that sender (the member the hub names) signed the
-// envelope: directly, or through a cert whose master signature is valid and
-// whose subkey signed. It returns the signing key and the cert's master ("").
-// The hub checked too; a program does not rely on that.
-func verifyEnvelope(conv string, env *DMEnvelopeV3, sender string) (signer, certMaster string, err error) {
+// envelope: directly, or through a cert for sender's identity that is live
+// under chain (the sender's chain, as pinned) and whose subkey signed. It
+// returns the signing key. The hub checked too; a program does not rely on
+// that.
+func verifyEnvelope(conv string, env *DMEnvelopeV3, sender string, chain *ControlChain) (signer string, err error) {
 	bad := dmErr(ErrDMNotSignedBySender, "")
 	if env.V != 3 {
-		return "", "", dmErr(ErrDMMalformed, "not an envelope v3")
+		return "", dmErr(ErrDMMalformed, "not an envelope v3")
 	}
 	if env.SenderPubkey != sender || env.ConvID != conv {
-		return "", "", bad
+		return "", bad
 	}
 	signer = sender
 	if env.SignerCert != nil {
-		if env.SignerCert.Verify() != nil {
-			return "", "", bad
+		if chain == nil || env.SignerCert.IdentityID != sender || chain.VerifyCert(env.SignerCert) != nil {
+			return "", bad
 		}
-		signer, certMaster = env.SignerCert.SubkeyPubkey, env.SignerCert.MasterPubkey
+		signer = env.SignerCert.SubkeyPubkey
 	}
 	if verifySigHex(signer, env.SigningBytes(), env.SignatureHex) != nil {
-		return "", "", bad
+		return "", bad
 	}
-	return signer, certMaster, nil
+	return signer, nil
 }
 
 func parsePlaintext(b []byte) (DMPlaintext, error) {
@@ -741,7 +742,15 @@ func (d *Dms) decrypt(ctx context.Context, conv string, row dmRow) (DMPlaintext,
 	if env.MessageID != row.ID {
 		return DMPlaintext{}, dmErr(ErrDMNotSignedBySender, "")
 	}
-	signer, certMaster, err := verifyEnvelope(conv, &env, row.Sender)
+	me := d.me()
+	var chain *ControlChain
+	var err error
+	if env.SignerCert != nil {
+		if chain, err = d.senderChain(ctx, row.Sender, me); err != nil {
+			return DMPlaintext{}, err
+		}
+	}
+	signer, err := verifyEnvelope(conv, &env, row.Sender, chain)
 	if err != nil {
 		return DMPlaintext{}, err
 	}
@@ -749,11 +758,10 @@ func (d *Dms) decrypt(ctx context.Context, conv string, row dmRow) (DMPlaintext,
 	if err != nil {
 		return DMPlaintext{}, err
 	}
-	me := d.me()
 	if row.Sender == me && env.SenderDeviceID == own.DeviceID {
 		return DMPlaintext{}, dmErr(ErrDMNotForThisDevice, "")
 	}
-	senderDH, err := d.senderDevice(ctx, row.Sender, me, &env, signer, certMaster)
+	senderDH, err := d.senderDevice(ctx, row.Sender, me, &env, signer)
 	if err != nil {
 		return DMPlaintext{}, err
 	}
@@ -784,45 +792,62 @@ func (d *Dms) decrypt(ctx context.Context, conv string, row dmRow) (DMPlaintext,
 	return parsePlaintext(b)
 }
 
-// senderDevice is the sending device's DM key: a device of the master pinned
-// for the sender, whose record is signed by the key that signed the envelope,
-// and not one whose key changed. One that has left the list since is read
-// from its pin.
-func (d *Dms) senderDevice(ctx context.Context, sender, me string, env *DMEnvelopeV3, signer, certMaster string) (string, error) {
-	ownMaster := d.devices.OwnMaster()
-	who := sender
+// identityOf is the identity a member of a conversation signs for: this
+// program's own when the member is this program.
+func (d *Dms) identityOf(sender, me string) string {
 	if sender == me {
-		who = ownMaster
+		if id := d.devices.OwnIdentity(); id != "" {
+			return id
+		}
 	}
-	list, err := d.devices.List(ctx, who, ListOptions{})
-	var mc *MasterChangedError
+	return sender
+}
+
+// senderChain is the sender's control chain as pinned (refreshed through its
+// device list), to check an envelope's cert against.
+func (d *Dms) senderChain(ctx context.Context, sender, me string) (*ControlChain, error) {
+	id := d.identityOf(sender, me)
+	list, err := d.devices.List(ctx, id, ListOptions{})
+	var conflict *IdentityConflictError
+	var nd *RecipientHasNoDevicesError
+	var rollback *ControlRollbackError
+	switch {
+	case err == nil:
+		return list.Chain, nil
+	case errors.As(err, &conflict):
+		return nil, dmErr(ErrDMIdentityConflict, conflict.Error())
+	case !errors.As(err, &nd) && !errors.As(err, &rollback):
+		return nil, err
+	}
+	pinned, err := d.devices.PinnedChain(id)
+	if err != nil {
+		return nil, err
+	}
+	if pinned == nil {
+		return nil, dmErr(ErrDMUnknownDevice, "")
+	}
+	return pinned, nil
+}
+
+// senderDevice is the sending device's DM key: a device of the sender's
+// identity, whose record is signed by the key that signed the envelope, and
+// not one whose key changed. One that has left the list since is read from
+// its pin.
+func (d *Dms) senderDevice(ctx context.Context, sender, me string, env *DMEnvelopeV3, signer string) (string, error) {
+	identityID := d.identityOf(sender, me)
+	list, err := d.devices.List(ctx, identityID, ListOptions{})
+	var conflict *IdentityConflictError
 	var nd *RecipientHasNoDevicesError
 	switch {
-	case errors.As(err, &mc):
-		return "", dmErr(ErrDMMasterChanged, "")
+	case errors.As(err, &conflict):
+		return "", dmErr(ErrDMIdentityConflict, conflict.Error())
 	case errors.As(err, &nd):
 		list = nil
 	case err != nil:
 		return "", err
 	}
-	var master string
-	switch {
-	case list != nil:
-		master = list.Master
-	case sender == me:
-		master = ownMaster
-	default:
-		b, err := d.store().Get("master/" + sender)
-		if err != nil {
-			return "", err
-		}
-		if b == nil {
-			return "", dmErr(ErrDMUnknownDevice, "")
-		}
-		master = string(b)
-	}
-	if certMaster != "" && certMaster != master {
-		return "", dmErr(ErrDMMasterChanged, "")
+	if env.SignerCert != nil && env.SignerCert.IdentityID != identityID {
+		return "", dmErr(ErrDMNotSignedBySender, "the envelope is certified for another identity")
 	}
 	var gone *DeviceKeyRecord
 	if list != nil {
@@ -845,7 +870,7 @@ func (d *Dms) senderDevice(ctx context.Context, sender, me string, env *DMEnvelo
 			}
 		}
 	}
-	pin, err := d.devices.PinnedDevice(master, env.SenderDeviceID)
+	pin, err := d.devices.PinnedDevice(identityID, env.SenderDeviceID)
 	if err != nil {
 		return "", err
 	}

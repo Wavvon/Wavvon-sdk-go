@@ -35,9 +35,12 @@ const (
 // ClientOptions configure NewClient. Seed or Identity is required.
 type ClientOptions struct {
 	HubURL string
-	// Seed is a 32-byte Ed25519 seed. It is never sent anywhere.
+	// Seed is a 32-byte Ed25519 seed for a bare key (IdentityFromSeed): it
+	// signs in as itself, with no devices, DMs or voice keys. It is never
+	// sent anywhere.
 	Seed []byte
-	// Identity is used instead of Seed when set.
+	// Identity is used instead of Seed when set: a program identity
+	// (CreateProgramIdentity, LoadIdentity) for E2E DMs and voice.
 	Identity *Identity
 	// InviteCode admits the program on an invite_only hub.
 	InviteCode string
@@ -46,13 +49,13 @@ type ClientOptions struct {
 	Retry          RetryOptions
 	// HTTPClient defaults to http.DefaultClient.
 	HTTPClient *http.Client
-	// Store keeps this install's device key, the master and device pins, the
+	// Store keeps this install's device key, the control chain and device
+	// pins of every identity seen, the
 	// DM ratchet sessions and the plaintext of DMs already read. It defaults
 	// to a MemoryStore: state is then lost when the process ends, and with it
 	// this device and the DM conversations it belongs to.
 	Store StateStore
-	// Device names this install in the user's device lists and sets its first
-	// idle setting.
+	// Device names this install in the identity's device lists.
 	Device DeviceOptions
 }
 

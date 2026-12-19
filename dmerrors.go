@@ -14,22 +14,10 @@ func (e *RecipientHasNoDevicesError) Error() string {
 	return fmt.Sprintf("wavvon: %s has no device a message can be sealed to", e.PublicKey)
 }
 
-// MasterChangedError means the devices of PublicKey belong to another master
-// than the one pinned for it: the whole conversation is blocked until the
-// program calls Devices.AcceptMaster.
-type MasterChangedError struct {
-	PublicKey string
-	Pinned    string
-	Fetched   string
-}
-
-func (e *MasterChangedError) Error() string {
-	return fmt.Sprintf("wavvon: the devices of %s belong to %s, not the pinned master %s", e.PublicKey, e.Fetched, e.Pinned)
-}
-
-// DeviceDetachedError means this device was unlinked (for going unused, or
-// retired by another device). Its DM key is deleted; this program holds the
-// phrase, so it publishes a new device on its next use (MustRelink is false).
+// DeviceDetachedError means this device was unlinked (for going unused,
+// retired by the master, or cut off by a recovery). Its DM key is deleted.
+// MustRelink is false on the master device, which publishes a new device key
+// on its next use; true on any other, which a program has no way back from.
 type DeviceDetachedError struct {
 	DeviceID   string
 	MustRelink bool
@@ -64,7 +52,8 @@ func (e *DMError) Unwrap() error { return e.Reason }
 // Reasons carried by DMError.
 var (
 	// ErrDMNotSignedBySender: the envelope is not signed by the member the hub
-	// names as its sender, directly or through a cert of that member's master.
+	// names as its sender, directly or through a cert live under that
+	// member's control chain.
 	// It is not decrypted.
 	ErrDMNotSignedBySender = errors.New("wavvon: envelope is not signed by its sender")
 	// ErrDMNotForThisDevice: the message has no slot for this device. It was
@@ -76,9 +65,9 @@ var (
 	// ErrDMDeviceBlocked: the sending device's key changed since it was
 	// pinned; it is left out until Devices.AcceptDeviceKey.
 	ErrDMDeviceBlocked = errors.New("wavvon: the sending device's key changed since it was pinned")
-	// ErrDMMasterChanged: the sender's devices belong to another master than
-	// the one pinned.
-	ErrDMMasterChanged = errors.New("wavvon: the sender's master changed")
+	// ErrDMIdentityConflict: two transfers extend the sender's control chain;
+	// the conversation is blocked until Devices.AcceptIdentityHead.
+	ErrDMIdentityConflict = errors.New("wavvon: identity conflict: two control records extend the sender's chain")
 	// ErrDMDevicesChanged: the device lists kept changing while sending.
 	ErrDMDevicesChanged = errors.New("wavvon: the device lists kept changing while sending")
 	// ErrDMMalformed: the envelope or its plaintext is not in the expected shape.
@@ -102,9 +91,10 @@ func dmErr(reason error, detail string) *DMError { return &DMError{Reason: reaso
 // the call that met it.
 func perMessage(err error) bool {
 	var (
-		dm      *DMError
-		noDev   *RecipientHasNoDevicesError
-		changed *MasterChangedError
+		dm       *DMError
+		noDev    *RecipientHasNoDevicesError
+		conflict *IdentityConflictError
+		rollback *ControlRollbackError
 	)
-	return errors.As(err, &dm) || errors.As(err, &noDev) || errors.As(err, &changed)
+	return errors.As(err, &dm) || errors.As(err, &noDev) || errors.As(err, &conflict) || errors.As(err, &rollback)
 }

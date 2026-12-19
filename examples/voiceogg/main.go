@@ -3,7 +3,7 @@
 // Each must be a single 20 ms frame (opusenc --framesize 20, its default); the
 // SDK refuses anything else, because desktop listeners could not play it.
 //
-//	WAVVON_HUB=http://localhost:3000 WAVVON_SEED=<64 hex> [WAVVON_INVITE=code] \
+//	WAVVON_HUB=http://localhost:3000 WAVVON_KEY_FILE=voiceogg.keys.json [WAVVON_INVITE=code] \
 //	go run ./examples/voiceogg <channel id> <file.opus>
 //
 // Only play what may be redistributed: public domain, CC0, or a Creative
@@ -65,7 +65,7 @@ func main() {
 		log.Fatal("usage: voiceogg <channel id> <file.opus>")
 	}
 	ctx := context.Background()
-	id, err := wavvon.IdentityFromHexSeed(os.Getenv("WAVVON_SEED"))
+	id, err := identity(os.Getenv("WAVVON_KEY_FILE"))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -73,6 +73,9 @@ func main() {
 		HubURL: os.Getenv("WAVVON_HUB"), Identity: id, InviteCode: os.Getenv("WAVVON_INVITE"),
 	})
 	if err != nil {
+		log.Fatal(err)
+	}
+	if err := ensureHomeHub(ctx, client); err != nil {
 		log.Fatal(err)
 	}
 	room, err := voice.Join(ctx, client, os.Args[1])
@@ -114,4 +117,33 @@ func main() {
 	if err := room.Leave(ctx); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// identity loads the program identity from its key file, or creates one and
+// writes the file. The file holds the keys: keep it private, back it up.
+func identity(path string) (*wavvon.Identity, error) {
+	if raw, err := os.ReadFile(path); err == nil {
+		return wavvon.LoadIdentity(raw)
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	id, err := wavvon.CreateProgramIdentity(wavvon.ProgramIdentityOptions{DeviceLabel: "voiceogg"})
+	if err != nil {
+		return nil, err
+	}
+	raw, err := id.KeyFile()
+	if err != nil {
+		return nil, err
+	}
+	return id, os.WriteFile(path, raw, 0o600)
+}
+
+// ensureHomeHub names the hub this program connects to as its home hub, the
+// first time. This is the program's own choice: the SDK never names one.
+func ensureHomeHub(ctx context.Context, client *wavvon.Client) error {
+	if _, err := client.Devices().HomeHubs(ctx); !errors.Is(err, wavvon.ErrNoHomeHub) {
+		return err
+	}
+	_, _, err := client.Devices().PublishHomeHubs(ctx, []string{client.HubURL})
+	return err
 }

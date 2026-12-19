@@ -1,7 +1,6 @@
 package voice
 
 import (
-	"bytes"
 	"context"
 	"encoding/hex"
 	"encoding/json"
@@ -33,13 +32,17 @@ func certHub(t *testing.T) string {
 	return srv.URL
 }
 
-func deviceClient(t *testing.T, hub string, seed byte) (*wavvon.Client, wavvon.DeviceKeyRecord) {
+func deviceClient(t *testing.T, hub string, label string) (*wavvon.Client, wavvon.DeviceKeyRecord) {
 	t.Helper()
-	c, err := wavvon.NewClient(wavvon.ClientOptions{HubURL: hub, Seed: bytes.Repeat([]byte{seed}, 32)})
+	id, err := wavvon.CreateProgramIdentity(wavvon.ProgramIdentityOptions{DeviceLabel: label})
 	if err != nil {
 		t.Fatal(err)
 	}
-	rec, err := c.Devices().OwnRecord(context.Background())
+	c, err := wavvon.NewClient(wavvon.ClientOptions{HubURL: hub, Identity: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec, err := c.Devices().OwnRecord()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,12 +61,12 @@ func received(from string, fromID uint16, senderDevice, recipientDevice string, 
 
 func TestAKeyIsUnwrappedOnlyWithTheRecordItsSenderJoinedWith(t *testing.T) {
 	hub := certHub(t)
-	alice, aliceRec := deviceClient(t, hub, 1)
-	bob, bobRec := deviceClient(t, hub, 2)
+	alice, aliceRec := deviceClient(t, hub, "alice")
+	bob, bobRec := deviceClient(t, hub, "bob")
 	v := &Voice{
 		q: newQueue(), channelID: "c", client: bob, devices: bob.Devices(), record: bobRec,
 		roster: map[uint16]Participant{}, remote: map[remoteID]remoteKey{}, marks: map[markID]uint64{},
-		records: map[string]wavvon.DeviceKeyRecord{}, checked: map[string]checkedKey{}, waiting: map[string][]pending{},
+		records: map[string]presented{}, checked: map[string]checkedKey{}, waiting: map[string][]pending{},
 	}
 	v.ctx, v.cancel = context.WithCancel(context.Background())
 	defer v.cancel()
@@ -74,14 +77,15 @@ func TestAKeyIsUnwrappedOnlyWithTheRecordItsSenderJoinedWith(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	from := alice.Identity.PublicKey
+	from := alice.Identity.IdentityID()
+	me := bob.Identity.IdentityID()
 
 	// Wrapped to another device of bob's: not this one's.
 	e, m := received(from, 5, aliceRec.DeviceID, strings.Repeat("f", 32), ct, nonce)
-	v.handleVoice(e, m, bob.Identity.PublicKey)
+	v.handleVoice(e, m, me)
 	// Before alice's join is seen: held, not dropped.
 	e, m = received(from, 5, aliceRec.DeviceID, bobRec.DeviceID, ct, nonce)
-	v.handleVoice(e, m, bob.Identity.PublicKey)
+	v.handleVoice(e, m, me)
 	time.Sleep(50 * time.Millisecond)
 	v.keysMu.Lock()
 	held := len(v.waiting[from])
@@ -91,12 +95,12 @@ func TestAKeyIsUnwrappedOnlyWithTheRecordItsSenderJoinedWith(t *testing.T) {
 	}
 
 	joined := map[string]any{"type": "voice_participant_joined", "channel_id": "c", "participant": map[string]any{
-		"public_key": from, "sender_id": float64(5), "device_record": aliceRec,
+		"public_key": from, "sender_id": float64(5), "device_record": aliceRec, "device_chain": alice.Identity.ControlChain(),
 	}}
 	raw, _ := json.Marshal(joined)
 	var jm map[string]any
 	_ = json.Unmarshal(raw, &jm)
-	v.handleVoice(&wavvon.UnknownEvent{RawType: "voice_participant_joined", Raw: raw}, jm, bob.Identity.PublicKey)
+	v.handleVoice(&wavvon.UnknownEvent{RawType: "voice_participant_joined", Raw: raw}, jm, me)
 
 	deadline := time.Now().Add(2 * time.Second)
 	for {
@@ -121,11 +125,21 @@ func TestAKeyIsUnwrappedOnlyWithTheRecordItsSenderJoinedWith(t *testing.T) {
 	// The same device id with another key is skipped and reported.
 	forged := aliceRec
 	forged.DHPubkeyHex = bobRec.DHPubkeyHex
-	v.keysMu.Lock()
-	v.records[from] = forged
-	v.checked = map[string]checkedKey{}
-	v.keysMu.Unlock()
-	if _, ok, skip, fatal := v.deviceKey(from, ""); !ok || skip == nil || fatal != nil {
-		t.Fatalf("a forged record: ok %v skip %v fatal %v", ok, skip, fatal)
+	skipped := func(what string, p presented, pub string) {
+		t.Helper()
+		v.keysMu.Lock()
+		v.records[pub] = p
+		v.checked = map[string]checkedKey{}
+		v.keysMu.Unlock()
+		if _, ok, skip, fatal := v.deviceKey(pub, ""); !ok || skip == nil || fatal != nil {
+			t.Fatalf("%s: ok %v skip %v fatal %v", what, ok, skip, fatal)
+		}
 	}
+	skipped("a forged record", presented{record: forged, chain: alice.Identity.ControlChain()}, from)
+	// A valid record presented for another participant.
+	carol, _ := deviceClient(t, hub, "carol")
+	skipped("a record of another identity", presented{record: aliceRec, chain: alice.Identity.ControlChain()}, carol.Identity.IdentityID())
+	// A record beside a chain that is not its identity's.
+	dave, daveRec := deviceClient(t, hub, "dave")
+	skipped("a chain of another identity", presented{record: daveRec, chain: carol.Identity.ControlChain()}, dave.Identity.IdentityID())
 }
