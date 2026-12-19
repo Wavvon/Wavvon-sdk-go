@@ -99,3 +99,49 @@ func TestReturnsADefinitiveRefusalWithoutRetrying(t *testing.T) {
 		t.Fatalf("got %v, %v after %d calls", res, err, calls)
 	}
 }
+
+func TestRepeatsOnlyIdempotentMethodsAfterALostAnswer(t *testing.T) {
+	for _, m := range []string{http.MethodPost, http.MethodPatch} {
+		if repeatsAfterLoss(m) {
+			t.Errorf("%s must not be repeated after a lost answer", m)
+		}
+	}
+	for _, m := range []string{http.MethodGet, http.MethodHead, http.MethodPut, http.MethodDelete, http.MethodOptions} {
+		if !repeatsAfterLoss(m) {
+			t.Errorf("%s should be repeated", m)
+		}
+	}
+}
+
+func TestANonIdempotentRequestIsRetriedAfter429(t *testing.T) {
+	codes := []int{429, 201}
+	res, err := doWithRetry(context.Background(), noSleep(), false, func(context.Context) (*http.Response, error) {
+		c := codes[0]
+		codes = codes[1:]
+		return status(c), nil
+	})
+	if err != nil || res.StatusCode != 201 {
+		t.Fatalf("got %v, %v", res, err)
+	}
+	res.Body.Close()
+}
+
+func TestANonIdempotentRequestIsNotRepeatedAfter5xxOrANetworkError(t *testing.T) {
+	calls := 0
+	_, err := doWithRetry(context.Background(), noSleep(), false, func(context.Context) (*http.Response, error) {
+		calls++
+		return status(502), nil
+	})
+	var hu *HubUnavailableError
+	if !errors.As(err, &hu) || hu.LastStatus != 502 || calls != 1 {
+		t.Fatalf("5xx: err %v, calls %d", err, calls)
+	}
+	calls = 0
+	_, err = doWithRetry(context.Background(), noSleep(), false, func(context.Context) (*http.Response, error) {
+		calls++
+		return nil, errors.New("connection reset")
+	})
+	if !errors.As(err, &hu) || calls != 1 {
+		t.Fatalf("network error: err %v, calls %d", err, calls)
+	}
+}
