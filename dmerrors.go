@@ -15,9 +15,10 @@ func (e *RecipientHasNoDevicesError) Error() string {
 }
 
 // DeviceDetachedError means this device was unlinked (for going unused,
-// retired by the master, or cut off by a recovery). Its DM key is deleted.
-// MustRelink is false on the master device, which publishes a new device key
-// on its next use; true on any other, which a program has no way back from.
+// retired by the master, or cut off by a recovery). Its DM key stays until the
+// program calls Devices.Retire. MustRelink is false on the master device,
+// which then publishes a new device key on its next Start; true on any other,
+// which has to be linked again.
 type DeviceDetachedError struct {
 	DeviceID   string
 	MustRelink bool

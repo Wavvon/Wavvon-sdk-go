@@ -176,9 +176,10 @@ sequence, head) and never goes back: a hub that serves an older one is
 `AcceptIdentityHead`. A new device of a known identity is a `DeviceAdded`
 notice (`Devices.OnEvent`), and a known device whose key changed is left out
 alone until `AcceptDeviceKey`. A hub that answers `devices_changed` gets the
-message sealed again. A device its home hubs detached retires itself and
-returns `*DeviceDetachedError`; on the master the next `Start` publishes a
-new device.
+message sealed again. A device its home hubs detached returns
+`*DeviceDetachedError` and keeps its key until the program calls
+`Retire`; after that, on the master, the next `Start` publishes a new
+device.
 
 The device key, pins, ratchet sessions and the plaintext of what was already
 read live in a `StateStore` (default: in memory). A ratchet spends a message
