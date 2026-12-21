@@ -48,12 +48,21 @@ func Owner(ctx context.Context, hub string) (*wavvon.Client, error) {
 // id. With homeHub it then names this hub as its home hub, as a program does
 // before its first DM or voice join; nothing names one otherwise.
 func Join(ctx context.Context, hub string, owner *wavvon.Client, label string, homeHub bool) (*wavvon.Client, error) {
+	return JoinWithRole(ctx, hub, owner, label, homeHub, "")
+}
+
+// JoinWithRole is Join with the invite granting role (when not empty).
+func JoinWithRole(ctx context.Context, hub string, owner *wavvon.Client, label string, homeHub bool, role string) (*wavvon.Client, error) {
 	id, err := wavvon.CreateProgramIdentity(wavvon.ProgramIdentityOptions{DeviceLabel: label})
 	if err != nil {
 		return nil, err
 	}
 	pub := id.IdentityID()
-	inv, err := wavvon.Check(owner.Rest.CreateInviteWithResponse(ctx, rest.CreateInviteJSONRequestBody{BoundPubkey: &pub}))
+	body := rest.CreateInviteJSONRequestBody{BoundPubkey: &pub}
+	if role != "" {
+		body.GrantRoleId = &role
+	}
+	inv, err := wavvon.Check(owner.Rest.CreateInviteWithResponse(ctx, body))
 	if err != nil || inv.JSON201 == nil || inv.JSON201.Code == "" {
 		return nil, fmt.Errorf("create invite: %v", err)
 	}
@@ -72,6 +81,21 @@ func Join(ctx context.Context, hub string, owner *wavvon.Client, label string, h
 		}
 	}
 	return c, nil
+}
+
+// Role creates a role holding permissions as the owner and returns its id.
+func Role(ctx context.Context, owner *wavvon.Client, permissions ...string) (string, error) {
+	var b [3]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	res, err := wavvon.Check(owner.Rest.CreateRoleWithResponse(ctx, rest.CreateRoleJSONRequestBody{
+		Name: fmt.Sprintf("smoke-%x", b), Priority: 10, Permissions: permissions,
+	}))
+	if err != nil || res.JSON201 == nil || res.JSON201.Id == "" {
+		return "", fmt.Errorf("create role: %v", err)
+	}
+	return res.JSON201.Id, nil
 }
 
 // VoiceChannel creates a fresh voice channel as the owner and returns its id.
