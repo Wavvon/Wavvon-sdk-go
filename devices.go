@@ -174,7 +174,8 @@ type ControlBehind struct {
 	ServedSequence uint64
 }
 
-// DeviceDetached: this device was unlinked; its DM key is deleted.
+// DeviceDetached: this device was unlinked. Its DM key stays until the
+// program calls Retire.
 type DeviceDetached struct {
 	DeviceID   string
 	MustRelink bool
