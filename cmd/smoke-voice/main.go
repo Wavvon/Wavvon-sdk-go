@@ -149,7 +149,12 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	a, err := smokeutil.Join(ctx, hub, owner, "A", true)
+	// Voice zones need channels.manage, which a plain member does not hold.
+	zoner, err := smokeutil.Role(ctx, owner, "channels.manage")
+	if err != nil {
+		return err
+	}
+	a, err := smokeutil.JoinWithRole(ctx, hub, owner, "A", true, zoner)
 	if err != nil {
 		return err
 	}
