@@ -396,6 +396,17 @@ func TestNothingNamesAHomeHubByItself(t *testing.T) {
 	if n != 0 {
 		t.Fatal("a home hub was designated without the program asking")
 	}
+	// Voice needs no home hub: its record is signed and checked, never published.
+	rec, err := c.Devices().VoiceRecord(ctx)
+	if err != nil || rec.IdentityID != id.IdentityID() {
+		t.Fatalf("voice record with no home hub: %+v %v", rec, err)
+	}
+	h.mu.Lock()
+	n, published := len(h.desig), len(h.devices)
+	h.mu.Unlock()
+	if n != 0 || published != 0 {
+		t.Fatal("the voice record published or designated something")
+	}
 	l, out, err := c.Devices().PublishHomeHubs(ctx, []string{h.url + "/"})
 	if err != nil || !slices.Equal(out.Accepted, []string{h.url}) || l.Sequence != 1 || l.ControlSeq != 0 {
 		t.Fatalf("publish: %+v %+v %v", l, out, err)

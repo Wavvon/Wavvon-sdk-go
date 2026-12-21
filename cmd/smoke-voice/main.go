@@ -1,5 +1,5 @@
 // Command smoke-voice exercises voice against a real hub: two program
-// identities (each with its home hub named) share a room, and every
+// identities (A with its home hub named, B with none: voice needs no home hub) share a room, and every
 // assertion needs a decrypted frame, never a roster row. Nothing is played; audio stays in memory.
 //
 //	WAVVON_SMOKE_HUB=http://localhost:3000 [WAVVON_SMOKE_SEED=<64 hex>] go run ./cmd/smoke-voice
@@ -153,7 +153,7 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	b, err := smokeutil.Join(ctx, hub, owner, "B", true)
+	b, err := smokeutil.Join(ctx, hub, owner, "B", false)
 	if err != nil {
 		return err
 	}
