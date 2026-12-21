@@ -616,6 +616,29 @@ func (d *Devices) EnsurePublished(ctx context.Context) (DeviceKeyRecord, error) 
 	return d.publish(ctx, false)
 }
 
+// VoiceRecord is the record a voice join carries. Voice needs no home hub:
+// the record travels inline in voice_join, and the hub and every peer check it
+// against the chain sent with it. With a home hub it is also published, as for
+// DMs; without one it is only checked against the own chain.
+func (d *Devices) VoiceRecord(ctx context.Context) (DeviceKeyRecord, error) {
+	record, err := d.EnsurePublished(ctx)
+	if !errors.Is(err, ErrNoHomeHub) {
+		return record, err
+	}
+	chain, err := d.OwnChain()
+	if err != nil {
+		return DeviceKeyRecord{}, err
+	}
+	cert, err := d.OwnCert()
+	if err != nil {
+		return DeviceKeyRecord{}, err
+	}
+	if chain.VerifyCert(&cert) != nil {
+		return DeviceKeyRecord{}, d.detached(ctx, nil, nil)
+	}
+	return d.OwnRecord()
+}
+
 func (d *Devices) publish(ctx context.Context, refresh bool) (DeviceKeyRecord, error) {
 	d.pubMu.Lock()
 	defer d.pubMu.Unlock()

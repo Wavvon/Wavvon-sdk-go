@@ -110,8 +110,9 @@ explain choices in the commit message.
   `is_bot`. Tier 1 is community-axis plus E2E DMs and voice (sdk-dm.md,
   sdk-voice.md); no pairing, no recovery calls. **Nothing designates a home
   hub automatically**: the program calls `Devices.PublishHomeHubs` with the
-  hub its operator configured, and until then DMs and voice keys fail with
-  `ErrNoHomeHub` (identity-control-rollout.md section 2). Every peer chain
+  hub its operator configured, and until then DMs fail with
+  `ErrNoHomeHub` (identity-control-rollout.md section 2). Voice never needs a home
+  hub: the device record travels inline in `voice_join` (`Devices.VoiceRecord`). Every peer chain
   is pinned and never allowed to go back. The SDK offers mechanisms, never
   program policy: only a real interop constraint (a non-20 ms Opus packet)
   refuses input.
@@ -164,7 +165,8 @@ project has had: run it when touching auth, the socket or webhooks.
 repeated) whose public key the hub was started with as `WAVVON_OWNER_PUBKEY`,
 so it can mint invites bound to the fresh program identities they use (a
 bare owner key administers only). Each program identity names the hub as its
-home hub explicitly; one in smoke-dm names none, and must publish nothing.
+home hub explicitly, except one in smoke-dm, which must publish nothing, and B
+in smoke-voice, which joins voice with no home hub.
 
 ## Git
 

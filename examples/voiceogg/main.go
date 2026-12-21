@@ -75,9 +75,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := ensureHomeHub(ctx, client); err != nil {
-		log.Fatal(err)
-	}
 	room, err := voice.Join(ctx, client, os.Args[1])
 	if err != nil {
 		log.Fatal(err)
@@ -136,14 +133,4 @@ func identity(path string) (*wavvon.Identity, error) {
 		return nil, err
 	}
 	return id, os.WriteFile(path, raw, 0o600)
-}
-
-// ensureHomeHub names the hub this program connects to as its home hub, the
-// first time. This is the program's own choice: the SDK never names one.
-func ensureHomeHub(ctx context.Context, client *wavvon.Client) error {
-	if _, err := client.Devices().HomeHubs(ctx); !errors.Is(err, wavvon.ErrNoHomeHub) {
-		return err
-	}
-	_, _, err := client.Devices().PublishHomeHubs(ctx, []string{client.HubURL})
-	return err
 }

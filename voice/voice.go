@@ -336,9 +336,9 @@ func JoinWith(ctx context.Context, c *wavvon.Client, channelID string, opts Opti
 		return nil, err
 	}
 	// Without a record nobody wraps a voice key to this program and it cannot
-	// unwrap theirs: it would be deaf and mute.
+	// unwrap theirs: it would be deaf and mute. No home hub is needed for it.
 	devices := c.Devices()
-	record, err := devices.EnsurePublished(ctx)
+	record, err := devices.VoiceRecord(ctx)
 	if err != nil {
 		return nil, err
 	}
