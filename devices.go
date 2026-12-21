@@ -27,17 +27,13 @@ import (
 // (its chain, its signature or its cert's expiry).
 var ErrDeviceRecordInvalid = errors.New("wavvon: the device record does not verify")
 
-// ErrNoHomeHub: the identity has no home hub yet. DMs and voice keys wait for
-// one: the program names it with Devices.PublishHomeHubs. Nothing is chosen
-// for it.
+// ErrNoHomeHub: the identity has no home hub yet. DMs wait for one (voice
+// does not): the program names it with Devices.PublishHomeHubs. Nothing is
+// chosen for it.
 var ErrNoHomeHub = errors.New("wavvon: choose a home hub first (Devices.PublishHomeHubs): this identity has none")
 
 // IdleDayChoices are the idle limits a master picks from, in days; 0 is never.
 var IdleDayChoices = []uint32{7, 30, 90, 180, 365, 0}
-
-// DefaultIdleDays is the idle limit the master signs for a linked device that
-// has none.
-const DefaultIdleDays uint32 = 90
 
 const (
 	deviceCacheFor = 10 * time.Minute
@@ -178,7 +174,8 @@ type ControlBehind struct {
 	ServedSequence uint64
 }
 
-// DeviceDetached: this device was unlinked; its DM key is deleted.
+// DeviceDetached: this device was unlinked. Its DM key stays until the
+// program calls Retire.
 type DeviceDetached struct {
 	DeviceID   string
 	MustRelink bool
@@ -193,20 +190,6 @@ type DeviceIdleWarning struct {
 	DetachesAt uint64
 }
 
-// DeviceRevoked: the master revoked the subkey of a detached device.
-type DeviceRevoked struct {
-	DeviceID     string
-	Label        string
-	SubkeyPubkey string
-}
-
-// IdleLimitSet: the master signed the idle limit of a linked device that had
-// none.
-type IdleLimitSet struct {
-	DeviceID string
-	Days     uint32
-}
-
 // DevicesChanged: a list changed (dm_devices_changed, or a send the hub
 // refused).
 type DevicesChanged struct{ IdentityID string }
@@ -219,8 +202,6 @@ func (IdentityConflict) deviceEvent()  {}
 func (ControlBehind) deviceEvent()     {}
 func (DeviceDetached) deviceEvent()    {}
 func (DeviceIdleWarning) deviceEvent() {}
-func (DeviceRevoked) deviceEvent()     {}
-func (IdleLimitSet) deviceEvent()      {}
 func (DevicesChanged) deviceEvent()    {}
 
 // PinnedDevice is what this program remembers of a device it has seen.
@@ -784,9 +765,8 @@ func (d *Devices) Invalidate(identityID string) {
 	delete(d.cache, identityID)
 }
 
-// detached runs when this device was unlinked: it gives itself up with its
-// own signature (when its record still verifies), deletes its DM key and says
-// so. It returns the error to hand back. The caller holds pubMu or has
+// detached runs when this device was unlinked: it says so and returns the
+// error to hand back. Giving itself up (Retire) is the program's call. The caller holds pubMu or has
 // cleared published itself.
 func (d *Devices) detached(ctx context.Context, record *DeviceKeyRecord, idleDays *uint32) error {
 	deviceID := ""
@@ -795,16 +775,7 @@ func (d *Devices) detached(ctx context.Context, record *DeviceKeyRecord, idleDay
 	}
 	if record != nil {
 		deviceID = record.DeviceID
-		if chain, err := d.OwnChain(); err == nil {
-			ret := buildDeviceRetirement(d.c.Identity.device(), record.IdentityID, chain.Sequence(), record.DeviceID, unixNow())
-			homes, _ := d.HomeHubs(ctx)
-			p := path("/identity/", ret.IdentityID, "/device-keys/", ret.DeviceID, "/retire")
-			for _, hub := range d.withOwnHub(homes) {
-				_ = d.c.hubCall(ctx, hub, http.MethodPost, p, ret, nil, true)
-			}
-		}
 	}
-	_ = d.store().Delete("device/self")
 	mustRelink := !d.IsMaster()
 	d.emit(DeviceDetached{DeviceID: deviceID, MustRelink: mustRelink, IdleDays: idleDays})
 	return &DeviceDetachedError{DeviceID: deviceID, MustRelink: mustRelink, IdleDays: idleDays}
@@ -920,13 +891,23 @@ func (d *Devices) Retire(ctx context.Context, deviceID string) (*DeviceKeyRetire
 	return &ret, nil
 }
 
-func (d *Devices) revokeSubkey(ctx context.Context, subkey string) error {
+// Unlink revokes a linked device's subkey on every home hub (master only),
+// for example one its home hubs detached (DeviceList.Detached). Nothing calls
+// it on its own.
+func (d *Devices) Unlink(ctx context.Context, subkeyPubkey string) error {
 	ctrl, chain, err := d.c.Identity.master("unlink a device")
 	if err != nil {
 		return err
 	}
-	entry := buildRevocation(ctrl, chain.IdentityID(), chain.Sequence(), subkey, unixNow())
-	return d.toHomeHubs(ctx, http.MethodPost, path("/identity/", entry.IdentityID, "/revocations"), entry)
+	if subkeyPubkey == d.c.Identity.PublicKey {
+		return errors.New("wavvon: the master device cannot unlink itself: hand the master role over first")
+	}
+	entry := buildRevocation(ctrl, chain.IdentityID(), chain.Sequence(), subkeyPubkey, unixNow())
+	if err := d.toHomeHubs(ctx, http.MethodPost, path("/identity/", entry.IdentityID, "/revocations"), entry); err != nil {
+		return err
+	}
+	d.Invalidate(entry.IdentityID)
+	return nil
 }
 
 // ---- lists ----
@@ -1373,9 +1354,10 @@ func (d *Devices) pinDevices(list *DeviceList) error {
 	return err
 }
 
-// ownHousekeeping reads the identity's own list: is this device still in it;
-// on the master, revoke detached subkeys and sign the idle limit of linked
-// devices that have none; warn about devices about to go.
+// ownHousekeeping reads the identity's own list: it reports when this device
+// is no longer in it and warns about devices about to go. It signs, revokes
+// and deletes nothing: what to do about a detached device is the program's
+// call (Retire, Unlink, SetIdleDays), with list.Detached and the events.
 func (d *Devices) ownHousekeeping(ctx context.Context, list *DeviceList) error {
 	me, err := getJSON[storedKey](d.store(), "device/self")
 	if err != nil {
@@ -1404,44 +1386,6 @@ func (d *Devices) ownHousekeeping(ctx context.Context, list *DeviceList) error {
 			_ = d.detached(ctx, record, idle)
 		}
 	}
-	if d.IsMaster() {
-		self := d.c.Identity.PublicKey
-		for _, x := range list.Detached {
-			subkey := x.Record.SignerPubkey
-			key := "revoked/" + subkey
-			if subkey == self {
-				continue
-			}
-			if b, err := d.store().Get(key); err != nil {
-				return err
-			} else if b != nil {
-				continue
-			}
-			if err := tolerateHub(d.revokeSubkey(ctx, subkey)); err != nil {
-				return err
-			} else if err := d.store().Put(key, []byte("1")); err != nil {
-				return err
-			}
-			d.emit(DeviceRevoked{DeviceID: x.Record.DeviceID, Label: x.Record.Label, SubkeyPubkey: subkey})
-		}
-		for i := range list.Devices {
-			dev := &list.Devices[i]
-			if dev.IsMaster || dev.IdlePolicy != nil || dev.Record.SignerPubkey == self {
-				continue
-			}
-			ctrl, chain, err := d.c.Identity.master("set a device's idle limit")
-			if err != nil {
-				return err
-			}
-			p := buildDeviceIdlePolicy(ctrl, chain.IdentityID(), chain.Sequence(), dev.Record.DeviceID, DefaultIdleDays, 1, unixNow())
-			err = d.toHomeHubs(ctx, http.MethodPut, path("/identity/", p.IdentityID, "/device-keys/", p.DeviceID, "/idle-policy"), p)
-			if err = tolerateHub(err); err != nil {
-				return err
-			}
-			dev.IdlePolicy = &p
-			d.emit(IdleLimitSet{DeviceID: p.DeviceID, Days: p.MaxIdleDays})
-		}
-	}
 	now := unixNow()
 	for _, dev := range list.Devices {
 		if dev.IsMaster || dev.IdlePolicy == nil || dev.IdlePolicy.MaxIdleDays == 0 || dev.LastSeenAt == nil {
@@ -1464,17 +1408,6 @@ func (d *Devices) ownHousekeeping(ctx context.Context, list *DeviceList) error {
 		}
 	}
 	return nil
-}
-
-// tolerateHub turns a hub's refusal or absence into nil (housekeeping tries
-// again on the next list) and keeps every other error.
-func tolerateHub(err error) error {
-	var he *HubError
-	var hu *HubUnavailableError
-	if errors.As(err, &he) || errors.As(err, &hu) || errors.Is(err, ErrNoHomeHub) {
-		return nil
-	}
-	return err
 }
 
 // ---- decisions the user makes ----

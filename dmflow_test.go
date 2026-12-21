@@ -490,7 +490,7 @@ func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 		t.Fatalf("sealed to %d devices", fromTwo.Devices)
 	}
 	// The hub tells alice's master its list changed when alice-2 published:
-	// the master signs the new device's idle limit.
+	// reading it signs nothing.
 	alice.Devices().HandleEvent(ctx, &DMDevicesChanged{Master: aliceID.IdentityID()})
 	for _, c := range []*Client{alice, bob, alice2} {
 		if m := readAll(t, c, conv.ID)[fromTwo.ID]; m.Err != nil || m.Content.Content != "from my phone" {
@@ -498,11 +498,15 @@ func TestEveryDeviceReadsAndWritesEveryDM(t *testing.T) {
 		}
 	}
 	k2, _ := alice2.Devices().OwnKey()
-	if !has(&aliceEvents, func(e IdleLimitSet) bool { return e.DeviceID == k2.DeviceID && e.Days == DefaultIdleDays }) {
-		t.Fatalf("no IdleLimitSet: %#v", aliceEvents.all())
+	alice2.Devices().Invalidate(aliceID.IdentityID())
+	if days, err := alice2.Devices().IdleDays(ctx, ""); err != nil || days != 0 {
+		t.Fatalf("an idle limit nobody asked for: %d, %v", days, err)
+	}
+	if _, err := alice.Devices().SetIdleDays(ctx, k2.DeviceID, 90); err != nil {
+		t.Fatal(err)
 	}
 	alice2.Devices().Invalidate(aliceID.IdentityID())
-	if days, err := alice2.Devices().IdleDays(ctx, ""); err != nil || days != DefaultIdleDays {
+	if days, err := alice2.Devices().IdleDays(ctx, ""); err != nil || days != 90 {
 		t.Fatalf("idle days %d, %v", days, err)
 	}
 	if _, err := alice.Devices().SetIdleDays(ctx, k2.DeviceID, 30); err != nil {
@@ -730,8 +734,14 @@ func TestADetachedMasterDevicePublishesAgain(t *testing.T) {
 	h.mu.Lock()
 	retired := h.devices[bobID.IdentityID()][own.DeviceID].retired
 	h.mu.Unlock()
-	if retired == nil {
-		t.Fatal("the detached device did not retire itself")
+	if retired != nil {
+		t.Fatal("the detached device retired itself without being asked")
+	}
+	if k, _ := bob.Devices().OwnKey(); k.DeviceID != own.DeviceID {
+		t.Fatal("the DM key was deleted without being asked")
+	}
+	if _, err := bob.Devices().Retire(ctx, ""); err != nil {
+		t.Fatal(err)
 	}
 	// It publishes a fresh device on its next use.
 	again, err := bob.Devices().Start(ctx)
@@ -740,7 +750,7 @@ func TestADetachedMasterDevicePublishesAgain(t *testing.T) {
 	}
 }
 
-func TestTheMasterRevokesADetachedDevicesSubkey(t *testing.T) {
+func TestTheMasterRevokesNothingOnItsOwn(t *testing.T) {
 	ctx := context.Background()
 	h := newDMHub(t)
 	aliceID := programIdentity(t, "alice")
@@ -753,17 +763,30 @@ func TestTheMasterRevokesADetachedDevicesSubkey(t *testing.T) {
 	h.mu.Lock()
 	h.devices[aliceID.IdentityID()][k.DeviceID].detached = true
 	h.mu.Unlock()
-	if _, err := alice.Devices().List(ctx, aliceID.IdentityID(), ListOptions{Fresh: true}); err != nil {
+	list, err := alice.Devices().List(ctx, aliceID.IdentityID(), ListOptions{Fresh: true})
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !slices.ContainsFunc(list.Detached, func(x DetachedDevice) bool { return x.Record.DeviceID == k.DeviceID }) {
+		t.Fatalf("detached %#v", list.Detached)
 	}
 	h.mu.Lock()
 	revoked := slices.Clone(h.revoked)
 	h.mu.Unlock()
+	if len(revoked) != 0 {
+		t.Fatalf("revoked on its own: %v", revoked)
+	}
+	if err := alice.Devices().Unlink(ctx, phoneID.PublicKey); err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	revoked = slices.Clone(h.revoked)
+	h.mu.Unlock()
 	if !slices.Equal(revoked, []string{phoneID.PublicKey}) {
 		t.Fatalf("revoked %v", revoked)
 	}
-	if !has(&events, func(e DeviceRevoked) bool { return e.SubkeyPubkey == phoneID.PublicKey }) {
-		t.Fatalf("no DeviceRevoked: %#v", events.all())
+	if err := phone.Devices().Unlink(ctx, aliceID.PublicKey); err == nil {
+		t.Fatal("a linked device unlinked another")
 	}
 	// A linked device that is detached must be linked again.
 	var det *DeviceDetachedError
