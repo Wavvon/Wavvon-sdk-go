@@ -101,7 +101,7 @@ A fuller one is [examples/echobot](examples/echobot/main.go).
 | Outgoing webhook receiver | `VerifyOutgoingWebhook` |
 | Mini-app host | `EventStream.AnnounceApp`, `DismissApp`, `SendMiniAppMessage` |
 | E2E encrypted DMs (1:1 only, every device reads and writes) | `Client.DMs()` -> `*Dms` |
-| This install's device key, its idle setting, everyone's verified device lists | `Client.Devices()` -> `*Devices`: `Start`, `HandleEvent`, `List`, `SetIdleDays`, `Retire`, `OnEvent` |
+| This install's device key, its idle setting, everyone's verified device lists | `Client.Devices()` -> `*Devices`: `Start`, `HandleEvent`, `List`, `SetIdleDays`, `Unlink`, `Retire`, `OnEvent` |
 | Identity heads and device keys, pinned on first use | `Devices.AcceptIdentityHead`, `AcceptDeviceKey`; state in `ClientOptions.Store` |
 | A voice room (E2E Opus, proximity) | `voice.Join` -> `*voice.Voice`: `Events`, `SendOpus`, `SendPCM` |
 
@@ -137,10 +137,10 @@ Every login presents the cert and the control chain; the hub seats the
 identity id, which is what peers see and pin. An invite bound to the program
 names its identity id. **Nothing names a home hub by itself**: until the
 program calls `PublishHomeHubs` (with the hub its operator configured), DMs
-and voice keys fail with `ErrNoHomeHub`. Each hub in the list must have met
-the identity (the program signed in there once). A bare key from
-`IdentityFromSeed` still signs in, as itself, for everything but DMs and
-voice.
+fail with `ErrNoHomeHub`. Voice needs no home hub: the device record travels
+in the join. Each hub in the list must have met the identity (the program
+signed in there once). A bare key from `IdentityFromSeed` still signs in, as
+itself, for everything but DMs and voice.
 
 ## E2E DMs
 
@@ -148,9 +148,10 @@ Every linked device reads and writes every conversation
 ([multi-device-dms.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/multi-device-dms.md),
 [sdk-dm.md](https://github.com/Wavvon/Wavvon-docs/blob/main/docs/sdk-dm.md)).
 Each install has its own random X25519 device key, published on every home
-hub in a record signed by its subkey; as the master, the program signs the
-idle limit (default 90 days; choices in `IdleDayChoices`, 0 = never) of any
-linked device of its identity that has none, and unlinks a detached one. A
+hub in a record signed by its subkey. As the master, the program can set the
+idle limit of a linked device (`SetIdleDays`; choices in `IdleDayChoices`,
+0 = never) and unlink one (`Unlink`), for example one its home hubs
+detached (`DeviceList.Detached`); the SDK signs nothing on its own. A
 message is sealed once (envelope v3) and its key wrapped for every device of
 the peer and every other device of the program. The SDK never sends in the
 clear because encryption was impossible: that is the separate, explicit
