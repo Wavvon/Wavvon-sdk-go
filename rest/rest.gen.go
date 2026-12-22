@@ -2330,7 +2330,7 @@ type PasskeyCredential struct {
 	// HubPubkey The home hub it is registered at (its hub key).
 	HubPubkey string `json:"hub_pubkey"`
 
-	// PublicKeyHex SubjectPublicKeyInfo DER
+	// PublicKeyHex SubjectPublicKeyInfo DER, hex.
 	PublicKeyHex string `json:"public_key_hex"`
 	RpId         string `json:"rp_id"`
 }
@@ -2448,20 +2448,9 @@ type Poll struct {
 	Id            string `json:"id"`
 	MaxChoices    int64  `json:"max_choices"`
 
-	// Options The options as a list. A hub before 0.13 sends the same list JSON-encoded as a string; read both (Wavvon-server#718).
-	Options  Poll_Options `json:"options"`
-	Question string       `json:"question"`
-}
-
-// PollOptions0 defines model for .
-type PollOptions0 = []PollOption
-
-// PollOptions1 defines model for .
-type PollOptions1 = string
-
-// Poll_Options The options as a list. A hub before 0.13 sends the same list JSON-encoded as a string; read both (Wavvon-server#718).
-type Poll_Options struct {
-	union json.RawMessage
+	// Options A poll's options as a list. A hub before 0.13 sends the same list JSON-encoded as a string; read both (Wavvon-server#718).
+	Options  PollOptions `json:"options"`
+	Question string      `json:"question"`
 }
 
 // PollDetail defines model for PollDetail.
@@ -2473,24 +2462,13 @@ type PollDetail struct {
 	Id            string `json:"id"`
 	MaxChoices    int64  `json:"max_choices"`
 
-	// Options The options as a list. A hub before 0.13 sends the same list JSON-encoded as a string; read both (Wavvon-server#718).
-	Options  PollDetail_Options `json:"options"`
-	Question string             `json:"question"`
+	// Options A poll's options as a list. A hub before 0.13 sends the same list JSON-encoded as a string; read both (Wavvon-server#718).
+	Options  PollOptions `json:"options"`
+	Question string      `json:"question"`
 
 	// Totals option_id → vote count
 	Totals   map[string]int `json:"totals"`
 	YourVote *[]string      `json:"your_vote"`
-}
-
-// PollDetailOptions0 defines model for .
-type PollDetailOptions0 = []PollOption
-
-// PollDetailOptions1 defines model for .
-type PollDetailOptions1 = string
-
-// PollDetail_Options The options as a list. A hub before 0.13 sends the same list JSON-encoded as a string; read both (Wavvon-server#718).
-type PollDetail_Options struct {
-	union json.RawMessage
 }
 
 // PollListItem defines model for PollListItem.
@@ -2521,6 +2499,17 @@ type PollOption struct {
 	Id   string `json:"id"`
 	Text string `json:"text"`
 }
+
+// PollOptions A poll's options as a list. A hub before 0.13 sends the same list JSON-encoded as a string; read both (Wavvon-server#718).
+type PollOptions struct {
+	union json.RawMessage
+}
+
+// PollOptions0 defines model for .
+type PollOptions0 = []PollOption
+
+// PollOptions1 defines model for .
+type PollOptions1 = string
 
 // PostDetail defines model for PostDetail.
 type PostDetail struct {
@@ -6074,22 +6063,22 @@ func (t *Message_ReplyTo) UnmarshalJSON(b []byte) error {
 	return err
 }
 
-// AsPollOptions0 returns the union data inside the Poll_Options as a PollOptions0
-func (t Poll_Options) AsPollOptions0() (PollOptions0, error) {
+// AsPollOptions0 returns the union data inside the PollOptions as a PollOptions0
+func (t PollOptions) AsPollOptions0() (PollOptions0, error) {
 	var body PollOptions0
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPollOptions0 overwrites any union data inside the Poll_Options as the provided PollOptions0
-func (t *Poll_Options) FromPollOptions0(v PollOptions0) error {
+// FromPollOptions0 overwrites any union data inside the PollOptions as the provided PollOptions0
+func (t *PollOptions) FromPollOptions0(v PollOptions0) error {
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergePollOptions0 performs a merge with any union data inside the Poll_Options, using the provided PollOptions0
-func (t *Poll_Options) MergePollOptions0(v PollOptions0) error {
+// MergePollOptions0 performs a merge with any union data inside the PollOptions, using the provided PollOptions0
+func (t *PollOptions) MergePollOptions0(v PollOptions0) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -6100,22 +6089,22 @@ func (t *Poll_Options) MergePollOptions0(v PollOptions0) error {
 	return err
 }
 
-// AsPollOptions1 returns the union data inside the Poll_Options as a PollOptions1
-func (t Poll_Options) AsPollOptions1() (PollOptions1, error) {
+// AsPollOptions1 returns the union data inside the PollOptions as a PollOptions1
+func (t PollOptions) AsPollOptions1() (PollOptions1, error) {
 	var body PollOptions1
 	err := json.Unmarshal(t.union, &body)
 	return body, err
 }
 
-// FromPollOptions1 overwrites any union data inside the Poll_Options as the provided PollOptions1
-func (t *Poll_Options) FromPollOptions1(v PollOptions1) error {
+// FromPollOptions1 overwrites any union data inside the PollOptions as the provided PollOptions1
+func (t *PollOptions) FromPollOptions1(v PollOptions1) error {
 	b, err := json.Marshal(v)
 	t.union = b
 	return err
 }
 
-// MergePollOptions1 performs a merge with any union data inside the Poll_Options, using the provided PollOptions1
-func (t *Poll_Options) MergePollOptions1(v PollOptions1) error {
+// MergePollOptions1 performs a merge with any union data inside the PollOptions, using the provided PollOptions1
+func (t *PollOptions) MergePollOptions1(v PollOptions1) error {
 	b, err := json.Marshal(v)
 	if err != nil {
 		return err
@@ -6126,74 +6115,12 @@ func (t *Poll_Options) MergePollOptions1(v PollOptions1) error {
 	return err
 }
 
-func (t Poll_Options) MarshalJSON() ([]byte, error) {
+func (t PollOptions) MarshalJSON() ([]byte, error) {
 	b, err := t.union.MarshalJSON()
 	return b, err
 }
 
-func (t *Poll_Options) UnmarshalJSON(b []byte) error {
-	err := t.union.UnmarshalJSON(b)
-	return err
-}
-
-// AsPollDetailOptions0 returns the union data inside the PollDetail_Options as a PollDetailOptions0
-func (t PollDetail_Options) AsPollDetailOptions0() (PollDetailOptions0, error) {
-	var body PollDetailOptions0
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPollDetailOptions0 overwrites any union data inside the PollDetail_Options as the provided PollDetailOptions0
-func (t *PollDetail_Options) FromPollDetailOptions0(v PollDetailOptions0) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergePollDetailOptions0 performs a merge with any union data inside the PollDetail_Options, using the provided PollDetailOptions0
-func (t *PollDetail_Options) MergePollDetailOptions0(v PollDetailOptions0) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-// AsPollDetailOptions1 returns the union data inside the PollDetail_Options as a PollDetailOptions1
-func (t PollDetail_Options) AsPollDetailOptions1() (PollDetailOptions1, error) {
-	var body PollDetailOptions1
-	err := json.Unmarshal(t.union, &body)
-	return body, err
-}
-
-// FromPollDetailOptions1 overwrites any union data inside the PollDetail_Options as the provided PollDetailOptions1
-func (t *PollDetail_Options) FromPollDetailOptions1(v PollDetailOptions1) error {
-	b, err := json.Marshal(v)
-	t.union = b
-	return err
-}
-
-// MergePollDetailOptions1 performs a merge with any union data inside the PollDetail_Options, using the provided PollDetailOptions1
-func (t *PollDetail_Options) MergePollDetailOptions1(v PollDetailOptions1) error {
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-
-	merged, err := runtime.JSONMerge(t.union, b)
-	t.union = merged
-	return err
-}
-
-func (t PollDetail_Options) MarshalJSON() ([]byte, error) {
-	b, err := t.union.MarshalJSON()
-	return b, err
-}
-
-func (t *PollDetail_Options) UnmarshalJSON(b []byte) error {
+func (t *PollOptions) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
