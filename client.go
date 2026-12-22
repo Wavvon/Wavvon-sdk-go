@@ -296,7 +296,11 @@ func (c *Client) HasCapability(ctx context.Context, name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return slices.Contains(info.Capabilities, name), nil
+	// A hub that sends no list advertises nothing.
+	if info.Capabilities == nil {
+		return false, nil
+	}
+	return slices.Contains(*info.Capabilities, name), nil
 }
 
 // RequireCapability returns *UnsupportedByHubError unless the hub advertises name.
