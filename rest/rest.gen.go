@@ -699,6 +699,9 @@ type AllianceSharedChannel struct {
 	HubPublicKey string  `json:"hub_public_key"`
 	IsCategory   bool    `json:"is_category"`
 	ParentId     *string `json:"parent_id"`
+
+	// Unreachable True when the owning hub did not answer: the entry is the last list it gave, and the channel cannot be used until it answers again (a relayed call for it answers 502 `alliance_owner_unreachable`). Absent means false; hubs before 0.13 never send it (Wavvon-server#729).
+	Unreachable *bool `json:"unreachable,omitempty"`
 }
 
 // AllianceVoiceGrant defines model for AllianceVoiceGrant.
