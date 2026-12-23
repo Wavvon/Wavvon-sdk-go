@@ -178,9 +178,9 @@ const (
 	ForkConflict
 )
 
-// ForkWinner is the fork rule (identity-control.md section 6): when either
-// record is a recovery the lower record hash wins everywhere; two transfers
-// are an identity conflict. Both must extend the same head.
+// ForkWinner is the fork rule (identity-control.md section 6): a recovery
+// wins over a transfer, the lower record hash decides between two recoveries,
+// and two transfers are an identity conflict. Both must extend the same head.
 func ForkWinner(a, b *ControlRecord) (ForkOutcome, error) {
 	if a.IdentityID != b.IdentityID || a.Sequence != b.Sequence || a.PrevHash != b.PrevHash {
 		return 0, chainErr("records do not extend the same head")
@@ -198,6 +198,11 @@ func ForkWinner(a, b *ControlRecord) (ForkOutcome, error) {
 		return ForkSame, nil
 	case a.Kind != ControlRecovery && b.Kind != ControlRecovery:
 		return ForkConflict, nil
+	case a.Kind != b.Kind:
+		if a.Kind == ControlRecovery {
+			return ForkKeepFirst, nil
+		}
+		return ForkKeepSecond, nil
 	case ha < hb:
 		return ForkKeepFirst, nil
 	}
@@ -455,12 +460,19 @@ const (
 )
 
 // Check compares a verified chain with the pin. A chain below the pin is a
-// *ControlRollbackError.
+// *ControlRollbackError, unless it holds a recovery: that one may have
+// replaced a longer branch, so it is a PinFork to settle with CompareChains
+// against the pinned chain.
 func (p ControlPin) Check(c *ControlChain, hubURL string) (PinVerdict, error) {
 	if c.identityID != p.IdentityID {
 		return 0, chainErr("chain is for another identity")
 	}
 	if c.Sequence() < p.Sequence {
+		for i := range c.records {
+			if c.records[i].Kind == ControlRecovery {
+				return PinFork, nil
+			}
+		}
 		return 0, &ControlRollbackError{IdentityID: p.IdentityID, PinnedSequence: p.Sequence, ServedSequence: c.Sequence(), HubURL: hubURL}
 	}
 	if mustHash(&c.records[p.Sequence]) != p.HeadHash {
@@ -481,8 +493,8 @@ const (
 	ChainSame ChainVerdict = "same"
 	// ChainAdvances: the fetched chain extends the known one.
 	ChainAdvances ChainVerdict = "advances"
-	// ChainReplaced: the fetched chain forks off and wins the fork (a
-	// recovery with the lower record hash).
+	// ChainReplaced: the fetched chain forks off and wins the fork (it
+	// is a recovery), whatever its length.
 	ChainReplaced ChainVerdict = "replaced"
 	// ChainLoses: the fetched chain forks off and loses; the known one stays.
 	ChainLoses ChainVerdict = "loses"
@@ -531,16 +543,30 @@ func CompareChains(known, fetched *ControlChain, hubURL string) (ChainComparison
 	return ChainComparison{Verdict: ChainSame}, nil
 }
 
-// LongestChain is the longest of several verified chains; ties keep the
-// first. Nil when chains is empty.
-func LongestChain(chains []*ControlChain) *ControlChain {
+// PreferredChain is which of several verified chains of one identity to act
+// under: the longest where none forks, else what ForkWinner says where two
+// part, whatever their length. On a conflict the first stays. Nil when chains
+// is empty.
+func PreferredChain(chains []*ControlChain) *ControlChain {
 	var best *ControlChain
 	for _, c := range chains {
-		if best == nil || c.Sequence() > best.Sequence() {
+		if best == nil {
+			best = c
+			continue
+		}
+		cmp, err := CompareChains(best, c, "")
+		if err == nil && (cmp.Verdict == ChainAdvances || cmp.Verdict == ChainReplaced) {
 			best = c
 		}
 	}
 	return best
+}
+
+// AnchorsPolicy reports whether the head carries this recovery policy: only
+// then can a recovery that extends it use the policy.
+func (c *ControlChain) AnchorsPolicy(policyHash string) bool {
+	head := c.Head()
+	return contains(head.CarriedRecords, policyHash)
 }
 
 func (b *wbuf) sortedStrs(v []string) {

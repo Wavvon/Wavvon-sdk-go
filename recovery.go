@@ -560,6 +560,9 @@ func (e *RecoveryEvidence) verify(record *ControlRecord, prev *ControlChain) err
 	if err := policy.Validate(); err != nil {
 		return err
 	}
+	if !prev.AnchorsPolicy(policyHash) {
+		return chainErr("the record it extends does not carry that policy")
+	}
 	if err := prev.VerifySignedRecord(policy.ControlSeq, policy.SigningBytes(), policy.Signature); err != nil {
 		return fmt.Errorf("wavvon: the recovery policy is not live in the previous era: %w", err)
 	}
