@@ -483,6 +483,13 @@ const (
 	NotGoing RsvpFederationEventJSONBodyStatus = "not_going"
 )
 
+// Defines values for CreateFederationFriendOpJSONBodyKind.
+const (
+	Accept  CreateFederationFriendOpJSONBodyKind = "accept"
+	Remove  CreateFederationFriendOpJSONBodyKind = "remove"
+	Request CreateFederationFriendOpJSONBodyKind = "request"
+)
+
 // Defines values for ListBanlistFlagsParamsStatus.
 const (
 	ListBanlistFlagsParamsStatusDismissed ListBanlistFlagsParamsStatus = "dismissed"
@@ -1627,9 +1634,11 @@ type ForumTag struct {
 // Friend defines model for Friend.
 type Friend struct {
 	DisplayName *string `json:"display_name"`
-	HubUrl      *string `json:"hub_url"`
-	PublicKey   string  `json:"public_key"`
-	Since       int64   `json:"since"`
+
+	// HubUrl Where the person can be reached, when known: for a request received from another hub, the home hub it came from.
+	HubUrl    *string `json:"hub_url"`
+	PublicKey string  `json:"public_key"`
+	Since     int64   `json:"since"`
 }
 
 // GameLaunchCard defines model for GameLaunchCard.
@@ -4786,6 +4795,20 @@ type DeleteFederationForumChannelReplyReactionJSONBody struct {
 	AuthorPubkey string `json:"author_pubkey"`
 }
 
+// CreateFederationFriendOpJSONBody defines parameters for CreateFederationFriendOp.
+type CreateFederationFriendOpJSONBody struct {
+	ActorHubUrl   string                               `json:"actor_hub_url"`
+	CreatedAt     int64                                `json:"created_at"`
+	Kind          CreateFederationFriendOpJSONBodyKind `json:"kind"`
+	Requester     string                               `json:"requester"`
+	RequesterName *string                              `json:"requester_name"`
+	Target        string                               `json:"target"`
+	TargetName    *string                              `json:"target_name"`
+}
+
+// CreateFederationFriendOpJSONBodyKind defines parameters for CreateFederationFriendOp.
+type CreateFederationFriendOpJSONBodyKind string
+
 // ForwardIdentityControlJSONBody defines parameters for ForwardIdentityControl.
 type ForwardIdentityControlJSONBody = []ControlRecord
 
@@ -4820,7 +4843,7 @@ type CopyRecoveryTotpJSONBody = map[string]interface{}
 type CreateFriendJSONBody struct {
 	DisplayName *string `json:"display_name,omitempty"`
 
-	// HubUrl Required for federated (cross-hub) friends
+	// HubUrl A hub where the person was met: their home hub list is read from it when this hub does not hold it, and it is kept as their address.
 	HubUrl          *string `json:"hub_url,omitempty"`
 	TargetPublicKey string  `json:"target_public_key"`
 }
@@ -5819,6 +5842,9 @@ type CreateFederationForumChannelReplyReactionJSONRequestBody CreateFederationFo
 
 // DeleteFederationForumChannelReplyReactionJSONRequestBody defines body for DeleteFederationForumChannelReplyReaction for application/json ContentType.
 type DeleteFederationForumChannelReplyReactionJSONRequestBody DeleteFederationForumChannelReplyReactionJSONBody
+
+// CreateFederationFriendOpJSONRequestBody defines body for CreateFederationFriendOp for application/json ContentType.
+type CreateFederationFriendOpJSONRequestBody CreateFederationFriendOpJSONBody
 
 // ForwardIdentityControlJSONRequestBody defines body for ForwardIdentityControl for application/json ContentType.
 type ForwardIdentityControlJSONRequestBody = ForwardIdentityControlJSONBody
@@ -7200,6 +7226,11 @@ type ClientInterface interface {
 	DeleteFederationForumChannelReplyReactionWithBody(ctx context.Context, channelId string, postId string, replyId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	DeleteFederationForumChannelReplyReaction(ctx context.Context, channelId string, postId string, replyId string, emoji string, body DeleteFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateFederationFriendOpWithBody request with any body
+	CreateFederationFriendOpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateFederationFriendOp(ctx context.Context, body CreateFederationFriendOpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ForwardIdentityControlWithBody request with any body
 	ForwardIdentityControlWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12317,6 +12348,30 @@ func (c *Client) DeleteFederationForumChannelReplyReactionWithBody(ctx context.C
 
 func (c *Client) DeleteFederationForumChannelReplyReaction(ctx context.Context, channelId string, postId string, replyId string, emoji string, body DeleteFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteFederationForumChannelReplyReactionRequest(c.Server, channelId, postId, replyId, emoji, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateFederationFriendOpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFederationFriendOpRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateFederationFriendOp(ctx context.Context, body CreateFederationFriendOpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFederationFriendOpRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -27035,6 +27090,46 @@ func NewDeleteFederationForumChannelReplyReactionRequestWithBody(server string, 
 	return req, nil
 }
 
+// NewCreateFederationFriendOpRequest calls the generic CreateFederationFriendOp builder with application/json body
+func NewCreateFederationFriendOpRequest(server string, body CreateFederationFriendOpJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateFederationFriendOpRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateFederationFriendOpRequestWithBody generates requests for CreateFederationFriendOp with any type of body
+func NewCreateFederationFriendOpRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/federation/friends")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewForwardIdentityControlRequest calls the generic ForwardIdentityControl builder with application/json body
 func NewForwardIdentityControlRequest(server string, pubkey string, body ForwardIdentityControlJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -35361,6 +35456,11 @@ type ClientWithResponsesInterface interface {
 
 	DeleteFederationForumChannelReplyReactionWithResponse(ctx context.Context, channelId string, postId string, replyId string, emoji string, body DeleteFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelReplyReactionResponse, error)
 
+	// CreateFederationFriendOpWithBodyWithResponse request with any body
+	CreateFederationFriendOpWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationFriendOpResponse, error)
+
+	CreateFederationFriendOpWithResponse(ctx context.Context, body CreateFederationFriendOpJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationFriendOpResponse, error)
+
 	// ForwardIdentityControlWithBodyWithResponse request with any body
 	ForwardIdentityControlWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ForwardIdentityControlResponse, error)
 
@@ -41732,6 +41832,27 @@ func (r DeleteFederationForumChannelReplyReactionResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r DeleteFederationForumChannelReplyReactionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type CreateFederationFriendOpResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateFederationFriendOpResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateFederationFriendOpResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -48948,6 +49069,23 @@ func (c *ClientWithResponses) DeleteFederationForumChannelReplyReactionWithRespo
 		return nil, err
 	}
 	return ParseDeleteFederationForumChannelReplyReactionResponse(rsp)
+}
+
+// CreateFederationFriendOpWithBodyWithResponse request with arbitrary body returning *CreateFederationFriendOpResponse
+func (c *ClientWithResponses) CreateFederationFriendOpWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationFriendOpResponse, error) {
+	rsp, err := c.CreateFederationFriendOpWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFederationFriendOpResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateFederationFriendOpWithResponse(ctx context.Context, body CreateFederationFriendOpJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationFriendOpResponse, error) {
+	rsp, err := c.CreateFederationFriendOp(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFederationFriendOpResponse(rsp)
 }
 
 // ForwardIdentityControlWithBodyWithResponse request with arbitrary body returning *ForwardIdentityControlResponse
@@ -56916,6 +57054,22 @@ func ParseDeleteFederationForumChannelReplyReactionResponse(rsp *http.Response) 
 	}
 
 	response := &DeleteFederationForumChannelReplyReactionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseCreateFederationFriendOpResponse parses an HTTP response from a CreateFederationFriendOpWithResponse call
+func ParseCreateFederationFriendOpResponse(rsp *http.Response) (*CreateFederationFriendOpResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateFederationFriendOpResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
