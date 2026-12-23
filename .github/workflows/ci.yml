@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Wavvon/Wavvon-server
-          ref: 48515bd9caf5e8c8004719c4bba6d8015bedab33
+          ref: 1a885c487627a476d565d8262f3dc157a21e40a6
           path: wavvon-server
           sparse-checkout: crates/identity/wire-vectors.json
           sparse-checkout-cone-mode: false

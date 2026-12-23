@@ -1285,11 +1285,14 @@ type ControllerCandidate struct {
 
 // Conversation defines model for Conversation.
 type Conversation struct {
-	ConvType       string   `json:"conv_type"`
-	CreatedAt      int64    `json:"created_at"`
-	Id             string   `json:"id"`
-	LastActivityAt int64    `json:"last_activity_at"`
-	Members        []string `json:"members"`
+	ConvType       string `json:"conv_type"`
+	CreatedAt      int64  `json:"created_at"`
+	Id             string `json:"id"`
+	LastActivityAt int64  `json:"last_activity_at"`
+
+	// MemberNames Name of each member this hub knows one for, by key: their name here, else the one their own hub delivered with a message. Absent on older hubs.
+	MemberNames *map[string]string `json:"member_names,omitempty"`
+	Members     []string           `json:"members"`
 }
 
 // CreateSlotRequest defines model for CreateSlotRequest.
@@ -2657,6 +2660,21 @@ type RecoveryCancelAnswer struct {
 // RecoveryCancelAnswerOutcome defines model for RecoveryCancelAnswer.Outcome.
 type RecoveryCancelAnswerOutcome string
 
+// RecoveryEarlier A policy a recovery may still start from after a change, with every guardian proven.
+type RecoveryEarlier struct {
+	// BasedOnSeq The control sequence the recovery request and its record extend.
+	BasedOnSeq int64 `json:"based_on_seq"`
+
+	// HomeHubs Signed by the controller key (wire-format.md).
+	HomeHubs HomeHubList `json:"home_hubs"`
+
+	// Policy What the user chose and signed (wire-format.md, `wavvon/recovery-policy/v1`). Highest `sequence` wins.
+	Policy RecoveryPolicy `json:"policy"`
+
+	// Until Unix seconds. A request must be opened before this; one opened in time runs to its own end.
+	Until int64 `json:"until"`
+}
+
 // RecoveryFactor One guardian of a recovery policy (identity-recovery-guardians.md). `admin_hub` is the hub key of the hub whose admin decides, for `kind: admin` only.
 type RecoveryFactor struct {
 	AdminHub *string `json:"admin_hub"`
@@ -2802,6 +2820,9 @@ type RecoveryRequestView struct {
 	// ClockStartedAt Null until the running hub has announced the request.
 	ClockStartedAt *int64 `json:"clock_started_at"`
 
+	// Earlier The request starts from a policy that was replaced since (capability `recovery.anchored`): every guardian is needed. Absent on older hubs.
+	Earlier *bool `json:"earlier,omitempty"`
+
 	// ExpiresAt Fourteen days after the wait ends.
 	ExpiresAt   *int64 `json:"expires_at"`
 	FactorCount int    `json:"factor_count"`
@@ -2818,7 +2839,9 @@ type RecoveryRequestView struct {
 	RequestHash string          `json:"request_hash"`
 
 	// State Known values: `open`, `cancelled`, `void`, `completed`, `expired`. A newer hub may add a value: read an unknown one as not open.
-	State       string         `json:"state"`
+	State string `json:"state"`
+
+	// Threshold How many guardians this request needs: the policy's K, or all of them when `earlier`.
 	Threshold   int            `json:"threshold"`
 	Vouch       *RecoveryVouch `json:"vouch"`
 	WaitEndsAt  *int64         `json:"wait_ends_at"`
@@ -4536,6 +4559,7 @@ type ListConversationsParams struct {
 
 // CreateConversationJSONBody defines parameters for CreateConversation.
 type CreateConversationJSONBody struct {
+	// MemberHubs Member key to the URL of the hub where they were met. For a conversation that already exists it only fills in a missing address.
 	MemberHubs    *map[string]string `json:"member_hubs,omitempty"`
 	MemberMasters *map[string]string `json:"member_masters,omitempty"`
 	Members       []string           `json:"members"`
@@ -4712,7 +4736,10 @@ type CreateFederationDmJSONBody struct {
 	Mirror            *bool         `json:"mirror,omitempty"`
 	Sender            string        `json:"sender"`
 	SenderHubUrl      *string       `json:"sender_hub_url,omitempty"`
-	Signature         *string       `json:"signature,omitempty"`
+
+	// SenderName The sender's name on the sending hub, shown where the sender has none on the receiving one. A claim of the sending hub, not signed by the sender.
+	SenderName *string `json:"sender_name,omitempty"`
+	Signature  *string `json:"signature,omitempty"`
 
 	// SignerCert Signed by the controller key of the identity's control chain (wire-format.md). Live when signed in the head's era or carried by the head.
 	SignerCert *SubkeyCert `json:"signer_cert,omitempty"`
@@ -5042,6 +5069,9 @@ type SetIdentityPrefsJSONBody struct {
 type SubmitRecoveryTotpCodeJSONBody struct {
 	Code     string `json:"code"`
 	FactorId string `json:"factor_id"`
+
+	// Signature Hex Ed25519 signature by the request's new controller key.
+	Signature string `json:"signature"`
 }
 
 // ConfirmRecoveryTotpJSONBody defines parameters for ConfirmRecoveryTotp.
@@ -7486,6 +7516,9 @@ type ClientInterface interface {
 	CancelRecoveryWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CancelRecovery(ctx context.Context, pubkey string, body CancelRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListEarlierRecoveryPolicies request
+	ListEarlierRecoveryPolicies(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRecoveryFriends request
 	GetRecoveryFriends(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13500,6 +13533,18 @@ func (c *Client) CancelRecoveryWithBody(ctx context.Context, pubkey string, cont
 
 func (c *Client) CancelRecovery(ctx context.Context, pubkey string, body CancelRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelRecoveryRequest(c.Server, pubkey, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListEarlierRecoveryPolicies(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListEarlierRecoveryPoliciesRequest(c.Server, pubkey)
 	if err != nil {
 		return nil, err
 	}
@@ -29750,6 +29795,40 @@ func NewCancelRecoveryRequestWithBody(server string, pubkey string, contentType 
 	return req, nil
 }
 
+// NewListEarlierRecoveryPoliciesRequest generates requests for ListEarlierRecoveryPolicies
+func NewListEarlierRecoveryPoliciesRequest(server string, pubkey string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/%s/recovery/earlier", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetRecoveryFriendsRequest generates requests for GetRecoveryFriends
 func NewGetRecoveryFriendsRequest(server string, pubkey string) (*http.Request, error) {
 	var err error
@@ -35715,6 +35794,9 @@ type ClientWithResponsesInterface interface {
 	CancelRecoveryWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelRecoveryResponse, error)
 
 	CancelRecoveryWithResponse(ctx context.Context, pubkey string, body CancelRecoveryJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelRecoveryResponse, error)
+
+	// ListEarlierRecoveryPoliciesWithResponse request
+	ListEarlierRecoveryPoliciesWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*ListEarlierRecoveryPoliciesResponse, error)
 
 	// GetRecoveryFriendsWithResponse request
 	GetRecoveryFriendsWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetRecoveryFriendsResponse, error)
@@ -43310,6 +43392,28 @@ func (r CancelRecoveryResponse) StatusCode() int {
 	return 0
 }
 
+type ListEarlierRecoveryPoliciesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]RecoveryEarlier
+}
+
+// Status returns HTTPResponse.Status
+func (r ListEarlierRecoveryPoliciesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListEarlierRecoveryPoliciesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetRecoveryFriendsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49905,6 +50009,15 @@ func (c *ClientWithResponses) CancelRecoveryWithResponse(ctx context.Context, pu
 		return nil, err
 	}
 	return ParseCancelRecoveryResponse(rsp)
+}
+
+// ListEarlierRecoveryPoliciesWithResponse request returning *ListEarlierRecoveryPoliciesResponse
+func (c *ClientWithResponses) ListEarlierRecoveryPoliciesWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*ListEarlierRecoveryPoliciesResponse, error) {
+	rsp, err := c.ListEarlierRecoveryPolicies(ctx, pubkey, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListEarlierRecoveryPoliciesResponse(rsp)
 }
 
 // GetRecoveryFriendsWithResponse request returning *GetRecoveryFriendsResponse
@@ -58489,6 +58602,32 @@ func ParseCancelRecoveryResponse(rsp *http.Response) (*CancelRecoveryResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest RecoveryCancelAnswer
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListEarlierRecoveryPoliciesResponse parses an HTTP response from a ListEarlierRecoveryPoliciesWithResponse call
+func ParseListEarlierRecoveryPoliciesResponse(rsp *http.Response) (*ListEarlierRecoveryPoliciesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListEarlierRecoveryPoliciesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []RecoveryEarlier
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

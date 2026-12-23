@@ -10,6 +10,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -197,7 +198,7 @@ func vectorChains(t *testing.T, vec func(string) vector) []*ControlChain {
 func TestConformanceControl(t *testing.T) {
 	vec := loadVectors(t)
 
-	for _, name := range []string{"control_genesis", "control_transfer", "control_recovery"} {
+	for _, name := range []string{"control_genesis", "control_transfer", "control_transfer_fork", "control_recovery"} {
 		t.Run(name, func(t *testing.T) {
 			v := vec(name)
 			r := vectorRecord(t, vec, name)
@@ -398,6 +399,49 @@ func TestConformanceControl(t *testing.T) {
 		}
 		if out, _ := ForkWinner(&base.Records()[1], &other); out != ForkConflict {
 			t.Fatalf("fork winner %v", out)
+		}
+	})
+
+	t.Run("a recovery wins over a transfer with a lower hash", func(t *testing.T) {
+		chains := vectorChains(t, vec)
+		full := chains[2]
+		recovery := full.Head()
+		fork := vectorRecord(t, vec, "control_transfer_fork")
+		if mustHash(&fork) >= full.HeadHash() || vec("control_transfer_fork").s("winner") != "control_recovery" {
+			t.Fatal("the vector no longer shows the rule")
+		}
+		first, _ := ForkWinner(&recovery, &fork)
+		second, _ := ForkWinner(&fork, &recovery)
+		if first != ForkKeepFirst || second != ForkKeepSecond {
+			t.Fatalf("fork winner %v, %v", first, second)
+		}
+		records := append(append([]ControlRecord(nil), chains[1].Records()...), fork)
+		transferred, err := VerifyControlChain(full.IdentityID(), records)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, order := range [][]*ControlChain{{transferred, full}, {full, transferred}} {
+			if got := PreferredChain(order); got != full {
+				t.Fatalf("preferred %s", got.HeadHash())
+			}
+		}
+		longer := ControlPin{IdentityID: full.IdentityID(), Sequence: 3, HeadHash: mustHash(&fork)}
+		if v, err := longer.Check(full, ""); err != nil || v != PinFork {
+			t.Fatalf("pin %v, %v", v, err)
+		}
+	})
+
+	t.Run("a recovery under a policy the chain does not carry", func(t *testing.T) {
+		records := vectorChains(t, vec)[2].Records()
+		bare := records[1]
+		bare.CarriedRecords = []string{}
+		bare.Signature = keyOf(t, vec("controller_pubkey").s("inputs", "seed")).signHex(ControlRecordSigningBytes(&bare))
+		recovery := records[2]
+		recovery.PrevHash = mustHash(&bare)
+		recovery.Signature = keyOf(t, vec("new_key_pubkey").s("inputs", "seed")).signHex(ControlRecordSigningBytes(&recovery))
+		_, err := VerifyControlChain(bare.IdentityID, []ControlRecord{records[0], bare, recovery})
+		if err == nil || !strings.Contains(err.Error(), "does not carry that policy") {
+			t.Fatalf("unanchored policy: %v", err)
 		}
 	})
 }
