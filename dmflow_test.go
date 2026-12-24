@@ -191,7 +191,7 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, 200, map[string]any{})
 	case parts[0] == "identity" && len(parts) == 3 && parts[2] == "device-keys":
-		if len(h.devices[parts[1]]) == 0 {
+		if h.devices[parts[1]] == nil {
 			writeJSON(w, 404, map[string]string{"error": "not_found"})
 			return
 		}
@@ -427,6 +427,52 @@ func TestNothingNamesAHomeHubByItself(t *testing.T) {
 	bare, _ := NewClient(ClientOptions{HubURL: h.url, Seed: make([]byte, 32)})
 	if _, _, err := bare.Devices().PublishHomeHubs(ctx, []string{h.url}); !errors.Is(err, ErrNoIdentityControl) {
 		t.Fatalf("bare key: %v", err)
+	}
+}
+
+// Every read needs the same message key, which is good for one.
+func TestAMessageReadTwiceAtTheSameMomentOpensBothTimes(t *testing.T) {
+	ctx := context.Background()
+	h := newDMHub(t)
+	bobID := programIdentity(t, "b")
+	alice, bob := dmClient(t, h, programIdentity(t, "a")), dmClient(t, h, bobID)
+	conv, err := alice.DMs().CreateConversation(ctx, bobID.IdentityID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := alice.DMs().SendText(ctx, conv.ID, "one"); err != nil {
+		t.Fatal(err)
+	}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			msgs, err := bob.DMs().Messages(ctx, conv.ID, MessagesPage{})
+			if err != nil || len(msgs) != 1 || msgs[0].Err != nil || msgs[0].Content.Content != "one" {
+				t.Errorf("read: %+v %v", msgs, err)
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+func TestAnEmptyDeviceListIsNotKept(t *testing.T) {
+	ctx := context.Background()
+	h := newDMHub(t)
+	alice, bobID := dmClient(t, h, programIdentity(t, "a")), programIdentity(t, "b")
+	h.mu.Lock()
+	h.chains[bobID.IdentityID()] = bobID.ControlChain()
+	h.devices[bobID.IdentityID()] = map[string]*hubDevice{}
+	h.mu.Unlock()
+	for _, want := range []int{0, 1} {
+		l, err := alice.Devices().List(ctx, bobID.IdentityID(), ListOptions{})
+		if err != nil || len(l.Devices) != want {
+			t.Fatalf("want %d devices: %+v %v", want, l, err)
+		}
+		if want == 0 {
+			dmClient(t, h, bobID)
+		}
 	}
 }
 

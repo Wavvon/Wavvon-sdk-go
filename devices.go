@@ -1218,7 +1218,13 @@ func (d *Devices) ingest(ctx context.Context, pubkey string, primary wireList, h
 		return nil, err
 	}
 	d.mu.Lock()
-	d.cache[identityID] = cachedList{at: time.Now(), list: list.clone()}
+	// An empty list is about to change: someone who has just chosen a home hub
+	// publishes the first device there.
+	if len(list.Devices) > 0 {
+		d.cache[identityID] = cachedList{at: time.Now(), list: list.clone()}
+	} else {
+		delete(d.cache, identityID)
+	}
 	d.mu.Unlock()
 	if identityID == d.OwnIdentity() {
 		if err := d.ownHousekeeping(ctx, list); err != nil {

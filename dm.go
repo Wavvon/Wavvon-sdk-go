@@ -678,22 +678,21 @@ func (d *Dms) openRow(ctx context.Context, conv string, row dmRow, encrypted boo
 		}
 		return *hit, nil
 	}
-	plain, err := d.decrypt(ctx, conv, row)
-	if err != nil {
-		return plain, err
-	}
+	return d.decrypt(ctx, conv, row)
+}
+
+func (d *Dms) keepRead(id string, plain DMPlaintext) {
 	d.cacheMu.Lock()
-	if _, ok := d.plain[row.ID]; !ok {
-		d.plain[row.ID] = plain
-		d.order = append(d.order, row.ID)
+	if _, ok := d.plain[id]; !ok {
+		d.plain[id] = plain
+		d.order = append(d.order, id)
 		if len(d.order) > plainCache {
 			delete(d.plain, d.order[0])
 			d.order = d.order[1:]
 		}
 	}
 	d.cacheMu.Unlock()
-	keepReceived(d.store(), row.ID, plain)
-	return plain, nil
+	keepReceived(d.store(), id, plain)
 }
 
 // verifyEnvelope checks that sender (the member the hub names) signed the
@@ -774,22 +773,34 @@ func (d *Dms) decrypt(ctx context.Context, conv string, row dmRow) (DMPlaintext,
 	if slot == nil {
 		return DMPlaintext{}, dmErr(ErrDMNotForThisDevice, "")
 	}
-	d.mu.Lock()
-	k, err := d.openSlot(conv, own.DeviceID, env.SenderDeviceID, senderDH, slot)
-	d.mu.Unlock()
-	if err != nil {
-		return DMPlaintext{}, err
-	}
 	nonce, err1 := hex.DecodeString(env.BodyNonceHex)
 	ct, err2 := hex.DecodeString(env.BodyCtHex)
 	if err1 != nil || err2 != nil {
 		return DMPlaintext{}, dmErr(ErrDMMalformed, "body is not hex")
 	}
+	// A ratchet message key is spent by its first read, so the plaintext is
+	// kept before the lock goes: a second read at the same moment finds it.
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if read, err := d.cached(row.ID); err != nil {
+		return DMPlaintext{}, err
+	} else if read != nil {
+		return *read, nil
+	}
+	k, err := d.openSlot(conv, own.DeviceID, env.SenderDeviceID, senderDH, slot)
+	if err != nil {
+		return DMPlaintext{}, err
+	}
 	b, err := dmV3BodyOpen(k, nonce, conv, env.MessageID, ct)
 	if err != nil {
 		return DMPlaintext{}, dmErr(ErrDMDecryptionFailed, "")
 	}
-	return parsePlaintext(b)
+	plain, err := parsePlaintext(b)
+	if err != nil {
+		return plain, err
+	}
+	d.keepRead(row.ID, plain)
+	return plain, nil
 }
 
 // identityOf is the identity a member of a conversation signs for: this

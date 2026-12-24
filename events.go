@@ -75,11 +75,20 @@ type TypingEvent struct {
 
 // DMEvent is a direct message notification.
 type DMEvent struct {
-	ConversationID string  `json:"conversation_id"`
-	Sender         string  `json:"sender"`
-	SenderName     *string `json:"sender_name"`
-	Content        string  `json:"content"`
-	Timestamp      int64   `json:"timestamp"`
+	ConversationID string `json:"conversation_id"`
+	// MessageID is empty from a hub before 0.13.
+	MessageID  string  `json:"message_id"`
+	Sender     string  `json:"sender"`
+	SenderName *string `json:"sender_name"`
+	Content    string  `json:"content"`
+	Timestamp  int64   `json:"timestamp"`
+}
+
+// DMDeliveryFailed says no home hub of the recipient took a DM of yours, after
+// about 35 minutes of tries.
+type DMDeliveryFailed struct {
+	ConversationID string `json:"conversation_id"`
+	MessageID      string `json:"message_id"`
 }
 
 // DMMemberChanged says a direct conversation was created; both members get it.
@@ -211,6 +220,7 @@ func (e *MessageRefEvent) EventType() string         { return e.Type }
 func (*ReactionsUpdated) EventType() string          { return "reactions_updated" }
 func (*TypingEvent) EventType() string               { return "typing" }
 func (*DMEvent) EventType() string                   { return "dm" }
+func (*DMDeliveryFailed) EventType() string          { return "dm_delivery_failed" }
 func (*DMMemberChanged) EventType() string           { return "dm_member_changed" }
 func (*DMDevicesChanged) EventType() string          { return "dm_devices_changed" }
 func (*IdentityControlChanged) EventType() string    { return "identity_control_changed" }
@@ -237,6 +247,7 @@ var frameTypes = map[string]func() Event{
 	"reactions_updated":           func() Event { return new(ReactionsUpdated) },
 	"typing":                      func() Event { return new(TypingEvent) },
 	"dm":                          func() Event { return new(DMEvent) },
+	"dm_delivery_failed":          func() Event { return new(DMDeliveryFailed) },
 	"dm_member_changed":           func() Event { return new(DMMemberChanged) },
 	"dm_devices_changed":          func() Event { return new(DMDevicesChanged) },
 	"identity_control_changed":    func() Event { return new(IdentityControlChanged) },
