@@ -251,3 +251,14 @@ func TestStopsForGoodWhenTheHubRefusesAFreshLogin(t *testing.T) {
 	default:
 	}
 }
+
+func TestADMNamesItsMessage(t *testing.T) {
+	dm, ok := ParseFrame([]byte(`{"type":"dm","conversation_id":"c","message_id":"m","sender":"s","sender_name":null,"content":"hi","timestamp":4}`)).(*DMEvent)
+	if !ok || dm.MessageID != "m" {
+		t.Fatalf("dm: %+v", dm)
+	}
+	failed, ok := ParseFrame([]byte(`{"type":"dm_delivery_failed","conversation_id":"c","message_id":"m"}`)).(*DMDeliveryFailed)
+	if !ok || failed.ConversationID != "c" || failed.MessageID != "m" {
+		t.Fatalf("dm_delivery_failed: %+v", failed)
+	}
+}
