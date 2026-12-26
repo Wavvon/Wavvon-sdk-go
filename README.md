@@ -163,6 +163,7 @@ devices.Start(ctx)                  // publish, report use now and every 24 hour
 dms := client.DMs()
 conv, _ := dms.CreateConversation(ctx, peerIdentityID)
 dms.SendText(ctx, conv.ID, "hello") // to every device of both sides
+// SendWithID takes a UUID you keep: sending again after a lost answer stores nothing twice.
 msgs, _ := dms.Poll(ctx, conv.ID)   // after a *DMEvent; msg.Err is per message
 devices.HandleEvent(ctx, ev)        // every socket event: dm_devices_changed, identity_control_changed
 ```
