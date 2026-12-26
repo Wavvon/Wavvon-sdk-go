@@ -19,7 +19,8 @@ import (
 // policies and detachment, conversations and messages with the 409
 // devices_changed check. Each bearer token is the caller's signing key.
 type dmHub struct {
-	taken   int // how many sends to answer id_taken
+	taken   int  // how many sends to answer id_taken
+	lose    bool // sends are stored and their answer is lost
 	mu      sync.Mutex
 	url     string
 	canon   map[string]string // signing key -> identity id
@@ -103,6 +104,10 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.taken--
 		http.Error(w, "id_taken", http.StatusConflict)
 		return
+	}
+	if h.lose && r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/messages") {
+		defer http.Error(w, "", http.StatusBadGateway)
+		w = httptest.NewRecorder()
 	}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	me := h.canon[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
@@ -488,6 +493,44 @@ func TestTheCallersMessageIDIsKeptAndItsRefusalReachesTheCaller(t *testing.T) {
 	refuse(1)
 	if sent, err = alice.DMs().SendText(ctx, conv.ID, "hello"); err != nil || sent.ID == mine {
 		t.Fatalf("sent %+v %v", sent, err)
+	}
+}
+
+func TestAMessageWhoseAnswerWasLostIsStillReadable(t *testing.T) {
+	ctx := context.Background()
+	h := newDMHub(t)
+	aliceID, bobID := programIdentity(t, "a"), programIdentity(t, "b")
+	alice, bob := dmClient(t, h, aliceID), dmClient(t, h, bobID)
+	conv, err := alice.DMs().CreateConversation(ctx, bobID.IdentityID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.mu.Lock()
+	h.lose = true
+	h.mu.Unlock()
+	if _, err := alice.DMs().SendText(ctx, conv.ID, "did it go?"); err == nil {
+		t.Fatal("the answer was not lost")
+	}
+	h.mu.Lock()
+	h.lose = false
+	h.mu.Unlock()
+	theirs, err := bob.DMs().SendText(ctx, conv.ID, "from bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An id that belongs to somebody else's message does not show ours there.
+	h.mu.Lock()
+	h.taken = 1
+	h.mu.Unlock()
+	if _, err := alice.DMs().SendWithID(ctx, conv.ID, theirs.ID, DMPlaintext{Content: "mine"}); err == nil {
+		t.Fatal("somebody else's id was taken")
+	}
+	got, err := alice.DMs().Messages(ctx, conv.ID, MessagesPage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Content.Content != "did it go?" || got[1].Content.Content != "from bob" {
+		t.Fatalf("got %+v", got)
 	}
 }
 
