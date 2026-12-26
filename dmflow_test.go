@@ -19,6 +19,7 @@ import (
 // policies and detachment, conversations and messages with the 409
 // devices_changed check. Each bearer token is the caller's signing key.
 type dmHub struct {
+	taken   int // how many sends to answer id_taken
 	mu      sync.Mutex
 	url     string
 	canon   map[string]string // signing key -> identity id
@@ -98,6 +99,11 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.log = append(h.log, r.Method+" "+r.URL.Path)
 	var body json.RawMessage
 	_ = json.NewDecoder(r.Body).Decode(&body)
+	if h.taken > 0 && r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/messages") {
+		h.taken--
+		http.Error(w, "id_taken", http.StatusConflict)
+		return
+	}
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
 	me := h.canon[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
 	switch {
@@ -455,6 +461,34 @@ func TestAMessageReadTwiceAtTheSameMomentOpensBothTimes(t *testing.T) {
 		}()
 	}
 	wg.Wait()
+}
+
+func TestTheCallersMessageIDIsKeptAndItsRefusalReachesTheCaller(t *testing.T) {
+	ctx := context.Background()
+	h := newDMHub(t)
+	bobID := programIdentity(t, "b")
+	alice := dmClient(t, h, programIdentity(t, "a"))
+	conv, err := alice.DMs().CreateConversation(ctx, bobID.IdentityID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = dmClient(t, h, bobID)
+	const mine = "0b9f3f0e-6d5c-4f0e-9a53-0d2f2f6f4a11"
+	refuse := func(n int) { h.mu.Lock(); h.taken = n; h.mu.Unlock() }
+	sent, err := alice.DMs().SendWithID(ctx, conv.ID, mine, DMPlaintext{Content: "hi"})
+	if err != nil || sent.ID != mine {
+		t.Fatalf("sent %+v %v", sent, err)
+	}
+	refuse(1)
+	var he *HubError
+	if _, err = alice.DMs().SendWithID(ctx, conv.ID, mine, DMPlaintext{Content: "hi"}); !errors.As(err, &he) || he.Status != http.StatusConflict {
+		t.Fatalf("the caller's refused id: %v", err)
+	}
+	// Made here: another one is made and the message goes.
+	refuse(1)
+	if sent, err = alice.DMs().SendText(ctx, conv.ID, "hello"); err != nil || sent.ID == mine {
+		t.Fatalf("sent %+v %v", sent, err)
+	}
 }
 
 func TestAnEmptyDeviceListIsNotKept(t *testing.T) {

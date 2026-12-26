@@ -291,12 +291,29 @@ func newUUID() (string, error) {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:]), nil
 }
 
+func idOrNew(id string) (string, error) {
+	if id != "" {
+		return id, nil
+	}
+	return newUUID()
+}
+
 // Send seals the message once and wraps its key for every live device of the
 // peer and of this program's other devices, then sends. A devices_changed
 // answer refreshes the lists and seals again. It fails with
 // *RecipientHasNoDevicesError, *IdentityConflictError or a hub error (a
 // transient lookup failure included) rather than ever sending in the clear.
 func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent, error) {
+	return d.send(ctx, conv, "", message)
+}
+
+// SendWithID is Send under a message id the caller makes, a UUID. After a send
+// whose answer was lost, the same id again stores nothing twice.
+func (d *Dms) SendWithID(ctx context.Context, conv, id string, message DMPlaintext) (*Sent, error) {
+	return d.send(ctx, conv, id, message)
+}
+
+func (d *Dms) send(ctx context.Context, conv, id string, message DMPlaintext) (*Sent, error) {
 	if err := d.c.RequireCapability(ctx, "dms.devices"); err != nil {
 		return nil, err
 	}
@@ -328,7 +345,7 @@ func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent
 		return nil, err
 	}
 	ownIdentity := d.devices.OwnIdentity()
-	messageID, err := newUUID()
+	messageID, err := idOrNew(id)
 	if err != nil {
 		return nil, err
 	}
@@ -363,7 +380,11 @@ func (d *Dms) Send(ctx context.Context, conv string, message DMPlaintext) (*Sent
 		err = d.c.jsonCall(ctx, http.MethodPost, "/conversations/"+url.PathEscape(conv)+"/messages", nil, body, &v)
 		var he *HubError
 		if errors.As(err, &he) && he.Status == http.StatusConflict {
-			if strings.Contains(he.Body, "message_id_taken") {
+			// message_id_taken on an older hub.
+			if strings.Contains(he.Body, "id_taken") {
+				if id != "" {
+					return nil, err
+				}
 				if messageID, err = newUUID(); err != nil {
 					return nil, err
 				}
@@ -478,6 +499,12 @@ func (d *Dms) seal(conv, me, messageID, peer string, mine, theirs *DeviceList, p
 // is the program's decision; Send never does. A controlled identity signs
 // with its device subkey and sends its cert beside the signature.
 func (d *Dms) SendPlaintext(ctx context.Context, conv, content string) (*Sent, error) {
+	return d.SendPlaintextWithID(ctx, conv, "", content)
+}
+
+// SendPlaintextWithID is SendPlaintext under a message id the caller makes, as
+// in SendWithID.
+func (d *Dms) SendPlaintextWithID(ctx context.Context, conv, id, content string) (*Sent, error) {
 	c, err := d.Conversation(ctx, conv)
 	if err != nil {
 		return nil, err
@@ -491,7 +518,7 @@ func (d *Dms) SendPlaintext(ctx context.Context, conv, content string) (*Sent, e
 			return nil, err
 		}
 	}
-	messageID, err := newUUID()
+	messageID, err := idOrNew(id)
 	if err != nil {
 		return nil, err
 	}
