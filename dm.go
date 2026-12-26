@@ -377,11 +377,18 @@ func (d *Dms) send(ctx context.Context, conv, id string, message DMPlaintext) (*
 			return nil, err
 		}
 		body := map[string]any{"encrypted_envelope": env, "left_out_devices": leftOut(own.DeviceID, mine, theirs)}
+		// Kept before the hub is asked: the answer may be what gets lost.
+		isNew := !hasSent(d.store(), messageID)
+		stashed := keepSent(d.store(), messageID, message)
 		err = d.c.jsonCall(ctx, http.MethodPost, "/conversations/"+url.PathEscape(conv)+"/messages", nil, body, &v)
 		var he *HubError
 		if errors.As(err, &he) && he.Status == http.StatusConflict {
 			// message_id_taken on an older hub.
 			if strings.Contains(he.Body, "id_taken") {
+				// The id is another message's: ours must not be read in its place.
+				if isNew {
+					forgetSent(d.store(), messageID)
+				}
 				if id != "" {
 					return nil, err
 				}
@@ -406,7 +413,7 @@ func (d *Dms) send(ctx context.Context, conv, id string, message DMPlaintext) (*
 		if err != nil {
 			return nil, err
 		}
-		return &Sent{ID: v.ID, CreatedAt: v.CreatedAt, Stashed: keepSent(d.store(), v.ID, message), Devices: len(env.Slots)}, nil
+		return &Sent{ID: v.ID, CreatedAt: v.CreatedAt, Stashed: stashed, Devices: len(env.Slots)}, nil
 	}
 	return nil, dmErr(ErrDMDevicesChanged, "")
 }

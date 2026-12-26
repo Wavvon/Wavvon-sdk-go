@@ -20,6 +20,17 @@ func keepSent(s StateStore, id string, p DMPlaintext) bool {
 	return putJSON(s, keptSentPrefix+id, p) == nil
 }
 
+// hasSent reports whether what this device sent as message id is kept; a
+// store that cannot say counts as yes.
+func hasSent(s StateStore, id string) bool {
+	p, err := getJSON[DMPlaintext](s, keptSentPrefix+id)
+	return err != nil || p != nil
+}
+
+func forgetSent(s StateStore, id string) {
+	_ = s.Delete(keptSentPrefix + id)
+}
+
 // keepReceived stores a message this device decrypted. A failure is ignored:
 // the message was read, and only a later re-read would miss it.
 func keepReceived(s StateStore, id string, p DMPlaintext) {
