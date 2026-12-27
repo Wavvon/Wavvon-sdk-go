@@ -289,6 +289,20 @@ func (c *Client) Info(ctx context.Context, refresh bool) (*rest.HubInfo, error) 
 	return info, nil
 }
 
+// hubNow is the hub's clock, unix seconds, read now: the hub refuses a signed
+// time far from its own, and this machine's clock may be off. A hub too old to
+// say it leaves only this machine's clock.
+func (c *Client) hubNow(ctx context.Context) (uint64, error) {
+	info, err := c.Info(ctx, true)
+	if err != nil {
+		return 0, err
+	}
+	if info.Now == nil || *info.Now < 0 {
+		return unixNow(), nil
+	}
+	return uint64(*info.Now), nil
+}
+
 // HasCapability reports whether the hub advertises name. Capabilities, never
 // versions.
 func (c *Client) HasCapability(ctx context.Context, name string) (bool, error) {

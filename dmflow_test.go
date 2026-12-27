@@ -113,7 +113,7 @@ func (h *dmHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	me := h.canon[strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")]
 	switch {
 	case r.URL.Path == "/info":
-		writeJSON(w, 200, map[string]any{"public_key": "aa", "capabilities": []string{"identity.control", "dms.devices", "voice.devicekeys", "dms.plaintext.v2", "dms.plaintext.signercert"}})
+		writeJSON(w, 200, map[string]any{"public_key": "aa", "capabilities": []string{"identity.control", "dms.devices", "voice.devicekeys", "dms.plaintext.v2", "dms.plaintext.signercert"}, "now": 5000})
 	case r.URL.Path == "/auth/challenge":
 		writeJSON(w, 200, map[string]string{"challenge": strings.Repeat("00", 32), "scheme": "tagged-v2"})
 	case r.URL.Path == "/auth/verify":
@@ -352,6 +352,13 @@ func dmClient(t *testing.T, h *dmHub, id *Identity) *Client {
 	}
 	t.Cleanup(c.Devices().Stop)
 	return c
+}
+
+func TestAPlaintextDMCarriesTheHubsTime(t *testing.T) {
+	c := dmClient(t, newDMHub(t), programIdentity(t, "bot"))
+	if now, err := c.hubNow(context.Background()); err != nil || now != 5000 {
+		t.Fatalf("hubNow = %d, %v", now, err)
+	}
 }
 
 func readAll(t *testing.T, c *Client, conv string) map[string]DMMessage {

@@ -12,7 +12,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 )
 
 // End-to-end encrypted DMs for a program (sdk-dm.md, multi-device-dms.md):
@@ -529,7 +528,10 @@ func (d *Dms) SendPlaintextWithID(ctx context.Context, conv, id, content string)
 	if err != nil {
 		return nil, err
 	}
-	createdAt := uint64(time.Now().Unix())
+	createdAt, err := d.c.hubNow(ctx)
+	if err != nil {
+		return nil, err
+	}
 	signing := FederatedPlaintextDMV2SigningBytes(conv, c.ConvType, content, messageID, createdAt, c.Members)
 	body := map[string]any{
 		"content":             content,
