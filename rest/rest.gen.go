@@ -1827,7 +1827,13 @@ type HubInfo struct {
 	} `json:"message_disclosures,omitempty"`
 	MinSecurityLevel int    `json:"min_security_level"`
 	Name             string `json:"name"`
-	Nsfw             bool   `json:"nsfw"`
+
+	// Now This hub's clock, unix seconds. Sign with it, never with the device's own clock, wherever
+	// the hub compares the signed time with its own: a recovery request's `opened_at`, a signed
+	// plaintext DM's `created_at`, a pairing offer's `issued_at` and `expires_at`. Absent on
+	// hubs up to v0.12.0.
+	Now  *int64 `json:"now,omitempty"`
+	Nsfw bool   `json:"nsfw"`
 
 	// PublicKey The hub's Ed25519 identity, hex. This is the hub's ID.
 	PublicKey string `json:"public_key"`
@@ -2196,7 +2202,10 @@ type Message struct {
 
 	// Masquerade Omitted unless set. A name and avatar to show instead of the sender's own (a bridge relaying someone from another network, or a webhook's `username`). `sender` and `sender_name` stay the real author, and clients show both.
 	Masquerade *Masquerade `json:"masquerade,omitempty"`
-	Reactions  []Reaction  `json:"reactions"`
+
+	// PollId Omitted unless set. The poll this message is the card of.
+	PollId    *string    `json:"poll_id,omitempty"`
+	Reactions []Reaction `json:"reactions"`
 
 	// ReplyCount Number of direct replies; non-zero only on thread roots.
 	ReplyCount int64            `json:"reply_count"`
@@ -2327,7 +2336,7 @@ type PairingStatus struct {
 	// HistorySha256 Lowercase hex SHA-256 of the uploaded bundle ciphertext.
 	HistorySha256 *string `json:"history_sha256"`
 
-	// State Known values: `pending`, `claimed`, `complete`, `expired`. A newer hub may add a value: read an unknown one as not complete.
+	// State Known values: `pending`, `claimed`, `complete`, `refused`, `expired`. A newer hub may add a value: read an unknown one as not complete.
 	State             string  `json:"state"`
 	SubkeyPubkey      *string `json:"subkey_pubkey,omitempty"`
 	WrappedBlobKeyHex *string `json:"wrapped_blob_key_hex,omitempty"`
@@ -2685,9 +2694,11 @@ type RecoveryFactor struct {
 	PublicData *[]string `json:"public_data,omitempty"`
 }
 
-// RecoveryFriendRow defines model for RecoveryFriendRow.
+// RecoveryFriendRow `acceptance` is what the PUT asks for, so a device with no other copy can write the table back; absent on hubs before 0.13.
 type RecoveryFriendRow struct {
-	AcceptedAt int64 `json:"accepted_at"`
+	// Acceptance A friend's consent to be a recovery guardian, signed by one of their devices (wire-format.md, `wavvon/guardian-acceptance/v1`), with the cert and chain a peer checks.
+	Acceptance *GuardianAcceptance `json:"acceptance,omitempty"`
+	AcceptedAt int64               `json:"accepted_at"`
 
 	// Commitment SHA-256(salt || friend_id), what the policy carries.
 	Commitment string   `json:"commitment"`
@@ -4047,8 +4058,11 @@ type ListAllianceChannelEventsParams struct {
 
 // CreateAllianceChannelEventJSONBody defines parameters for CreateAllianceChannelEvent.
 type CreateAllianceChannelEventJSONBody struct {
-	Description     *string              `json:"description"`
-	EndsAt          *int64               `json:"ends_at"`
+	Description *string `json:"description"`
+	EndsAt      *int64  `json:"ends_at"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id              *openapi_types.UUID  `json:"id,omitempty"`
 	Location        *string              `json:"location"`
 	ReminderMinutes *int64               `json:"reminder_minutes"`
 	Slots           *[]CreateSlotRequest `json:"slots,omitempty"`
@@ -4079,7 +4093,10 @@ type CreateAllianceChannelMessageJSONBody struct {
 	AttachmentIds *[]string       `json:"attachment_ids,omitempty"`
 	Content       string          `json:"content"`
 	Game          *GameLaunchCard `json:"game,omitempty"`
-	ReplyTo       *string         `json:"reply_to,omitempty"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id      *openapi_types.UUID `json:"id,omitempty"`
+	ReplyTo *string             `json:"reply_to,omitempty"`
 
 	// StickerId A sticker the owning hub holds, from `POST /alliances/{alliance_id}/channels/{channel_id}/stickers` (`alliance.stickers`).
 	StickerId *string `json:"sticker_id,omitempty"`
@@ -4093,10 +4110,13 @@ type ListAllianceChannelPollsParams struct {
 
 // CreateAllianceChannelPollJSONBody defines parameters for CreateAllianceChannelPoll.
 type CreateAllianceChannelPollJSONBody struct {
-	EndsAt     *int64       `json:"ends_at"`
-	MaxChoices *int64       `json:"max_choices,omitempty"`
-	Options    []PollOption `json:"options"`
-	Question   string       `json:"question"`
+	EndsAt *int64 `json:"ends_at"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id         *openapi_types.UUID `json:"id,omitempty"`
+	MaxChoices *int64              `json:"max_choices,omitempty"`
+	Options    []PollOption        `json:"options"`
+	Question   string              `json:"question"`
 }
 
 // VoteAllianceChannelPollJSONBody defines parameters for VoteAllianceChannelPoll.
@@ -4121,9 +4141,12 @@ type CreateAllianceChannelPostJSONBody struct {
 		Size int64  `json:"size"`
 		Url  string `json:"url"`
 	} `json:"attachments,omitempty"`
-	Body   string    `json:"body"`
-	TagIds *[]string `json:"tag_ids,omitempty"`
-	Title  string    `json:"title"`
+	Body string `json:"body"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id     *openapi_types.UUID `json:"id,omitempty"`
+	TagIds *[]string           `json:"tag_ids,omitempty"`
+	Title  string              `json:"title"`
 }
 
 // GetAllianceChannelPostParams defines parameters for GetAllianceChannelPost.
@@ -4147,6 +4170,9 @@ type CreateAllianceChannelPostReplyJSONBody struct {
 		Url  string `json:"url"`
 	} `json:"attachments,omitempty"`
 	Body string `json:"body"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id *openapi_types.UUID `json:"id,omitempty"`
 
 	// ReplyToId For threaded replies
 	ReplyToId *string `json:"reply_to_id,omitempty"`
@@ -4383,6 +4409,9 @@ type CreateChannelMessageJSONBody struct {
 	Content       string          `json:"content"`
 	Game          *GameLaunchCard `json:"game,omitempty"`
 
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id *openapi_types.UUID `json:"id,omitempty"`
+
 	// ReplyTo Message ID being replied to
 	ReplyTo *string `json:"reply_to,omitempty"`
 
@@ -4427,10 +4456,13 @@ type ListChannelPollsParams struct {
 
 // CreateChannelPollJSONBody defines parameters for CreateChannelPoll.
 type CreateChannelPollJSONBody struct {
-	EndsAt     *int64       `json:"ends_at"`
-	MaxChoices *int64       `json:"max_choices,omitempty"`
-	Options    []PollOption `json:"options"`
-	Question   string       `json:"question"`
+	EndsAt *int64 `json:"ends_at"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id         *openapi_types.UUID `json:"id,omitempty"`
+	MaxChoices *int64              `json:"max_choices,omitempty"`
+	Options    []PollOption        `json:"options"`
+	Question   string              `json:"question"`
 }
 
 // ListChannelPostsParams defines parameters for ListChannelPosts.
@@ -4448,8 +4480,11 @@ type CreateChannelPostJSONBody struct {
 	// AttachmentIds Uploads to this channel (see POST /channels/{channel_id}/messages). Outside URLs are no longer accepted; the retired `attachments` field answers 400.
 	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
 	Body          string    `json:"body"`
-	TagIds        *[]string `json:"tag_ids,omitempty"`
-	Title         string    `json:"title"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id     *openapi_types.UUID `json:"id,omitempty"`
+	TagIds *[]string           `json:"tag_ids,omitempty"`
+	Title  string              `json:"title"`
 }
 
 // SearchChannelPostsParams defines parameters for SearchChannelPosts.
@@ -4488,6 +4523,9 @@ type CreateChannelPostReplyJSONBody struct {
 	// AttachmentIds Uploads to this channel; see POST /channels/{channel_id}/posts.
 	AttachmentIds *[]string `json:"attachment_ids,omitempty"`
 	Body          string    `json:"body"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id *openapi_types.UUID `json:"id,omitempty"`
 
 	// ReplyToId Optional parent reply within the same post
 	ReplyToId *string `json:"reply_to_id,omitempty"`
@@ -4588,7 +4626,7 @@ type CreateConversationMessageJSONBody struct {
 	// LeftOutDevices With an encrypted_envelope: the device_ids the sender deliberately leaves out of the slots, outside the signed envelope. A device the sender blocked (a known device_id whose key changed, multi-device-dms.md §7) goes here, and the hub accepts the send without a slot for it. Each id must be a live device of a conversation member, as far as this hub knows the lists, must not also have a slot, and may appear once. Ignored without an encrypted_envelope.
 	LeftOutDevices *[]string `json:"left_out_devices,omitempty"`
 
-	// MessageId With a v2 plaintext_signature: the id the client chose and signed. The hub adopts it. Required alongside a signature on a dms.plaintext.v2 hub.
+	// MessageId The id the client chose for a plaintext DM, covered by a v2 plaintext_signature and required alongside one. The hub adopts it, as it adopts the `message_id` of an encrypted_envelope: the same message sent again answers with what is stored, and an id used by someone else or in another conversation is 409 `id_taken`.
 	MessageId *openapi_types.UUID `json:"message_id,omitempty"`
 
 	// PlaintextSignature Hex Ed25519 signature over the federated plaintext DM bytes (wire-format.md, v2 on a hub advertising dms.plaintext.v2). A recipient on another hub refuses an unsigned plaintext DM.
@@ -4610,10 +4648,13 @@ type ListEventsParams struct {
 
 // CreateEventJSONBody defines parameters for CreateEvent.
 type CreateEventJSONBody struct {
-	ChannelId           string               `json:"channel_id"`
-	Description         *string              `json:"description"`
-	EndsAt              *int64               `json:"ends_at"`
-	HubWide             *bool                `json:"hub_wide,omitempty"`
+	ChannelId   string  `json:"channel_id"`
+	Description *string `json:"description"`
+	EndsAt      *int64  `json:"ends_at"`
+	HubWide     *bool   `json:"hub_wide,omitempty"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id                  *openapi_types.UUID  `json:"id,omitempty"`
 	Location            *string              `json:"location"`
 	PropagateToChildren *bool                `json:"propagate_to_children,omitempty"`
 	ReminderMinutes     *int64               `json:"reminder_minutes"`
@@ -4751,9 +4792,12 @@ type CreateFederationEventJSONBody struct {
 	CreatorLabel *string `json:"creator_label,omitempty"`
 
 	// CreatorPubkey The remote user the calling hub asserts
-	CreatorPubkey   string               `json:"creator_pubkey"`
-	Description     *string              `json:"description"`
-	EndsAt          *int64               `json:"ends_at"`
+	CreatorPubkey string  `json:"creator_pubkey"`
+	Description   *string `json:"description"`
+	EndsAt        *int64  `json:"ends_at"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id              *openapi_types.UUID  `json:"id,omitempty"`
 	Location        *string              `json:"location"`
 	ReminderMinutes *int64               `json:"reminder_minutes"`
 	Slots           *[]CreateSlotRequest `json:"slots,omitempty"`
@@ -4778,7 +4822,10 @@ type CreateFederationForumChannelPostJSONBody struct {
 	// AuthorPubkey The remote user the calling hub asserts
 	AuthorPubkey string `json:"author_pubkey"`
 	Body         string `json:"body"`
-	Title        string `json:"title"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id    *openapi_types.UUID `json:"id,omitempty"`
+	Title string              `json:"title"`
 }
 
 // DeleteFederationForumChannelPostJSONBody defines parameters for DeleteFederationForumChannelPost.
@@ -4801,6 +4848,9 @@ type DeleteFederationForumChannelPostReactionJSONBody struct {
 type CreateFederationForumChannelPostReplyJSONBody struct {
 	AuthorPubkey string `json:"author_pubkey"`
 	Body         string `json:"body"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id *openapi_types.UUID `json:"id,omitempty"`
 
 	// ReplyToId For threaded replies
 	ReplyToId *string `json:"reply_to_id,omitempty"`
@@ -4845,11 +4895,14 @@ type CreateFederationPollJSONBody struct {
 	CreatorLabel *string `json:"creator_label,omitempty"`
 
 	// CreatorPubkey The remote user the calling hub asserts
-	CreatorPubkey string       `json:"creator_pubkey"`
-	EndsAt        *int64       `json:"ends_at"`
-	MaxChoices    *int64       `json:"max_choices,omitempty"`
-	Options       []PollOption `json:"options"`
-	Question      string       `json:"question"`
+	CreatorPubkey string `json:"creator_pubkey"`
+	EndsAt        *int64 `json:"ends_at"`
+
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id         *openapi_types.UUID `json:"id,omitempty"`
+	MaxChoices *int64              `json:"max_choices,omitempty"`
+	Options    []PollOption        `json:"options"`
+	Question   string              `json:"question"`
 }
 
 // VoteFederationPollJSONBody defines parameters for VoteFederationPoll.
@@ -5018,6 +5071,11 @@ type CreateIdentityPairingOfferJSONBody struct {
 	IssuedAt     int64    `json:"issued_at"`
 	PairingToken string   `json:"pairing_token"`
 	Signature    string   `json:"signature"`
+}
+
+// RefuseIdentityPairingJSONBody defines parameters for RefuseIdentityPairing.
+type RefuseIdentityPairingJSONBody struct {
+	PairingToken string `json:"pairing_token"`
 }
 
 // LookupRecoveryPolicyParams defines parameters for LookupRecoveryPolicy.
@@ -5524,6 +5582,9 @@ type ExecuteWebhookJSONBody struct {
 	Content   string                  `json:"content"`
 	Embeds    *map[string]interface{} `json:"embeds,omitempty"`
 
+	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
+	Id *openapi_types.UUID `json:"id,omitempty"`
+
 	// Username Shown instead of the webhook's display name on this message (stored as its `masquerade`)
 	Username *string `json:"username,omitempty"`
 }
@@ -5926,6 +5987,9 @@ type CompleteIdentityPairingJSONRequestBody CompleteIdentityPairingJSONBody
 
 // CreateIdentityPairingOfferJSONRequestBody defines body for CreateIdentityPairingOffer for application/json ContentType.
 type CreateIdentityPairingOfferJSONRequestBody CreateIdentityPairingOfferJSONBody
+
+// RefuseIdentityPairingJSONRequestBody defines body for RefuseIdentityPairing for application/json ContentType.
+type RefuseIdentityPairingJSONRequestBody RefuseIdentityPairingJSONBody
 
 // CreateIdentityControlJSONRequestBody defines body for CreateIdentityControl for application/json ContentType.
 type CreateIdentityControlJSONRequestBody = CreateIdentityControlJSONBody
@@ -7433,6 +7497,11 @@ type ClientInterface interface {
 	CreateIdentityPairingOfferWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateIdentityPairingOffer(ctx context.Context, body CreateIdentityPairingOfferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RefuseIdentityPairingWithBody request with any body
+	RefuseIdentityPairingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	RefuseIdentityPairing(ctx context.Context, body RefuseIdentityPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetIdentityPairingStatus request
 	GetIdentityPairingStatus(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -13161,6 +13230,30 @@ func (c *Client) CreateIdentityPairingOfferWithBody(ctx context.Context, content
 
 func (c *Client) CreateIdentityPairingOffer(ctx context.Context, body CreateIdentityPairingOfferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateIdentityPairingOfferRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RefuseIdentityPairingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefuseIdentityPairingRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RefuseIdentityPairing(ctx context.Context, body RefuseIdentityPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRefuseIdentityPairingRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -28897,6 +28990,46 @@ func NewCreateIdentityPairingOfferRequestWithBody(server string, contentType str
 	return req, nil
 }
 
+// NewRefuseIdentityPairingRequest calls the generic RefuseIdentityPairing builder with application/json body
+func NewRefuseIdentityPairingRequest(server string, body RefuseIdentityPairingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRefuseIdentityPairingRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRefuseIdentityPairingRequestWithBody generates requests for RefuseIdentityPairing with any type of body
+func NewRefuseIdentityPairingRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/pairing/refuse")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetIdentityPairingStatusRequest generates requests for GetIdentityPairingStatus
 func NewGetIdentityPairingStatusRequest(server string, token string) (*http.Request, error) {
 	var err error
@@ -35711,6 +35844,11 @@ type ClientWithResponsesInterface interface {
 	CreateIdentityPairingOfferWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIdentityPairingOfferResponse, error)
 
 	CreateIdentityPairingOfferWithResponse(ctx context.Context, body CreateIdentityPairingOfferJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIdentityPairingOfferResponse, error)
+
+	// RefuseIdentityPairingWithBodyWithResponse request with any body
+	RefuseIdentityPairingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RefuseIdentityPairingResponse, error)
+
+	RefuseIdentityPairingWithResponse(ctx context.Context, body RefuseIdentityPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*RefuseIdentityPairingResponse, error)
 
 	// GetIdentityPairingStatusWithResponse request
 	GetIdentityPairingStatusWithResponse(ctx context.Context, token string, reqEditors ...RequestEditorFn) (*GetIdentityPairingStatusResponse, error)
@@ -42939,6 +43077,27 @@ func (r CreateIdentityPairingOfferResponse) StatusCode() int {
 	return 0
 }
 
+type RefuseIdentityPairingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r RefuseIdentityPairingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RefuseIdentityPairingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetIdentityPairingStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49740,6 +49899,23 @@ func (c *ClientWithResponses) CreateIdentityPairingOfferWithResponse(ctx context
 		return nil, err
 	}
 	return ParseCreateIdentityPairingOfferResponse(rsp)
+}
+
+// RefuseIdentityPairingWithBodyWithResponse request with arbitrary body returning *RefuseIdentityPairingResponse
+func (c *ClientWithResponses) RefuseIdentityPairingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RefuseIdentityPairingResponse, error) {
+	rsp, err := c.RefuseIdentityPairingWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefuseIdentityPairingResponse(rsp)
+}
+
+func (c *ClientWithResponses) RefuseIdentityPairingWithResponse(ctx context.Context, body RefuseIdentityPairingJSONRequestBody, reqEditors ...RequestEditorFn) (*RefuseIdentityPairingResponse, error) {
+	rsp, err := c.RefuseIdentityPairing(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRefuseIdentityPairingResponse(rsp)
 }
 
 // GetIdentityPairingStatusWithResponse request returning *GetIdentityPairingStatusResponse
@@ -58149,6 +58325,22 @@ func ParseCreateIdentityPairingOfferResponse(rsp *http.Response) (*CreateIdentit
 	}
 
 	response := &CreateIdentityPairingOfferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseRefuseIdentityPairingResponse parses an HTTP response from a RefuseIdentityPairingWithResponse call
+func ParseRefuseIdentityPairingResponse(rsp *http.Response) (*RefuseIdentityPairingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RefuseIdentityPairingResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
