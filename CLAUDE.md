@@ -41,14 +41,40 @@ explain choices in the commit message.
    re-authenticates on 401), capabilities, app registration, polling, `Check`;
    `pager.go`; `events.go` the WebSocket stream and frame types; `webhooks.go`
    dispatch and outgoing-webhook verification, reply types, `DispatchHandler`.
-   E2E DMs: `dm.go` (`Client.DMs()`, ratchet and sender-key sessions),
-   `dhkey.go` (publish, verify, pin a DH key), `dmcrypto.go` (pure derivations
-   and AEADs, plus the exported voice key wrap and packet seal), `wire.go`
-   (signing bytes), `store.go` (`StateStore`, in-memory default). The crypto is
-   a port of Wavvon-server `crates/identity/src/{dm,voice}.rs`; the Rust SDK is
-   the API reference. Voice: package `voice/` (`voice.go` the room,
-   `transport.go` the WebRTC data channel over pion (voice-transport-v3.md),
-   `opus.go` the 20 ms check, `pcm_*.go` the optional codec). Events that
+   Identity control (identity-control.md): `identity.go` (`Identity`: a bare
+   key, or a program identity made by `CreateProgramIdentity` / read by
+   `LoadIdentity` from the key file the TypeScript SDK also reads, holding the
+   controller key and this device's subkey; `AdoptChain`), `control.go` (the
+   control chain: verify, era rule, fork rule, `CompareChains`, pins),
+   `recovery.go` and `webauthn.go` (verifying the evidence of a recovery
+   record a peer's chain carries, ES256/RS256/EdDSA with the standard
+   library; a program never runs a recovery, so there are no recovery calls).
+   E2E DMs (multi-device-dms.md): `devices.go` (`Client.Devices()`: this
+   install's random device key, the explicit home hub list
+   (`PublishHomeHubs`), publication, use reports, the master's idle limits
+   and unlinks, device lists verified against the control chain, chain and
+   device pins and their notices), `dm.go` (`Client.DMs()`, envelope v3
+   sealed once and wrapped per device, the 409 `devices_changed` retry),
+   `ratchet.go` (one double ratchet per pair of devices), `dmkept.go` (the
+   only place read and sent plaintext is stored), `dmcrypto.go` (pure
+   derivations and AEADs, the voice key wrap and packet seal), `wire.go` and
+   `devicewire.go` (signing bytes and the signed records), `hubcall.go`
+   (authenticated calls to this hub, unauthenticated ones to any home hub),
+   `store.go` (`StateStore`, in-memory default). A program identity is
+   one device and its own master; a bare key (`IdentityFromSeed`) signs in as
+   itself and has no devices. Every login with a cert also sends
+   `control_chain`; the hub then seats the identity id. The crypto is a port
+   of Wavvon-server
+   `crates/identity/src/{control,recovery,webauthn,device,dm,voice}.rs`; the
+   TypeScript SDK is the API reference. There is no pairing, so no history
+   transfer. Voice: package `voice/` (`voice.go` the room, `transport.go` the
+   WebRTC data channel over pion (voice-transport-v3.md), `opus.go` the 20 ms
+   check, `pcm_*.go` the optional codec). Voice keys are wrapped to the
+   device each participant joined with (`device_record` and `device_chain` on
+   `voice_join` and in the roster; the record's identity must be the
+   participant's key and its cert live under that chain); a bundle or key
+   request that arrives before that record is held until the participant's
+   join is seen. Events that
    arrive while `voice_rtc_answer` is awaited are replayed after the join: a
    dropped `voice_key_received` there leaves a listener deaf to that speaker.
 3. **Conformance** - `conformance_test.go` reads Wavvon-server
@@ -82,7 +108,12 @@ explain choices in the commit message.
   format: signed bytes come from wire-format.md and the vectors; a new one is
   a server-side change first. Never model a bot as an account or send
   `is_bot`. Tier 1 is community-axis plus E2E DMs and voice (sdk-dm.md,
-  sdk-voice.md); no pairing or home hub. The SDK offers mechanisms, never
+  sdk-voice.md); no pairing, no recovery calls. **Nothing designates a home
+  hub automatically**: the program calls `Devices.PublishHomeHubs` with the
+  hub its operator configured, and until then DMs fail with
+  `ErrNoHomeHub` (identity-control-rollout.md section 2). Voice never needs a home
+  hub: the device record travels inline in `voice_join` (`Devices.VoiceRecord`). Every peer chain
+  is pinned and never allowed to go back. The SDK offers mechanisms, never
   program policy: only a real interop constraint (a non-20 ms Opus packet)
   refuses input.
 
@@ -109,6 +140,13 @@ report the doc bug to Wavvon-docs.
 - `GET /me/events` reads the audit log (Wavvon-server#183): `hub_event`
   envelopes after a `seq` cursor, 410 outside the 72-hour window, no ack.
 - A fresh hub has no channel; the smoke creates one.
+- `POST /identity/{id}/control` and `/designation` are unauthenticated but
+  answer 403 for an identity the hub has never met (no `users` row): sign in
+  first. `/designation` also needs the chain stored (409 otherwise).
+- The 409 `devices_changed` body still names its map `masters` and
+  `dm_devices_changed` its field `master`; both are keyed by identity id.
+- A plaintext DM must be v2 (`message_id` + `created_at`); from a device
+  subkey it carries `plaintext_signer_cert`.
 
 ## Smoke test
 
@@ -125,7 +163,10 @@ project has had: run it when touching auth, the socket or webhooks.
 `cmd/smoke-dm` (and `cmd/smoke-voice`) run against ONE already running hub:
 `WAVVON_SMOKE_HUB`, and an owner seed in `WAVVON_SMOKE_SEED` (default `5a`
 repeated) whose public key the hub was started with as `WAVVON_OWNER_PUBKEY`,
-so it can mint invites for the fresh identities they use.
+so it can mint invites bound to the fresh program identities they use (a
+bare owner key administers only). Each program identity names the hub as its
+home hub explicitly, except one in smoke-dm, which must publish nothing, and B
+in smoke-voice, which joins voice with no home hub.
 
 ## Git
 

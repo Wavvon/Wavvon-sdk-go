@@ -2,4 +2,4 @@ package wavvon
 
 // Version is this SDK's release. release.yml tags v<Version> when it reaches
 // main, and the Go module proxy serves the module at that tag.
-const Version = "0.3.0"
+const Version = "0.4.0"

@@ -8,8 +8,9 @@ import (
 	"sort"
 )
 
-// The signing bytes of the DM and DH-key envelopes (wire-format.md). Each is
-// pinned by a vector in Wavvon-server's wire-vectors.json.
+// The signing bytes of the DM envelopes and the identity records
+// (wire-format.md). Each is pinned by a vector in Wavvon-server's
+// wire-vectors.json.
 
 type wbuf []byte
 
@@ -21,37 +22,6 @@ func (b *wbuf) strs(v []string) {
 	for _, s := range v {
 		b.str(s)
 	}
-}
-
-// DHKeyRecordSigningBytes is what a public key signs to publish its X25519 key.
-func DHKeyRecordSigningBytes(pubkey, dhPubkeyHex string) []byte {
-	b := wbuf("wavvon/dh-key/v1\x00")
-	b.str(pubkey)
-	b.str(dhPubkeyHex)
-	return b
-}
-
-// DMEnvelopeSigningBytes is the signing input of a v1 1:1 envelope
-// (dm-ciphertext/v1). Ciphertext and nonce are their hex strings.
-func DMEnvelopeSigningBytes(convID, ciphertextHex, nonceHex, dhPubkeyHex string) []byte {
-	b := wbuf("wavvon/dm-ciphertext/v1\x00")
-	b.str(convID)
-	b.str(ciphertextHex)
-	b.str(nonceHex)
-	b.str(dhPubkeyHex)
-	return b
-}
-
-// DREnvelopeSigningBytes is the signing input of a double-ratchet envelope
-// (dm-ciphertext/v2).
-func DREnvelopeSigningBytes(convID string, messageIndex, prevCount uint32, ciphertextHex, dhPubkeyHex string) []byte {
-	b := wbuf("wavvon/dm-ciphertext/v2\x00")
-	b.str(convID)
-	b.u32(messageIndex)
-	b.u32(prevCount)
-	b.str(ciphertextHex)
-	b.str(dhPubkeyHex)
-	return b
 }
 
 // FederatedPlaintextDMSigningBytes is the v1 signing input of a plaintext DM.
@@ -85,21 +55,28 @@ func FederatedPlaintextDMV2SigningBytes(convID, convType, content, messageID str
 	return b
 }
 
-// SubkeyCert is a master key's certificate for a device subkey.
+// SubkeyCert is a device's link to an identity, signed by the controller key
+// of era ControlSeq. It is live while that era is the head's, or the head
+// carries the subkey (ControlChain.VerifyCert).
 type SubkeyCert struct {
-	MasterPubkey string   `json:"master_pubkey"`
-	SubkeyPubkey string   `json:"subkey_pubkey"`
-	DeviceLabel  string   `json:"device_label"`
-	IssuedAt     uint64   `json:"issued_at"`
-	NotAfter     *uint64  `json:"not_after"`
-	FallbackHubs []string `json:"fallback_hubs"`
+	IdentityID   string  `json:"identity_id"`
+	ControlSeq   uint64  `json:"control_seq"`
+	SubkeyPubkey string  `json:"subkey_pubkey"`
+	DeviceLabel  string  `json:"device_label"`
+	IssuedAt     uint64  `json:"issued_at"`
+	NotAfter     *uint64 `json:"not_after"`
+	// FallbackHubs is omitted when empty: the hub reads a missing list as
+	// empty but refuses null.
+	FallbackHubs []string `json:"fallback_hubs,omitempty"`
 	Signature    string   `json:"signature"`
 }
 
-// SubkeyCertSigningBytes is the signing input of a SubkeyCert.
-func SubkeyCertSigningBytes(master, subkey, label string, issuedAt uint64, notAfter *uint64, fallbackHubs []string) []byte {
-	b := wbuf("wavvon/subkey-cert/v1\x00")
-	b.str(master)
+// SubkeyCertSigningBytes is the signing input of a SubkeyCert
+// (wavvon/subkey-cert/v2).
+func SubkeyCertSigningBytes(identityID string, controlSeq uint64, subkey, label string, issuedAt uint64, notAfter *uint64, fallbackHubs []string) []byte {
+	b := wbuf("wavvon/subkey-cert/v2\x00")
+	b.str(identityID)
+	b.u64(controlSeq)
 	b.str(subkey)
 	b.str(label)
 	b.u64(issuedAt)
@@ -113,14 +90,15 @@ func SubkeyCertSigningBytes(master, subkey, label string, issuedAt uint64, notAf
 	return b
 }
 
-// Verify checks that the master key signed the certificate.
-func (c *SubkeyCert) Verify() error {
-	msg := SubkeyCertSigningBytes(c.MasterPubkey, c.SubkeyPubkey, c.DeviceLabel, c.IssuedAt, c.NotAfter, c.FallbackHubs)
-	sig, err := hex.DecodeString(c.Signature)
-	if err != nil {
-		return errors.New("signature is not hex")
-	}
-	return verifySig(c.MasterPubkey, msg, sig)
+// SigningBytes is SubkeyCertSigningBytes of the cert.
+func (c *SubkeyCert) SigningBytes() []byte {
+	return SubkeyCertSigningBytes(c.IdentityID, c.ControlSeq, c.SubkeyPubkey, c.DeviceLabel, c.IssuedAt, c.NotAfter, c.FallbackHubs)
+}
+
+// expiredAt reports whether the cert's NotAfter has passed at now (0 skips
+// the clock).
+func (c *SubkeyCert) expiredAt(now uint64) bool {
+	return now != 0 && c.NotAfter != nil && now >= *c.NotAfter
 }
 
 func verifySig(pubkeyHex string, msg, sig []byte) error {

@@ -75,11 +75,20 @@ type TypingEvent struct {
 
 // DMEvent is a direct message notification.
 type DMEvent struct {
-	ConversationID string  `json:"conversation_id"`
-	Sender         string  `json:"sender"`
-	SenderName     *string `json:"sender_name"`
-	Content        string  `json:"content"`
-	Timestamp      int64   `json:"timestamp"`
+	ConversationID string `json:"conversation_id"`
+	// MessageID is empty from a hub before 0.13.
+	MessageID  string  `json:"message_id"`
+	Sender     string  `json:"sender"`
+	SenderName *string `json:"sender_name"`
+	Content    string  `json:"content"`
+	Timestamp  int64   `json:"timestamp"`
+}
+
+// DMDeliveryFailed says no home hub of the recipient took a DM of yours, after
+// about 35 minutes of tries.
+type DMDeliveryFailed struct {
+	ConversationID string `json:"conversation_id"`
+	MessageID      string `json:"message_id"`
 }
 
 // DMMemberChanged says a direct conversation was created; both members get it.
@@ -87,6 +96,51 @@ type DMMemberChanged struct {
 	ConversationID string   `json:"conversation_id"`
 	Added          []string `json:"added"`
 	Removed        []string `json:"removed"`
+}
+
+// DMDevicesChanged says a device of an identity was added, retired or
+// detached; Devices.HandleEvent fetches its list again.
+type DMDevicesChanged struct {
+	// Master is the identity id (the hub keeps the old field name).
+	Master string `json:"master"`
+}
+
+// IdentityControlChanged says an identity's control chain has a new head
+// (identity-control.md section 6): a transfer or a recovery.
+// Devices.HandleEvent fetches the chain and the list again and checks them.
+type IdentityControlChanged struct {
+	IdentityID string `json:"identity_id"`
+	Sequence   uint64 `json:"sequence"`
+}
+
+// IdentityRecoveryRequested says a recovery of the signed-in identity was
+// opened (identity-recovery-flow.md section 1). A program identity has no
+// recovery policy, so for a program this is never expected: treat it as an
+// alarm.
+type IdentityRecoveryRequested struct {
+	IdentityID  string  `json:"identity_id"`
+	RequestID   string  `json:"request_id"`
+	RequestHash string  `json:"request_hash"`
+	RunningHub  string  `json:"running_hub"`
+	DeviceLabel string  `json:"device_label"`
+	OpenedAt    uint64  `json:"opened_at"`
+	WaitEndsAt  *uint64 `json:"wait_ends_at"`
+}
+
+// RecoveryApprovalRequested says the signed-in identity was named as a
+// friend guardian of IdentityID and a request needs its approval
+// (identity-recovery-flow.md section 3). A hint only: the request is fetched
+// from the running hub before anything is shown.
+type RecoveryApprovalRequested struct {
+	FriendID      string `json:"friend_id"`
+	IdentityID    string `json:"identity_id"`
+	RequestID     string `json:"request_id"`
+	RequestHash   string `json:"request_hash"`
+	FactorID      string `json:"factor_id"`
+	Salt          string `json:"salt"`
+	RunningHubURL string `json:"running_hub_url"`
+	DeviceLabel   string `json:"device_label"`
+	OpenedAt      uint64 `json:"opened_at"`
 }
 
 // HubEvent is the one envelope for live push, replay and outgoing webhooks
@@ -158,44 +212,54 @@ type UnknownEvent struct {
 	Raw     []byte
 }
 
-func (*Hello) EventType() string             { return "hello" }
-func (*ErrorEvent) EventType() string        { return "error" }
-func (*Pong) EventType() string              { return "pong" }
-func (e *MessageEvent) EventType() string    { return e.Type }
-func (e *MessageRefEvent) EventType() string { return e.Type }
-func (*ReactionsUpdated) EventType() string  { return "reactions_updated" }
-func (*TypingEvent) EventType() string       { return "typing" }
-func (*DMEvent) EventType() string           { return "dm" }
-func (*DMMemberChanged) EventType() string   { return "dm_member_changed" }
-func (*HubEvent) EventType() string          { return "hub_event" }
-func (*ReplayComplete) EventType() string    { return "replay_complete" }
-func (*ReplayUnavailable) EventType() string { return "replay_unavailable" }
-func (*AppLaunch) EventType() string         { return "app_launch" }
-func (*AppOpen) EventType() string           { return "app_open" }
-func (*AppClose) EventType() string          { return "app_close" }
-func (*MiniAppMessage) EventType() string    { return "mini_app_message" }
-func (e *UnknownEvent) EventType() string    { return e.RawType }
+func (*Hello) EventType() string                     { return "hello" }
+func (*ErrorEvent) EventType() string                { return "error" }
+func (*Pong) EventType() string                      { return "pong" }
+func (e *MessageEvent) EventType() string            { return e.Type }
+func (e *MessageRefEvent) EventType() string         { return e.Type }
+func (*ReactionsUpdated) EventType() string          { return "reactions_updated" }
+func (*TypingEvent) EventType() string               { return "typing" }
+func (*DMEvent) EventType() string                   { return "dm" }
+func (*DMDeliveryFailed) EventType() string          { return "dm_delivery_failed" }
+func (*DMMemberChanged) EventType() string           { return "dm_member_changed" }
+func (*DMDevicesChanged) EventType() string          { return "dm_devices_changed" }
+func (*IdentityControlChanged) EventType() string    { return "identity_control_changed" }
+func (*IdentityRecoveryRequested) EventType() string { return "identity_recovery_requested" }
+func (*RecoveryApprovalRequested) EventType() string { return "recovery_approval_requested" }
+func (*HubEvent) EventType() string                  { return "hub_event" }
+func (*ReplayComplete) EventType() string            { return "replay_complete" }
+func (*ReplayUnavailable) EventType() string         { return "replay_unavailable" }
+func (*AppLaunch) EventType() string                 { return "app_launch" }
+func (*AppOpen) EventType() string                   { return "app_open" }
+func (*AppClose) EventType() string                  { return "app_close" }
+func (*MiniAppMessage) EventType() string            { return "mini_app_message" }
+func (e *UnknownEvent) EventType() string            { return e.RawType }
 
 var frameTypes = map[string]func() Event{
-	"hello":              func() Event { return new(Hello) },
-	"error":              func() Event { return new(ErrorEvent) },
-	"pong":               func() Event { return new(Pong) },
-	"message":            func() Event { return new(MessageEvent) },
-	"message_edited":     func() Event { return new(MessageEvent) },
-	"message_deleted":    func() Event { return new(MessageRefEvent) },
-	"message_pinned":     func() Event { return new(MessageRefEvent) },
-	"message_unpinned":   func() Event { return new(MessageRefEvent) },
-	"reactions_updated":  func() Event { return new(ReactionsUpdated) },
-	"typing":             func() Event { return new(TypingEvent) },
-	"dm":                 func() Event { return new(DMEvent) },
-	"dm_member_changed":  func() Event { return new(DMMemberChanged) },
-	"hub_event":          func() Event { return new(HubEvent) },
-	"replay_complete":    func() Event { return new(ReplayComplete) },
-	"replay_unavailable": func() Event { return new(ReplayUnavailable) },
-	"app_launch":         func() Event { return new(AppLaunch) },
-	"app_open":           func() Event { return new(AppOpen) },
-	"app_close":          func() Event { return new(AppClose) },
-	"mini_app_message":   func() Event { return new(MiniAppMessage) },
+	"hello":                       func() Event { return new(Hello) },
+	"error":                       func() Event { return new(ErrorEvent) },
+	"pong":                        func() Event { return new(Pong) },
+	"message":                     func() Event { return new(MessageEvent) },
+	"message_edited":              func() Event { return new(MessageEvent) },
+	"message_deleted":             func() Event { return new(MessageRefEvent) },
+	"message_pinned":              func() Event { return new(MessageRefEvent) },
+	"message_unpinned":            func() Event { return new(MessageRefEvent) },
+	"reactions_updated":           func() Event { return new(ReactionsUpdated) },
+	"typing":                      func() Event { return new(TypingEvent) },
+	"dm":                          func() Event { return new(DMEvent) },
+	"dm_delivery_failed":          func() Event { return new(DMDeliveryFailed) },
+	"dm_member_changed":           func() Event { return new(DMMemberChanged) },
+	"dm_devices_changed":          func() Event { return new(DMDevicesChanged) },
+	"identity_control_changed":    func() Event { return new(IdentityControlChanged) },
+	"identity_recovery_requested": func() Event { return new(IdentityRecoveryRequested) },
+	"recovery_approval_requested": func() Event { return new(RecoveryApprovalRequested) },
+	"hub_event":                   func() Event { return new(HubEvent) },
+	"replay_complete":             func() Event { return new(ReplayComplete) },
+	"replay_unavailable":          func() Event { return new(ReplayUnavailable) },
+	"app_launch":                  func() Event { return new(AppLaunch) },
+	"app_open":                    func() Event { return new(AppOpen) },
+	"app_close":                   func() Event { return new(AppClose) },
+	"mini_app_message":            func() Event { return new(MiniAppMessage) },
 }
 
 // ParseFrame turns one text frame into a typed event. A frame of an unknown

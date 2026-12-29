@@ -95,6 +95,18 @@ func (o RetryOptions) wait(ctx context.Context, d time.Duration) error {
 // returned body is closed. attempt may make several requests (login does)
 // and return whichever response decides the outcome.
 func DoWithRetry(ctx context.Context, opts RetryOptions, attempt func(context.Context) (*http.Response, error)) (*http.Response, error) {
+	return doWithRetry(ctx, opts, true, attempt)
+}
+
+// repeatsAfterLoss reports whether a failed attempt of method may be sent
+// again after a 5xx, a timeout or a network error. POST and PATCH may already
+// have been applied when the answer is lost, so they are repeated only after
+// a 429, which the hub sends before doing anything.
+func repeatsAfterLoss(method string) bool {
+	return method != http.MethodPost && method != http.MethodPatch
+}
+
+func doWithRetry(ctx context.Context, opts RetryOptions, repeatAfterLoss bool, attempt func(context.Context) (*http.Response, error)) (*http.Response, error) {
 	timeout := opts.Timeout
 	if timeout <= 0 {
 		timeout = 15 * time.Second
@@ -124,6 +136,9 @@ func DoWithRetry(ctx context.Context, opts RetryOptions, attempt func(context.Co
 		cancel()
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
+		}
+		if !repeatAfterLoss && lastStatus != http.StatusTooManyRequests {
+			return nil, &HubUnavailableError{LastStatus: lastStatus, Attempts: n, Err: lastErr}
 		}
 		if max > 0 && n >= max {
 			break

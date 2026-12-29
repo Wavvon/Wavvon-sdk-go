@@ -35,9 +35,12 @@ const (
 // ClientOptions configure NewClient. Seed or Identity is required.
 type ClientOptions struct {
 	HubURL string
-	// Seed is a 32-byte Ed25519 seed. It is never sent anywhere.
+	// Seed is a 32-byte Ed25519 seed for a bare key (IdentityFromSeed): it
+	// signs in as itself, with no devices, DMs or voice keys. It is never
+	// sent anywhere.
 	Seed []byte
-	// Identity is used instead of Seed when set.
+	// Identity is used instead of Seed when set: a program identity
+	// (CreateProgramIdentity, LoadIdentity) for E2E DMs and voice.
 	Identity *Identity
 	// InviteCode admits the program on an invite_only hub.
 	InviteCode string
@@ -46,10 +49,14 @@ type ClientOptions struct {
 	Retry          RetryOptions
 	// HTTPClient defaults to http.DefaultClient.
 	HTTPClient *http.Client
-	// Store keeps DH pins, DM ratchet sessions and group sender chains. It
-	// defaults to a MemoryStore: state is then lost when the process ends,
-	// and with it the DM conversations it belongs to.
+	// Store keeps this install's device key, the control chain and device
+	// pins of every identity seen, the
+	// DM ratchet sessions and the plaintext of DMs already read. It defaults
+	// to a MemoryStore: state is then lost when the process ends, and with it
+	// this device and the DM conversations it belongs to.
 	Store StateStore
+	// Device names this install in the identity's device lists.
+	Device DeviceOptions
 }
 
 // Client is a program's connection to one hub: a session that renews itself,
@@ -74,8 +81,9 @@ type Client struct {
 	handlers map[int]func(SessionState)
 	nextID   int
 
-	store StateStore
-	dms   *Dms
+	store   StateStore
+	dms     *Dms
+	devices *Devices
 }
 
 // NewClient builds a Client. It does not contact the hub.
@@ -234,7 +242,7 @@ func (c *Client) do(req *http.Request) (*http.Response, error) {
 }
 
 func (c *Client) send(req *http.Request, token string) (*http.Response, error) {
-	return DoWithRetry(req.Context(), c.opts.Retry, func(ctx context.Context) (*http.Response, error) {
+	return doWithRetry(req.Context(), c.opts.Retry, repeatsAfterLoss(req.Method), func(ctx context.Context) (*http.Response, error) {
 		r := req.Clone(ctx)
 		if req.GetBody != nil {
 			body, err := req.GetBody()
@@ -281,6 +289,20 @@ func (c *Client) Info(ctx context.Context, refresh bool) (*rest.HubInfo, error) 
 	return info, nil
 }
 
+// hubNow is the hub's clock, unix seconds, read now: the hub refuses a signed
+// time far from its own, and this machine's clock may be off. A hub too old to
+// say it leaves only this machine's clock.
+func (c *Client) hubNow(ctx context.Context) (uint64, error) {
+	info, err := c.Info(ctx, true)
+	if err != nil {
+		return 0, err
+	}
+	if info.Now == nil || *info.Now < 0 {
+		return unixNow(), nil
+	}
+	return uint64(*info.Now), nil
+}
+
 // HasCapability reports whether the hub advertises name. Capabilities, never
 // versions.
 func (c *Client) HasCapability(ctx context.Context, name string) (bool, error) {
@@ -288,7 +310,11 @@ func (c *Client) HasCapability(ctx context.Context, name string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	return slices.Contains(info.Capabilities, name), nil
+	// A hub that sends no list advertises nothing.
+	if info.Capabilities == nil {
+		return false, nil
+	}
+	return slices.Contains(*info.Capabilities, name), nil
 }
 
 // RequireCapability returns *UnsupportedByHubError unless the hub advertises name.

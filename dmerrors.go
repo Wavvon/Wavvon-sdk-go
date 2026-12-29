@@ -5,32 +5,29 @@ import (
 	"fmt"
 )
 
-// RecipientHasNoKeyError means a peer has published no DH key on this hub, so
-// nothing can be encrypted or wrapped to it. Never sent in the clear instead.
-type RecipientHasNoKeyError struct{ PublicKey string }
+// RecipientHasNoDevicesError means a peer has no device a message can be
+// sealed to (none published, or every one left out because its key changed).
+// Nothing is ever sent in the clear instead.
+type RecipientHasNoDevicesError struct{ PublicKey string }
 
-func (e *RecipientHasNoKeyError) Error() string {
-	return fmt.Sprintf("wavvon: %s has published no DH key on this hub", e.PublicKey)
+func (e *RecipientHasNoDevicesError) Error() string {
+	return fmt.Sprintf("wavvon: %s has no device a message can be sealed to", e.PublicKey)
 }
 
-// DHKeyChangedError means a peer's DH key differs from the one pinned on first
-// use. Nothing is encrypted to it until the program calls AcceptDHKey.
-type DHKeyChangedError struct {
-	PublicKey string
-	Pinned    string
-	Fetched   string
+// DeviceDetachedError means this device was unlinked (for going unused,
+// retired by the master, or cut off by a recovery). Its DM key stays until the
+// program calls Devices.Retire. MustRelink is false on the master device,
+// which then publishes a new device key on its next Start; true on any other,
+// which has to be linked again.
+type DeviceDetachedError struct {
+	DeviceID   string
+	MustRelink bool
+	// IdleDays is the idle setting that detached it, when that was the reason.
+	IdleDays *uint32
 }
 
-func (e *DHKeyChangedError) Error() string {
-	return fmt.Sprintf("wavvon: DH key of %s changed (pinned %s, hub now has %s)", e.PublicKey, e.Pinned, e.Fetched)
-}
-
-// DHKeyUnsignedError means the hub holds a DH record for PublicKey that
-// PublicKey did not sign. The hub is not trusted with it.
-type DHKeyUnsignedError struct{ PublicKey string }
-
-func (e *DHKeyUnsignedError) Error() string {
-	return fmt.Sprintf("wavvon: DH key record for %s is not signed by its owner", e.PublicKey)
+func (e *DeviceDetachedError) Error() string {
+	return fmt.Sprintf("wavvon: this device (%s) was unlinked", e.DeviceID)
 }
 
 // DMError is why one DM could not be read or sent. It is per message: a
@@ -56,18 +53,35 @@ func (e *DMError) Unwrap() error { return e.Reason }
 // Reasons carried by DMError.
 var (
 	// ErrDMNotSignedBySender: the envelope is not signed by the member the hub
-	// names as its sender, directly or through a cert that member issued. It
-	// is not decrypted.
+	// names as its sender, directly or through a cert live under that
+	// member's control chain.
+	// It is not decrypted.
 	ErrDMNotSignedBySender = errors.New("wavvon: envelope is not signed by its sender")
-	// ErrDMOwnMessage: a ratchet cannot read what it sent itself. Keeping a
-	// copy is the program's business.
-	ErrDMOwnMessage = errors.New("wavvon: this program sent the message; a ratchet cannot decrypt its own output")
+	// ErrDMNotForThisDevice: the message has no slot for this device. It was
+	// sent before this device was linked, or it is this device's own and its
+	// kept copy is gone.
+	ErrDMNotForThisDevice = errors.New("wavvon: the message was not sealed to this device")
+	// ErrDMUnknownDevice: the sending device is not one of its sender's devices.
+	ErrDMUnknownDevice = errors.New("wavvon: the sending device is not a known device of its sender")
+	// ErrDMDeviceBlocked: the sending device's key changed since it was
+	// pinned; it is left out until Devices.AcceptDeviceKey.
+	ErrDMDeviceBlocked = errors.New("wavvon: the sending device's key changed since it was pinned")
+	// ErrDMIdentityConflict: two transfers extend the sender's control chain;
+	// the conversation is blocked until Devices.AcceptIdentityHead.
+	ErrDMIdentityConflict = errors.New("wavvon: identity conflict: two control records extend the sender's chain")
+	// ErrDMDevicesChanged: the device lists kept changing while sending.
+	ErrDMDevicesChanged = errors.New("wavvon: the device lists kept changing while sending")
 	// ErrDMMalformed: the envelope or its plaintext is not in the expected shape.
 	ErrDMMalformed = errors.New("wavvon: malformed envelope")
 	// ErrDMDecryptionFailed: the AEAD did not open.
 	ErrDMDecryptionFailed = errors.New("wavvon: decryption failed")
-	// ErrDMNoSession: there is no ratchet session for the conversation.
-	ErrDMNoSession = errors.New("wavvon: no ratchet session for this conversation")
+	// ErrDMNoPeer: the conversation has no single other member.
+	ErrDMNoPeer = errors.New("wavvon: the conversation has no single other member")
+	// ErrDMPeerChanged: the conversation's other member changed since it was
+	// first seen.
+	ErrDMPeerChanged = errors.New("wavvon: the conversation's other member changed since it was first seen")
+	// ErrDMNoSession: there is no ratchet session for the pair of devices.
+	ErrDMNoSession = errors.New("wavvon: no ratchet session for this pair of devices")
 	// ErrDMTooManySkipped: more than 1000 skipped messages.
 	ErrDMTooManySkipped = errors.New("wavvon: more than 1000 skipped messages")
 )
@@ -78,10 +92,10 @@ func dmErr(reason error, detail string) *DMError { return &DMError{Reason: reaso
 // the call that met it.
 func perMessage(err error) bool {
 	var (
-		dm      *DMError
-		noKey   *RecipientHasNoKeyError
-		changed *DHKeyChangedError
-		unsign  *DHKeyUnsignedError
+		dm       *DMError
+		noDev    *RecipientHasNoDevicesError
+		conflict *IdentityConflictError
+		rollback *ControlRollbackError
 	)
-	return errors.As(err, &dm) || errors.As(err, &noKey) || errors.As(err, &changed) || errors.As(err, &unsign)
+	return errors.As(err, &dm) || errors.As(err, &noDev) || errors.As(err, &conflict) || errors.As(err, &rollback)
 }

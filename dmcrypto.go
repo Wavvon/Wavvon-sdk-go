@@ -7,16 +7,14 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha256"
-	"crypto/sha512"
 	"encoding/binary"
 	"errors"
 	"io"
 )
 
 // The key derivations and AEADs behind E2E DMs and voice, byte for byte as in
-// Wavvon-server crates/identity/src/{dm,voice}.rs and pinned by the dm_key_v1,
-// dr_session, voice_key_wrap and voice_packet_*
-// vectors. Secrets and public keys are raw 32-byte X25519 values; every
+// Wavvon-server crates/identity/src/{dm,voice}.rs and pinned by the
+// dr_session_v3, dm_envelope_v3, voice_key_wrap_v2 and voice_packet_* vectors. Secrets and public keys are raw 32-byte X25519 values; every
 // ciphertext is AES-256-GCM with the tag appended. The functions are pure:
 // nonces and ephemeral scalars are arguments.
 
@@ -112,35 +110,14 @@ func aeadOpen(key key32, nonce, ciphertext, aad []byte) ([]byte, error) {
 	return out, nil
 }
 
-// dhSecretFromSeed is SHA-512(seed)[0..32], clamped (vector master_dh_pubkey).
-func dhSecretFromSeed(seed []byte) key32 {
-	h := sha512.Sum512(seed)
-	var s key32
-	copy(s[:], h[:32])
-	s[0] &= 248
-	s[31] &= 127
-	s[31] |= 64
-	return s
-}
-
-// ---- 1:1 v1 (static key; receive only) ----
-
-func dmKeyV1(mySecret, peerPub key32, convID string) (key32, error) {
-	shared, err := x25519(mySecret, peerPub)
-	if err != nil {
-		return key32{}, err
-	}
-	return hkdf32(shared[:], []byte(convID), "wavvon/dm-key/v1"), nil
-}
-
-// ---- 1:1 v2 double ratchet ----
+// ---- pairwise double ratchet between two device keys ----
 
 func drRootKey(myStatic, theirStatic key32, convID string) (key32, error) {
 	shared, err := x25519(myStatic, theirStatic)
 	if err != nil {
 		return key32{}, err
 	}
-	return hkdf32(shared[:], []byte(convID), "wavvon/dr-init/v2"), nil
+	return hkdf32(shared[:], []byte(convID), "wavvon/dr-init/v3"), nil
 }
 
 func drKDFRK(rk, dhOut key32) (newRK, ck key32) {
@@ -199,6 +176,21 @@ func drResponderInit(myStatic, theirStatic key32, convID string, incomingDHR, ep
 	return drInit{rk: rk, cks: cks, ckr: ckr, ephPub: x25519Pub(eph)}, nil
 }
 
+// ---- envelope v3: the body once, the message key K once per device ----
+
+// dmBodyAAD is conv_id || message_id, plain UTF-8 concatenation.
+func dmBodyAAD(convID, messageID string) []byte {
+	return append([]byte(convID), messageID...)
+}
+
+func dmV3BodySeal(k key32, nonce [12]byte, convID, messageID string, plaintext []byte) []byte {
+	return aeadSeal(k, nonce, plaintext, dmBodyAAD(convID, messageID))
+}
+
+func dmV3BodyOpen(k key32, nonce []byte, convID, messageID string, ciphertext []byte) ([]byte, error) {
+	return aeadOpen(k, nonce, ciphertext, dmBodyAAD(convID, messageID))
+}
+
 // ---- voice ----
 
 func be32(v uint32) []byte { return binary.BigEndian.AppendUint32(nil, v) }
@@ -208,13 +200,16 @@ func voiceWrapKey(mySecret, peerPub key32, channelID string) (key32, error) {
 	if err != nil {
 		return key32{}, err
 	}
-	return hkdf32(shared[:], []byte(channelID), "wavvon/voice-key/v1"), nil
+	return hkdf32(shared[:], []byte(channelID), "wavvon/voice-key/v2"), nil
 }
 
 const voiceHeaderLen = 16
 
-func voiceKeyWrapWithNonce(seed []byte, recipientPub key32, channelID string, senderKey key32, salt [4]byte, keyID uint32, nonce [12]byte) ([]byte, error) {
-	k, err := voiceWrapKey(dhSecretFromSeed(seed), recipientPub, channelID)
+// voiceKeyWrapWithNonce wraps a voice sender key (key, salt, keyID) from this
+// device to a recipient device: X25519 between the two device keys, HKDF with
+// the channel id as salt, AES-256-GCM.
+func voiceKeyWrapWithNonce(deviceSecret, recipientPub key32, channelID string, senderKey key32, salt [4]byte, keyID uint32, nonce [12]byte) ([]byte, error) {
+	k, err := voiceWrapKey(deviceSecret, recipientPub, channelID)
 	if err != nil {
 		return nil, err
 	}
@@ -225,21 +220,8 @@ func voiceKeyWrapWithNonce(seed []byte, recipientPub key32, channelID string, se
 	return aeadSeal(k, nonce, plain, nil), nil
 }
 
-// VoiceKeyWrap wraps a voice sender key (key, salt, keyID) for one recipient:
-// X25519 between the identity's DH key and recipientDH, HKDF with the channel
-// id as salt, AES-256-GCM under a fresh random nonce. It returns the
-// ciphertext and the nonce.
-func VoiceKeyWrap(id *Identity, recipientDH [32]byte, channelID string, senderKey [32]byte, salt [4]byte, keyID uint32) (ciphertext []byte, nonce [12]byte, err error) {
-	if _, err = io.ReadFull(rand.Reader, nonce[:]); err != nil {
-		return nil, nonce, err
-	}
-	ciphertext, err = voiceKeyWrapWithNonce(id.key.Seed(), recipientDH, channelID, senderKey, salt, keyID, nonce)
-	return ciphertext, nonce, err
-}
-
-// VoiceKeyUnwrap is the inverse of VoiceKeyWrap, from the sender's DH key.
-func VoiceKeyUnwrap(id *Identity, senderDH [32]byte, channelID string, ciphertext, nonce []byte) (senderKey [32]byte, salt [4]byte, keyID uint32, err error) {
-	k, err := voiceWrapKey(dhSecretFromSeed(id.key.Seed()), senderDH, channelID)
+func voiceKeyUnwrap(deviceSecret, senderPub key32, channelID string, ciphertext, nonce []byte) (senderKey [32]byte, salt [4]byte, keyID uint32, err error) {
+	k, err := voiceWrapKey(deviceSecret, senderPub, channelID)
 	if err != nil {
 		return
 	}

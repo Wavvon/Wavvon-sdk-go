@@ -1,11 +1,12 @@
-// Command smoke-voice exercises voice against a real hub: the owner and a
-// second SDK instance share a room, and every assertion needs a decrypted
-// frame, never a roster row. Nothing is played; audio stays in memory.
+// Command smoke-voice exercises voice against a real hub: two program
+// identities (A with its home hub named, B with none: voice needs no home hub) share a room, and every
+// assertion needs a decrypted frame, never a roster row. Nothing is played; audio stays in memory.
 //
 //	WAVVON_SMOKE_HUB=http://localhost:3000 [WAVVON_SMOKE_SEED=<64 hex>] go run ./cmd/smoke-voice
 //
 // The seed identity (default 5a repeated) must be a hub owner: start the hub
-// with WAVVON_OWNER_PUBKEY set to its public key. Without cgo the frames are a
+// with WAVVON_OWNER_PUBKEY set to its public key; it mints the invites and
+// creates the channel. Without cgo the frames are a
 // fixed Opus packet and the check is that they arrive intact; build with
 // -tags opus (libopus installed) to send a 440 Hz tone through SendPCM and to
 // require decoded, non-silent PCM on the other side.
@@ -144,16 +145,27 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	a, err := smokeutil.Owner(ctx, hub)
+	owner, err := smokeutil.Owner(ctx, hub)
 	if err != nil {
 		return err
 	}
-	b, err := smokeutil.Join(ctx, hub, a)
+	// Voice zones need channels.manage, which a plain member does not hold.
+	zoner, err := smokeutil.Role(ctx, owner, "channels.manage")
 	if err != nil {
 		return err
 	}
-	aKey, bKey := a.Identity.PublicKey, b.Identity.PublicKey
-	channel, err := smokeutil.VoiceChannel(ctx, a)
+	a, err := smokeutil.JoinWithRole(ctx, hub, owner, "A", true, zoner)
+	if err != nil {
+		return err
+	}
+	b, err := smokeutil.Join(ctx, hub, owner, "B", false)
+	if err != nil {
+		return err
+	}
+	// Each joins with its device record and its identity's control chain; the
+	// roster carries both, and each checks the other's before wrapping a key.
+	aKey, bKey := a.Identity.IdentityID(), b.Identity.IdentityID()
+	channel, err := smokeutil.VoiceChannel(ctx, owner)
 	if err != nil {
 		return err
 	}

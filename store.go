@@ -1,6 +1,10 @@
 package wavvon
 
-import "sync"
+import (
+	"encoding/json"
+	"fmt"
+	"sync"
+)
 
 // StateStore is where the SDK keeps state it must not lose: DH pins, DM
 // ratchet sessions and group sender chains. Keys are opaque strings the SDK
@@ -53,4 +57,24 @@ func (s *MemoryStore) Delete(key string) error {
 	defer s.mu.Unlock()
 	delete(s.m, key)
 	return nil
+}
+
+func getJSON[T any](s StateStore, key string) (*T, error) {
+	b, err := s.Get(key)
+	if err != nil || b == nil {
+		return nil, err
+	}
+	v := new(T)
+	if err := json.Unmarshal(b, v); err != nil {
+		return nil, fmt.Errorf("wavvon: state %s is not valid: %w", key, err)
+	}
+	return v, nil
+}
+
+func putJSON(s StateStore, key string, v any) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	return s.Put(key, b)
 }

@@ -85,10 +85,10 @@ func main() {
 			log.Printf("unmodelled frame: %s", e.RawType)
 		case *wavvon.MessageEvent:
 			m := e.Message
-			if e.Type != "message" || m.Content == nil || m.Sender == nil || *m.Sender == session.CanonicalPubkey || m.VisibleToPubkey != nil || strings.HasPrefix(*m.Content, "/") {
+			if e.Type != "message" || m.Content == "" || m.Sender == "" || m.Sender == session.CanonicalPubkey || m.VisibleToPubkey != nil || strings.HasPrefix(m.Content, "/") {
 				continue
 			}
-			if _, err := wavvon.Check(client.Rest.CreateChannelMessageWithResponse(ctx, e.ChannelID, rest.CreateChannelMessageJSONRequestBody{Content: "echo: " + *m.Content})); err != nil {
+			if _, err := wavvon.Check(client.Rest.CreateChannelMessageWithResponse(ctx, e.ChannelID, rest.CreateChannelMessageJSONRequestBody{Content: "echo: " + m.Content})); err != nil {
 				log.Printf("echo failed: %v", err)
 			}
 		}

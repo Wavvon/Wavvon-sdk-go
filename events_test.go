@@ -20,8 +20,23 @@ func TestParseFrameTypesKnownFrames(t *testing.T) {
 		t.Fatalf("got %#v", e)
 	}
 	m, ok := ParseFrame([]byte(`{"type":"message_edited","channel_id":"c","message":{"id":"m","content":"hi"}}`)).(*MessageEvent)
-	if !ok || m.EventType() != "message_edited" || *m.Message.Content != "hi" {
+	if !ok || m.EventType() != "message_edited" || m.Message.Content != "hi" {
 		t.Fatalf("got %#v", m)
+	}
+}
+
+func TestParseFrameTypesIdentityControlFrames(t *testing.T) {
+	c, ok := ParseFrame([]byte(`{"type":"identity_control_changed","identity_id":"ab","sequence":2}`)).(*IdentityControlChanged)
+	if !ok || c.IdentityID != "ab" || c.Sequence != 2 {
+		t.Fatalf("got %#v", c)
+	}
+	r, ok := ParseFrame([]byte(`{"type":"identity_recovery_requested","identity_id":"ab","request_id":"r","request_hash":"h","running_hub":"k","device_label":"new laptop","opened_at":10,"wait_ends_at":null}`)).(*IdentityRecoveryRequested)
+	if !ok || r.RequestID != "r" || r.WaitEndsAt != nil || r.OpenedAt != 10 {
+		t.Fatalf("got %#v", r)
+	}
+	a, ok := ParseFrame([]byte(`{"type":"recovery_approval_requested","friend_id":"f","identity_id":"ab","request_id":"r","request_hash":"h","factor_id":"f-friend","salt":"00","running_hub_url":"https://hub.example","device_label":"x","opened_at":10}`)).(*RecoveryApprovalRequested)
+	if !ok || a.FriendID != "f" || a.RunningHubURL != "https://hub.example" {
+		t.Fatalf("got %#v", a)
 	}
 }
 
@@ -234,5 +249,16 @@ func TestStopsForGoodWhenTheHubRefusesAFreshLogin(t *testing.T) {
 	case <-hub.conns:
 		t.Fatal("reconnected after the refusal")
 	default:
+	}
+}
+
+func TestADMNamesItsMessage(t *testing.T) {
+	dm, ok := ParseFrame([]byte(`{"type":"dm","conversation_id":"c","message_id":"m","sender":"s","sender_name":null,"content":"hi","timestamp":4}`)).(*DMEvent)
+	if !ok || dm.MessageID != "m" {
+		t.Fatalf("dm: %+v", dm)
+	}
+	failed, ok := ParseFrame([]byte(`{"type":"dm_delivery_failed","conversation_id":"c","message_id":"m"}`)).(*DMDeliveryFailed)
+	if !ok || failed.ConversationID != "c" || failed.MessageID != "m" {
+		t.Fatalf("dm_delivery_failed: %+v", failed)
 	}
 }
