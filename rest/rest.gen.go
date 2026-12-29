@@ -456,13 +456,6 @@ const (
 	ListAdminSurveyResponsesParamsStatusPending ListAdminSurveyResponsesParamsStatus = "pending"
 )
 
-// Defines values for RsvpAllianceChannelEventJSONBodyStatus.
-const (
-	RsvpAllianceChannelEventJSONBodyStatusGoing    RsvpAllianceChannelEventJSONBodyStatus = "going"
-	RsvpAllianceChannelEventJSONBodyStatusMaybe    RsvpAllianceChannelEventJSONBodyStatus = "maybe"
-	RsvpAllianceChannelEventJSONBodyStatusNotGoing RsvpAllianceChannelEventJSONBodyStatus = "not_going"
-)
-
 // Defines values for UpdateChannelJSONBodyChannelType.
 const (
 	UpdateChannelJSONBodyChannelTypeText  UpdateChannelJSONBodyChannelType = "text"
@@ -471,16 +464,9 @@ const (
 
 // Defines values for RsvpEventJSONBodyStatus.
 const (
-	RsvpEventJSONBodyStatusGoing    RsvpEventJSONBodyStatus = "going"
-	RsvpEventJSONBodyStatusMaybe    RsvpEventJSONBodyStatus = "maybe"
-	RsvpEventJSONBodyStatusNotGoing RsvpEventJSONBodyStatus = "not_going"
-)
-
-// Defines values for RsvpFederationEventJSONBodyStatus.
-const (
-	Going    RsvpFederationEventJSONBodyStatus = "going"
-	Maybe    RsvpFederationEventJSONBodyStatus = "maybe"
-	NotGoing RsvpFederationEventJSONBodyStatus = "not_going"
+	Going    RsvpEventJSONBodyStatus = "going"
+	Maybe    RsvpEventJSONBodyStatus = "maybe"
+	NotGoing RsvpEventJSONBodyStatus = "not_going"
 )
 
 // Defines values for CreateFederationFriendOpJSONBodyKind.
@@ -598,9 +584,17 @@ type AllianceDetail struct {
 	Id        string           `json:"id"`
 	Members   []AllianceMember `json:"members"`
 	Name      string           `json:"name"`
+}
 
-	// PeopleVisible Whether this hub shows its people to the alliance.
-	PeopleVisible *bool `json:"people_visible,omitempty"`
+// AllianceEmoji defines model for AllianceEmoji.
+type AllianceEmoji struct {
+	// HubPublicKey The hub it belongs to.
+	HubPublicKey string `json:"hub_public_key"`
+	Id           string `json:"id"`
+	Name         string `json:"name"`
+
+	// Url A path on this hub.
+	Url string `json:"url"`
 }
 
 // AllianceInfo defines model for AllianceInfo.
@@ -637,18 +631,6 @@ type AllianceMember struct {
 	HubPublicKey string `json:"hub_public_key"`
 	HubUrl       string `json:"hub_url"`
 	JoinedAt     int64  `json:"joined_at"`
-}
-
-// AlliancePerson defines model for AlliancePerson.
-type AlliancePerson struct {
-	Avatar      *string `json:"avatar"`
-	DisplayName *string `json:"display_name"`
-
-	// IdentityId Identity id, for DM routing
-	IdentityId string `json:"identity_id"`
-
-	// PublicKey Roster pubkey on the owning hub
-	PublicKey string `json:"public_key"`
 }
 
 // AllianceRole defines model for AllianceRole.
@@ -695,19 +677,40 @@ type AllianceRolePermissions struct {
 
 // AllianceSharedChannel defines model for AllianceSharedChannel.
 type AllianceSharedChannel struct {
-	ChannelId   string `json:"channel_id"`
-	ChannelName string `json:"channel_name"`
+	// Accessible Whether the caller may enter it: read it, or join it for a voice room. Absent means true; hubs advertising `alliance.channels` send it.
+	Accessible *bool `json:"accessible,omitempty"`
+
+	// Banned True when `accessible` is false because the hub that owns the channel has banned the caller. Absent means false.
+	Banned *bool `json:"banned,omitempty"`
+
+	// BannerFileId An uploaded banner image, at `/uploads/{id}` on this hub for its own channel and `/alliances/{alliance_id}/uploads/{id}` for an ally's.
+	BannerFileId *string `json:"banner_file_id,omitempty"`
+	BannerUrl    *string `json:"banner_url,omitempty"`
+	ChannelId    string  `json:"channel_id"`
+	ChannelName  string  `json:"channel_name"`
 
 	// ChannelType `text`, `voice`, `forum`, `banner` or `spawner`.
-	ChannelType string `json:"channel_type"`
-	HubName     string `json:"hub_name"`
+	ChannelType     string  `json:"channel_type"`
+	Color           *string `json:"color,omitempty"`
+	CustomIconSvg   *string `json:"custom_icon_svg,omitempty"`
+	Description     *string `json:"description,omitempty"`
+	ForumRequireTag *bool   `json:"forum_require_tag,omitempty"`
+	HubName         string  `json:"hub_name"`
 
 	// HubPublicKey The hub that owns the channel.
 	HubPublicKey string  `json:"hub_public_key"`
+	Icon         *string `json:"icon,omitempty"`
 	IsCategory   bool    `json:"is_category"`
+	Nsfw         *bool   `json:"nsfw,omitempty"`
 	ParentId     *string `json:"parent_id"`
 
-	// Unreachable True when the owning hub did not answer: the entry is the last list it gave, and the channel cannot be used until it answers again (a relayed call for it answers 502 `alliance_owner_unreachable`). Absent means false; hubs before 0.13 never send it (Wavvon-server#729).
+	// Shown Whether the caller keeps it in their channel list (`PUT /channels/{channel_id}/visibility`). Absent means true; hubs advertising `alliance.channels` send it.
+	Shown *bool `json:"shown,omitempty"`
+
+	// SlowmodeSecs As on the channel itself, like the description, icon, colour and banner above; each is omitted unless set. Hubs advertising `alliance.channels` send them.
+	SlowmodeSecs *int64 `json:"slowmode_secs,omitempty"`
+
+	// Unreachable True while the hub that owns the channel cannot be reached: the entry is the last list it gave, and a request about the channel answers 503 `allied_hub_unreachable` until the link is back. Absent means false; hubs before 0.13 never send it.
 	Unreachable *bool `json:"unreachable,omitempty"`
 }
 
@@ -1208,6 +1211,37 @@ type ChannelBan struct {
 	ChannelId string  `json:"channel_id"`
 	Pubkey    string  `json:"pubkey"`
 	Reason    *string `json:"reason"`
+}
+
+// ChannelMember defines model for ChannelMember.
+type ChannelMember struct {
+	Avatar *string `json:"avatar"`
+
+	// Crest A crest worn on this hub, from another hub, with the look this hub cached. Absent when none, or when the hub's crest policy hides it.
+	Crest       *WornCrest `json:"crest,omitempty"`
+	DisplayName *string    `json:"display_name"`
+
+	// GroupRole The role they are listed under: a role of the alliance in a shared channel, a separately displayed role of the hub in any other.
+	GroupRole         *string `json:"group_role"`
+	GroupRolePriority *int64  `json:"group_role_priority,omitempty"`
+	HubName           string  `json:"hub_name"`
+
+	// HubPublicKey The hub they are a member of.
+	HubPublicKey string `json:"hub_public_key"`
+
+	// HubUrl Where that hub is: the address to give when writing to them or befriending them from another hub. Omitted when the hub does not know its own.
+	HubUrl *string `json:"hub_url,omitempty"`
+
+	// NameColor The color of their name, `#RRGGBB`: their alliance role's in a shared channel, else the one their own hub shows. Omitted when they have none or the hub shows none.
+	NameColor *string `json:"name_color,omitempty"`
+
+	// Online False for someone invisible, like for someone offline.
+	Online    bool   `json:"online"`
+	PublicKey string `json:"public_key"`
+
+	// Status Known values: `online`, `away`, `dnd`. Read an unknown one as `online`.
+	Status       *string `json:"status,omitempty"`
+	StatusCustom *string `json:"status_custom,omitempty"`
 }
 
 // ChannelPermissions defines model for ChannelPermissions.
@@ -2141,7 +2175,6 @@ type MeInfo struct {
 		Name string  `json:"name"`
 		Url  string  `json:"url"`
 	} `json:"favorite_hubs,omitempty"`
-	FindableByAllies *bool `json:"findable_by_allies,omitempty"`
 
 	// HiddenBadges Badge ids hidden from other members on this card. Hubs advertising `badges.hide`.
 	HiddenBadges  *[]string `json:"hidden_badges,omitempty"`
@@ -2276,8 +2309,11 @@ type MyChannelPermissions struct {
 	ChannelId string `json:"channel_id"`
 
 	// IsOwner The hub's owner: every check passes.
-	IsOwner     *bool    `json:"is_owner,omitempty"`
-	Permissions []string `json:"permissions"`
+	IsOwner *bool `json:"is_owner,omitempty"`
+
+	// MemberOfOwner Asked through an allied hub by a member of the hub that owns the channel. They write there as themselves, so the list holds only reading and voice. Absent when false.
+	MemberOfOwner *bool    `json:"member_of_owner,omitempty"`
+	Permissions   []string `json:"permissions"`
 }
 
 // Notification defines model for Notification.
@@ -3275,6 +3311,10 @@ type TrustedCertType struct {
 type UnreadCount struct {
 	ChannelId string `json:"channel_id"`
 
+	// LastReadAt Up to where the caller read (unix ms, 0 = never). An
+	// allied hub counts its member's mentions from there.
+	LastReadAt *int64 `json:"last_read_at,omitempty"`
+
 	// MentionCount Of the unread, those addressed to the caller (mentions
 	// and replies). Capability `notifications.inbox`.
 	MentionCount *int64 `json:"mention_count,omitempty"`
@@ -3340,6 +3380,9 @@ type UserProfile struct {
 	Roles         []RoleSummary `json:"roles"`
 	ShowHubs      *bool         `json:"show_hubs,omitempty"`
 	StatusMessage *string       `json:"status_message"`
+
+	// UnreachableHub The name of the allied hub this person is a member of, present while that hub does not answer: only the name, the picture, the name color and the crest are filled in. The hub answers so within a few seconds instead of refusing.
+	UnreachableHub *string `json:"unreachable_hub,omitempty"`
 }
 
 // VoiceMute defines model for VoiceMute.
@@ -3352,6 +3395,8 @@ type VoiceMute struct {
 
 // VoiceParticipant defines model for VoiceParticipant.
 type VoiceParticipant struct {
+	// Camera Whether their camera is on. Omitted by a hub that does not say: unknown, not off.
+	Camera   *bool `json:"camera,omitempty"`
 	Deafened *bool `json:"deafened,omitempty"`
 
 	// DeviceChain The chain presented with device_record; omitted when none.
@@ -3587,7 +3632,7 @@ type WornCrest struct {
 	HubUrl  string   `json:"hub_url"`
 	Icon    *string  `json:"icon,omitempty"`
 
-	// ImageUrl This hub's cached copy, /crests/image/{hash}.
+	// ImageUrl The copy on the hub that answers: /crests/image/{hash}?from={key}, where the key is the hub that made the copy. Ask the address as it is.
 	ImageUrl  *string       `json:"image_url,omitempty"`
 	Kind      WornCrestKind `json:"kind"`
 	Level     int           `json:"level"`
@@ -4043,172 +4088,10 @@ type CreateAllianceChannelJSONBody struct {
 	IncludeDescendants *bool `json:"include_descendants,omitempty"`
 }
 
-// UploadAllianceChannelFileMultipartBody defines parameters for UploadAllianceChannelFile.
-type UploadAllianceChannelFileMultipartBody struct {
-	// AsFile Keep the original image bytes; download only.
-	AsFile *bool               `json:"as_file,omitempty"`
-	File   *openapi_types.File `json:"file,omitempty"`
-}
-
-// ListAllianceChannelEventsParams defines parameters for ListAllianceChannelEvents.
-type ListAllianceChannelEventsParams struct {
-	Upcoming *bool  `form:"upcoming,omitempty" json:"upcoming,omitempty"`
-	Limit    *int64 `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// CreateAllianceChannelEventJSONBody defines parameters for CreateAllianceChannelEvent.
-type CreateAllianceChannelEventJSONBody struct {
-	Description *string `json:"description"`
-	EndsAt      *int64  `json:"ends_at"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id              *openapi_types.UUID  `json:"id,omitempty"`
-	Location        *string              `json:"location"`
-	ReminderMinutes *int64               `json:"reminder_minutes"`
-	Slots           *[]CreateSlotRequest `json:"slots,omitempty"`
-
-	// StartsAt Unix timestamp
-	StartsAt int64  `json:"starts_at"`
-	Title    string `json:"title"`
-}
-
-// RsvpAllianceChannelEventJSONBody defines parameters for RsvpAllianceChannelEvent.
-type RsvpAllianceChannelEventJSONBody struct {
-	SlotId *string                                `json:"slot_id,omitempty"`
-	Status RsvpAllianceChannelEventJSONBodyStatus `json:"status"`
-}
-
-// RsvpAllianceChannelEventJSONBodyStatus defines parameters for RsvpAllianceChannelEvent.
-type RsvpAllianceChannelEventJSONBodyStatus string
-
-// ListAllianceChannelMessagesParams defines parameters for ListAllianceChannelMessages.
-type ListAllianceChannelMessagesParams struct {
-	// Cursor The `id` of the last message of the previous page, newest first. Forwarded to the owning hub when the channel is a partner's.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// CreateAllianceChannelMessageJSONBody defines parameters for CreateAllianceChannelMessage.
-type CreateAllianceChannelMessageJSONBody struct {
-	AttachmentIds *[]string       `json:"attachment_ids,omitempty"`
-	Content       string          `json:"content"`
-	Game          *GameLaunchCard `json:"game,omitempty"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id      *openapi_types.UUID `json:"id,omitempty"`
-	ReplyTo *string             `json:"reply_to,omitempty"`
-
-	// StickerId A sticker the owning hub holds, from `POST /alliances/{alliance_id}/channels/{channel_id}/stickers` (`alliance.stickers`).
-	StickerId *string `json:"sticker_id,omitempty"`
-}
-
-// ListAllianceChannelPollsParams defines parameters for ListAllianceChannelPolls.
-type ListAllianceChannelPollsParams struct {
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// CreateAllianceChannelPollJSONBody defines parameters for CreateAllianceChannelPoll.
-type CreateAllianceChannelPollJSONBody struct {
-	EndsAt *int64 `json:"ends_at"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id         *openapi_types.UUID `json:"id,omitempty"`
-	MaxChoices *int64              `json:"max_choices,omitempty"`
-	Options    []PollOption        `json:"options"`
-	Question   string              `json:"question"`
-}
-
-// VoteAllianceChannelPollJSONBody defines parameters for VoteAllianceChannelPoll.
-type VoteAllianceChannelPollJSONBody struct {
-	OptionIds []string `json:"option_ids"`
-}
-
-// ListAllianceChannelPostsParams defines parameters for ListAllianceChannelPosts.
-type ListAllianceChannelPostsParams struct {
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Tag Only posts carrying this tag id
-	Tag *string `form:"tag,omitempty" json:"tag,omitempty"`
-}
-
-// CreateAllianceChannelPostJSONBody defines parameters for CreateAllianceChannelPost.
-type CreateAllianceChannelPostJSONBody struct {
-	Attachments *[]struct {
-		Mime string `json:"mime"`
-		Name string `json:"name"`
-		Size int64  `json:"size"`
-		Url  string `json:"url"`
-	} `json:"attachments,omitempty"`
-	Body string `json:"body"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id     *openapi_types.UUID `json:"id,omitempty"`
-	TagIds *[]string           `json:"tag_ids,omitempty"`
-	Title  string              `json:"title"`
-}
-
-// GetAllianceChannelPostParams defines parameters for GetAllianceChannelPost.
-type GetAllianceChannelPostParams struct {
-	// After Reply ID cursor — return replies created after it
-	After *string `form:"after,omitempty" json:"after,omitempty"`
-	Limit *int64  `form:"limit,omitempty" json:"limit,omitempty"`
-}
-
-// CreateAllianceChannelPostReactionJSONBody defines parameters for CreateAllianceChannelPostReaction.
-type CreateAllianceChannelPostReactionJSONBody struct {
-	Emoji string `json:"emoji"`
-}
-
-// CreateAllianceChannelPostReplyJSONBody defines parameters for CreateAllianceChannelPostReply.
-type CreateAllianceChannelPostReplyJSONBody struct {
-	Attachments *[]struct {
-		Mime string `json:"mime"`
-		Name string `json:"name"`
-		Size int64  `json:"size"`
-		Url  string `json:"url"`
-	} `json:"attachments,omitempty"`
-	Body string `json:"body"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id *openapi_types.UUID `json:"id,omitempty"`
-
-	// ReplyToId For threaded replies
-	ReplyToId *string `json:"reply_to_id,omitempty"`
-}
-
-// CreateAllianceChannelReplyReactionJSONBody defines parameters for CreateAllianceChannelReplyReaction.
-type CreateAllianceChannelReplyReactionJSONBody struct {
-	Emoji string `json:"emoji"`
-}
-
-// EnsureAllianceChannelStickerJSONBody defines parameters for EnsureAllianceChannelSticker.
-type EnsureAllianceChannelStickerJSONBody struct {
-	// Name Cut to 32 characters by the hub.
-	Name         *string `json:"name,omitempty"`
-	OriginHubUrl string  `json:"origin_hub_url"`
-	Sha256       string  `json:"sha256"`
-}
-
 // FederationJoinAllianceJSONBody defines parameters for FederationJoinAlliance.
 type FederationJoinAllianceJSONBody struct {
 	HubUrl      string `json:"hub_url"`
 	InviteToken string `json:"invite_token"`
-}
-
-// ListAlliancePeopleParams defines parameters for ListAlliancePeople.
-type ListAlliancePeopleParams struct {
-	// Hub Public key of the hub to ask
-	Hub    *string `form:"hub,omitempty" json:"hub,omitempty"`
-	Q      *string `form:"q,omitempty" json:"q,omitempty"`
-	Limit  *int64  `form:"limit,omitempty" json:"limit,omitempty"`
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-}
-
-// SetAlliancePeopleVisibilityJSONBody defines parameters for SetAlliancePeopleVisibility.
-type SetAlliancePeopleVisibilityJSONBody struct {
-	Visible bool `json:"visible"`
 }
 
 // CreateAlliancePushInviteJSONBody defines parameters for CreateAlliancePushInvite.
@@ -4387,6 +4270,14 @@ type UpdateChannelJSONBodyChannelType string
 type CreateChannelBanJSONBody struct {
 	Pubkey string  `json:"pubkey"`
 	Reason *string `json:"reason"`
+}
+
+// ListChannelMembersParams defines parameters for ListChannelMembers.
+type ListChannelMembersParams struct {
+	Limit *int64 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `public_key` of the last member of the previous page
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListChannelMessagesParams defines parameters for ListChannelMessages.
@@ -4636,6 +4527,12 @@ type CreateConversationMessageJSONBody struct {
 	PlaintextSignerCert *SubkeyCert `json:"plaintext_signer_cert,omitempty"`
 }
 
+// GetCachedCrestImageParams defines parameters for GetCachedCrestImage.
+type GetCachedCrestImageParams struct {
+	// From Public key of the hub that made the copy. When this hub does not hold the image and is allied with that one, it fetches it there, checks the hash and keeps it.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+}
+
 // ListEventsParams defines parameters for ListEvents.
 type ListEventsParams struct {
 	// Upcoming Only events starting now or later
@@ -4665,6 +4562,18 @@ type CreateEventJSONBody struct {
 	Title    string `json:"title"`
 }
 
+// DeleteEventParams defines parameters for DeleteEvent.
+type DeleteEventParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+}
+
+// GetEventParams defines parameters for GetEvent.
+type GetEventParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+}
+
 // SetEventJSONBody defines parameters for SetEvent.
 type SetEventJSONBody struct {
 	Description     *string `json:"description,omitempty"`
@@ -4676,14 +4585,32 @@ type SetEventJSONBody struct {
 	Title           *string `json:"title,omitempty"`
 }
 
+// SetEventParams defines parameters for SetEvent.
+type SetEventParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+}
+
 // RsvpEventJSONBody defines parameters for RsvpEvent.
 type RsvpEventJSONBody struct {
 	SlotId *string                 `json:"slot_id,omitempty"`
 	Status RsvpEventJSONBodyStatus `json:"status"`
 }
 
+// RsvpEventParams defines parameters for RsvpEvent.
+type RsvpEventParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+}
+
 // RsvpEventJSONBodyStatus defines parameters for RsvpEvent.
 type RsvpEventJSONBodyStatus string
+
+// ListEventRsvpsParams defines parameters for ListEventRsvps.
+type ListEventRsvpsParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+}
 
 // UpdateEventSlotJSONBody defines parameters for UpdateEventSlot.
 type UpdateEventSlotJSONBody struct {
@@ -4786,92 +4713,6 @@ type CreateFederationDmJSONBody struct {
 	SignerCert *SubkeyCert `json:"signer_cert,omitempty"`
 }
 
-// CreateFederationEventJSONBody defines parameters for CreateFederationEvent.
-type CreateFederationEventJSONBody struct {
-	// CreatorLabel The remote user as the calling hub names them, e.g. [alice via hub-b]; heads the card posted here. At most 120 characters are kept.
-	CreatorLabel *string `json:"creator_label,omitempty"`
-
-	// CreatorPubkey The remote user the calling hub asserts
-	CreatorPubkey string  `json:"creator_pubkey"`
-	Description   *string `json:"description"`
-	EndsAt        *int64  `json:"ends_at"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id              *openapi_types.UUID  `json:"id,omitempty"`
-	Location        *string              `json:"location"`
-	ReminderMinutes *int64               `json:"reminder_minutes"`
-	Slots           *[]CreateSlotRequest `json:"slots,omitempty"`
-	StartsAt        int64                `json:"starts_at"`
-	Title           string               `json:"title"`
-}
-
-// RsvpFederationEventJSONBody defines parameters for RsvpFederationEvent.
-type RsvpFederationEventJSONBody struct {
-	SlotId *string                           `json:"slot_id,omitempty"`
-	Status RsvpFederationEventJSONBodyStatus `json:"status"`
-
-	// VoterPubkey The remote user the calling hub asserts
-	VoterPubkey string `json:"voter_pubkey"`
-}
-
-// RsvpFederationEventJSONBodyStatus defines parameters for RsvpFederationEvent.
-type RsvpFederationEventJSONBodyStatus string
-
-// CreateFederationForumChannelPostJSONBody defines parameters for CreateFederationForumChannelPost.
-type CreateFederationForumChannelPostJSONBody struct {
-	// AuthorPubkey The remote user the calling hub asserts
-	AuthorPubkey string `json:"author_pubkey"`
-	Body         string `json:"body"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id    *openapi_types.UUID `json:"id,omitempty"`
-	Title string              `json:"title"`
-}
-
-// DeleteFederationForumChannelPostJSONBody defines parameters for DeleteFederationForumChannelPost.
-type DeleteFederationForumChannelPostJSONBody struct {
-	AuthorPubkey string `json:"author_pubkey"`
-}
-
-// CreateFederationForumChannelPostReactionJSONBody defines parameters for CreateFederationForumChannelPostReaction.
-type CreateFederationForumChannelPostReactionJSONBody struct {
-	AuthorPubkey string `json:"author_pubkey"`
-	Emoji        string `json:"emoji"`
-}
-
-// DeleteFederationForumChannelPostReactionJSONBody defines parameters for DeleteFederationForumChannelPostReaction.
-type DeleteFederationForumChannelPostReactionJSONBody struct {
-	AuthorPubkey string `json:"author_pubkey"`
-}
-
-// CreateFederationForumChannelPostReplyJSONBody defines parameters for CreateFederationForumChannelPostReply.
-type CreateFederationForumChannelPostReplyJSONBody struct {
-	AuthorPubkey string `json:"author_pubkey"`
-	Body         string `json:"body"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id *openapi_types.UUID `json:"id,omitempty"`
-
-	// ReplyToId For threaded replies
-	ReplyToId *string `json:"reply_to_id,omitempty"`
-}
-
-// DeleteFederationForumChannelPostReplyJSONBody defines parameters for DeleteFederationForumChannelPostReply.
-type DeleteFederationForumChannelPostReplyJSONBody struct {
-	AuthorPubkey string `json:"author_pubkey"`
-}
-
-// CreateFederationForumChannelReplyReactionJSONBody defines parameters for CreateFederationForumChannelReplyReaction.
-type CreateFederationForumChannelReplyReactionJSONBody struct {
-	AuthorPubkey string `json:"author_pubkey"`
-	Emoji        string `json:"emoji"`
-}
-
-// DeleteFederationForumChannelReplyReactionJSONBody defines parameters for DeleteFederationForumChannelReplyReaction.
-type DeleteFederationForumChannelReplyReactionJSONBody struct {
-	AuthorPubkey string `json:"author_pubkey"`
-}
-
 // CreateFederationFriendOpJSONBody defines parameters for CreateFederationFriendOp.
 type CreateFederationFriendOpJSONBody struct {
 	ActorHubUrl   string                               `json:"actor_hub_url"`
@@ -4888,30 +4729,6 @@ type CreateFederationFriendOpJSONBodyKind string
 
 // ForwardIdentityControlJSONBody defines parameters for ForwardIdentityControl.
 type ForwardIdentityControlJSONBody = []ControlRecord
-
-// CreateFederationPollJSONBody defines parameters for CreateFederationPoll.
-type CreateFederationPollJSONBody struct {
-	// CreatorLabel The remote user as the calling hub names them, e.g. [alice via hub-b]; heads the card posted here. At most 120 characters are kept.
-	CreatorLabel *string `json:"creator_label,omitempty"`
-
-	// CreatorPubkey The remote user the calling hub asserts
-	CreatorPubkey string `json:"creator_pubkey"`
-	EndsAt        *int64 `json:"ends_at"`
-
-	// Id Made by the client and adopted by the hub, which makes one when it is absent. The same request sent again answers with what is stored; an id used by someone else or somewhere else is 409 `id_taken`.
-	Id         *openapi_types.UUID `json:"id,omitempty"`
-	MaxChoices *int64              `json:"max_choices,omitempty"`
-	Options    []PollOption        `json:"options"`
-	Question   string              `json:"question"`
-}
-
-// VoteFederationPollJSONBody defines parameters for VoteFederationPoll.
-type VoteFederationPollJSONBody struct {
-	OptionIds []string `json:"option_ids"`
-
-	// VoterPubkey The remote user the calling hub asserts
-	VoterPubkey string `json:"voter_pubkey"`
-}
 
 // FederatedRecoveryApprovalRequestJSONBody defines parameters for FederatedRecoveryApprovalRequest.
 type FederatedRecoveryApprovalRequestJSONBody = map[string]interface{}
@@ -5199,9 +5016,6 @@ type UpdateMeJSONBody struct {
 	// FavoriteHubs Full replacement; `[]` lists none. `null` or absent leaves it.
 	FavoriteHubs *[]FavoriteHub `json:"favorite_hubs"`
 
-	// FindableByAllies List me to members of allied hubs (see `GET /alliances/{alliance_id}/people`). Per hub, off by default; only takes effect while the alliance's own `people_visible` switch is on. Hubs advertising `alliance.people`.
-	FindableByAllies *bool `json:"findable_by_allies,omitempty"`
-
 	// HiddenBadges Ids of badges (the `id` in `GET /users/{pubkey}/profile` badges) to hide from other members on this hub's card. Full replacement; `[]` unhides all. At most 200 non-empty ids, else 400. Behind the `badges.hide` capability.
 	HiddenBadges  *[]string `json:"hidden_badges"`
 	NameColor     *string   `json:"name_color,omitempty"`
@@ -5255,6 +5069,12 @@ type ListMeEventsParams struct {
 // ReportMessageJSONBody defines parameters for ReportMessage.
 type ReportMessageJSONBody struct {
 	Reason *string `json:"reason,omitempty"`
+}
+
+// ReportMessageParams defines parameters for ReportMessage.
+type ReportMessageParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
 }
 
 // ListBanlistFlagsParams defines parameters for ListBanlistFlags.
@@ -5330,10 +5150,28 @@ type ListNotificationsParams struct {
 	Unread *bool `form:"unread,omitempty" json:"unread,omitempty"`
 }
 
+// DeletePollParams defines parameters for DeletePoll.
+type DeletePollParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+}
+
+// GetPollParams defines parameters for GetPoll.
+type GetPollParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+}
+
 // VotePollJSONBody defines parameters for VotePoll.
 type VotePollJSONBody struct {
 	// OptionIds Must not exceed the poll's max_choices
 	OptionIds []string `json:"option_ids"`
+}
+
+// VotePollParams defines parameters for VotePoll.
+type VotePollParams struct {
+	// ChannelId The channel it is in. Needed when an allied hub owns that channel (alliance-channels.md); ignored otherwise.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
 }
 
 // GetPreviewParams defines parameters for GetPreview.
@@ -5570,6 +5408,12 @@ type ExplainUserPermissionsParams struct {
 	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
 }
 
+// GetUserProfileParams defines parameters for GetUserProfile.
+type GetUserProfileParams struct {
+	// ChannelId The channel the person was met in. For a channel of an allied hub it is that hub that answers, so the profile of anyone who can read it is found. Hubs that predate `alliance.channels` ignore it.
+	ChannelId *string `form:"channel_id,omitempty" json:"channel_id,omitempty"`
+}
+
 // LeaveVoiceJSONBody defines parameters for LeaveVoice.
 type LeaveVoiceJSONBody struct {
 	ChannelId string `json:"channel_id"`
@@ -5727,44 +5571,8 @@ type AcceptPendingAllianceInviteJSONRequestBody AcceptPendingAllianceInviteJSONB
 // CreateAllianceChannelJSONRequestBody defines body for CreateAllianceChannel for application/json ContentType.
 type CreateAllianceChannelJSONRequestBody CreateAllianceChannelJSONBody
 
-// UploadAllianceChannelFileMultipartRequestBody defines body for UploadAllianceChannelFile for multipart/form-data ContentType.
-type UploadAllianceChannelFileMultipartRequestBody UploadAllianceChannelFileMultipartBody
-
-// CreateAllianceChannelEventJSONRequestBody defines body for CreateAllianceChannelEvent for application/json ContentType.
-type CreateAllianceChannelEventJSONRequestBody CreateAllianceChannelEventJSONBody
-
-// RsvpAllianceChannelEventJSONRequestBody defines body for RsvpAllianceChannelEvent for application/json ContentType.
-type RsvpAllianceChannelEventJSONRequestBody RsvpAllianceChannelEventJSONBody
-
-// CreateAllianceChannelMessageJSONRequestBody defines body for CreateAllianceChannelMessage for application/json ContentType.
-type CreateAllianceChannelMessageJSONRequestBody CreateAllianceChannelMessageJSONBody
-
-// CreateAllianceChannelPollJSONRequestBody defines body for CreateAllianceChannelPoll for application/json ContentType.
-type CreateAllianceChannelPollJSONRequestBody CreateAllianceChannelPollJSONBody
-
-// VoteAllianceChannelPollJSONRequestBody defines body for VoteAllianceChannelPoll for application/json ContentType.
-type VoteAllianceChannelPollJSONRequestBody VoteAllianceChannelPollJSONBody
-
-// CreateAllianceChannelPostJSONRequestBody defines body for CreateAllianceChannelPost for application/json ContentType.
-type CreateAllianceChannelPostJSONRequestBody CreateAllianceChannelPostJSONBody
-
-// CreateAllianceChannelPostReactionJSONRequestBody defines body for CreateAllianceChannelPostReaction for application/json ContentType.
-type CreateAllianceChannelPostReactionJSONRequestBody CreateAllianceChannelPostReactionJSONBody
-
-// CreateAllianceChannelPostReplyJSONRequestBody defines body for CreateAllianceChannelPostReply for application/json ContentType.
-type CreateAllianceChannelPostReplyJSONRequestBody CreateAllianceChannelPostReplyJSONBody
-
-// CreateAllianceChannelReplyReactionJSONRequestBody defines body for CreateAllianceChannelReplyReaction for application/json ContentType.
-type CreateAllianceChannelReplyReactionJSONRequestBody CreateAllianceChannelReplyReactionJSONBody
-
-// EnsureAllianceChannelStickerJSONRequestBody defines body for EnsureAllianceChannelSticker for application/json ContentType.
-type EnsureAllianceChannelStickerJSONRequestBody EnsureAllianceChannelStickerJSONBody
-
 // FederationJoinAllianceJSONRequestBody defines body for FederationJoinAlliance for application/json ContentType.
 type FederationJoinAllianceJSONRequestBody FederationJoinAllianceJSONBody
-
-// SetAlliancePeopleVisibilityJSONRequestBody defines body for SetAlliancePeopleVisibility for application/json ContentType.
-type SetAlliancePeopleVisibilityJSONRequestBody SetAlliancePeopleVisibilityJSONBody
 
 // CreateAlliancePushInviteJSONRequestBody defines body for CreateAlliancePushInvite for application/json ContentType.
 type CreateAlliancePushInviteJSONRequestBody CreateAlliancePushInviteJSONBody
@@ -5904,47 +5712,11 @@ type CreateFederationBadgeOfferJSONRequestBody CreateFederationBadgeOfferJSONBod
 // CreateFederationDmJSONRequestBody defines body for CreateFederationDm for application/json ContentType.
 type CreateFederationDmJSONRequestBody CreateFederationDmJSONBody
 
-// CreateFederationEventJSONRequestBody defines body for CreateFederationEvent for application/json ContentType.
-type CreateFederationEventJSONRequestBody CreateFederationEventJSONBody
-
-// RsvpFederationEventJSONRequestBody defines body for RsvpFederationEvent for application/json ContentType.
-type RsvpFederationEventJSONRequestBody RsvpFederationEventJSONBody
-
-// CreateFederationForumChannelPostJSONRequestBody defines body for CreateFederationForumChannelPost for application/json ContentType.
-type CreateFederationForumChannelPostJSONRequestBody CreateFederationForumChannelPostJSONBody
-
-// DeleteFederationForumChannelPostJSONRequestBody defines body for DeleteFederationForumChannelPost for application/json ContentType.
-type DeleteFederationForumChannelPostJSONRequestBody DeleteFederationForumChannelPostJSONBody
-
-// CreateFederationForumChannelPostReactionJSONRequestBody defines body for CreateFederationForumChannelPostReaction for application/json ContentType.
-type CreateFederationForumChannelPostReactionJSONRequestBody CreateFederationForumChannelPostReactionJSONBody
-
-// DeleteFederationForumChannelPostReactionJSONRequestBody defines body for DeleteFederationForumChannelPostReaction for application/json ContentType.
-type DeleteFederationForumChannelPostReactionJSONRequestBody DeleteFederationForumChannelPostReactionJSONBody
-
-// CreateFederationForumChannelPostReplyJSONRequestBody defines body for CreateFederationForumChannelPostReply for application/json ContentType.
-type CreateFederationForumChannelPostReplyJSONRequestBody CreateFederationForumChannelPostReplyJSONBody
-
-// DeleteFederationForumChannelPostReplyJSONRequestBody defines body for DeleteFederationForumChannelPostReply for application/json ContentType.
-type DeleteFederationForumChannelPostReplyJSONRequestBody DeleteFederationForumChannelPostReplyJSONBody
-
-// CreateFederationForumChannelReplyReactionJSONRequestBody defines body for CreateFederationForumChannelReplyReaction for application/json ContentType.
-type CreateFederationForumChannelReplyReactionJSONRequestBody CreateFederationForumChannelReplyReactionJSONBody
-
-// DeleteFederationForumChannelReplyReactionJSONRequestBody defines body for DeleteFederationForumChannelReplyReaction for application/json ContentType.
-type DeleteFederationForumChannelReplyReactionJSONRequestBody DeleteFederationForumChannelReplyReactionJSONBody
-
 // CreateFederationFriendOpJSONRequestBody defines body for CreateFederationFriendOp for application/json ContentType.
 type CreateFederationFriendOpJSONRequestBody CreateFederationFriendOpJSONBody
 
 // ForwardIdentityControlJSONRequestBody defines body for ForwardIdentityControl for application/json ContentType.
 type ForwardIdentityControlJSONRequestBody = ForwardIdentityControlJSONBody
-
-// CreateFederationPollJSONRequestBody defines body for CreateFederationPoll for application/json ContentType.
-type CreateFederationPollJSONRequestBody CreateFederationPollJSONBody
-
-// VoteFederationPollJSONRequestBody defines body for VoteFederationPoll for application/json ContentType.
-type VoteFederationPollJSONRequestBody VoteFederationPollJSONBody
 
 // FederatedRecoveryApprovalRequestJSONRequestBody defines body for FederatedRecoveryApprovalRequest for application/json ContentType.
 type FederatedRecoveryApprovalRequestJSONRequestBody = FederatedRecoveryApprovalRequestJSONBody
@@ -6695,88 +6467,11 @@ type ClientInterface interface {
 	// DeleteAllianceChannel request
 	DeleteAllianceChannel(ctx context.Context, allianceId string, channelId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UploadAllianceChannelFileWithBody request with any body
-	UploadAllianceChannelFileWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// ListAllianceEmojis request
+	ListAllianceEmojis(ctx context.Context, allianceId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListAllianceChannelEvents request
-	ListAllianceChannelEvents(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateAllianceChannelEventWithBody request with any body
-	CreateAllianceChannelEventWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateAllianceChannelEvent(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RsvpAllianceChannelEventWithBody request with any body
-	RsvpAllianceChannelEventWithBody(ctx context.Context, allianceId string, channelId string, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	RsvpAllianceChannelEvent(ctx context.Context, allianceId string, channelId string, eventId string, body RsvpAllianceChannelEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListAllianceChannelMessages request
-	ListAllianceChannelMessages(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateAllianceChannelMessageWithBody request with any body
-	CreateAllianceChannelMessageWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateAllianceChannelMessage(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteAllianceChannelMessage request
-	DeleteAllianceChannelMessage(ctx context.Context, allianceId string, channelId string, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListAllianceChannelPolls request
-	ListAllianceChannelPolls(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPollsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateAllianceChannelPollWithBody request with any body
-	CreateAllianceChannelPollWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateAllianceChannelPoll(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelPollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// VoteAllianceChannelPollWithBody request with any body
-	VoteAllianceChannelPollWithBody(ctx context.Context, allianceId string, channelId string, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	VoteAllianceChannelPoll(ctx context.Context, allianceId string, channelId string, pollId string, body VoteAllianceChannelPollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListAllianceChannelPosts request
-	ListAllianceChannelPosts(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPostsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateAllianceChannelPostWithBody request with any body
-	CreateAllianceChannelPostWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateAllianceChannelPost(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteAllianceChannelPost request
-	DeleteAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetAllianceChannelPost request
-	GetAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateAllianceChannelPostReactionWithBody request with any body
-	CreateAllianceChannelPostReactionWithBody(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateAllianceChannelPostReaction(ctx context.Context, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteAllianceChannelPostReaction request
-	DeleteAllianceChannelPostReaction(ctx context.Context, allianceId string, channelId string, postId string, emoji string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateAllianceChannelPostReplyWithBody request with any body
-	CreateAllianceChannelPostReplyWithBody(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateAllianceChannelPostReply(ctx context.Context, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteAllianceChannelPostReply request
-	DeleteAllianceChannelPostReply(ctx context.Context, allianceId string, channelId string, postId string, replyId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateAllianceChannelReplyReactionWithBody request with any body
-	CreateAllianceChannelReplyReactionWithBody(ctx context.Context, allianceId string, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateAllianceChannelReplyReaction(ctx context.Context, allianceId string, channelId string, postId string, replyId string, body CreateAllianceChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteAllianceChannelReplyReaction request
-	DeleteAllianceChannelReplyReaction(ctx context.Context, allianceId string, channelId string, postId string, replyId string, emoji string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// EnsureAllianceChannelStickerWithBody request with any body
-	EnsureAllianceChannelStickerWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	EnsureAllianceChannelSticker(ctx context.Context, allianceId string, channelId string, body EnsureAllianceChannelStickerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// GetAllianceEmojiImage request
+	GetAllianceEmojiImage(ctx context.Context, allianceId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// InviteToAlliance request
 	InviteToAlliance(ctx context.Context, allianceId string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6797,14 +6492,6 @@ type ClientInterface interface {
 
 	// SetAllianceManager request
 	SetAllianceManager(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListAlliancePeople request
-	ListAlliancePeople(ctx context.Context, allianceId string, params *ListAlliancePeopleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// SetAlliancePeopleVisibilityWithBody request with any body
-	SetAlliancePeopleVisibilityWithBody(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	SetAlliancePeopleVisibility(ctx context.Context, allianceId string, body SetAlliancePeopleVisibilityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateAlliancePushInviteWithBody request with any body
 	CreateAlliancePushInviteWithBody(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6951,6 +6638,9 @@ type ClientInterface interface {
 	// DeleteChannelBan request
 	DeleteChannelBan(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListChannelMembers request
+	ListChannelMembers(ctx context.Context, channelId string, params *ListChannelMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListChannelMessages request
 	ListChannelMessages(ctx context.Context, channelId string, params *ListChannelMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -6961,6 +6651,9 @@ type ClientInterface interface {
 
 	// DeleteChannelMessage request
 	DeleteChannelMessage(ctx context.Context, channelId string, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetChannelMessage request
+	GetChannelMessage(ctx context.Context, channelId string, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateChannelMessageWithBody request with any body
 	UpdateChannelMessageWithBody(ctx context.Context, channelId string, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7173,7 +6866,7 @@ type ClientInterface interface {
 	GetHeldCrest(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCachedCrestImage request
-	GetCachedCrestImage(ctx context.Context, hash string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetCachedCrestImage(ctx context.Context, hash string, params *GetCachedCrestImageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEmojis request
 	ListEmojis(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7190,26 +6883,26 @@ type ClientInterface interface {
 	CreateEvent(ctx context.Context, body CreateEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteEvent request
-	DeleteEvent(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteEvent(ctx context.Context, eventId string, params *DeleteEventParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetEvent request
-	GetEvent(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetEvent(ctx context.Context, eventId string, params *GetEventParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetEventWithBody request with any body
-	SetEventWithBody(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SetEventWithBody(ctx context.Context, eventId string, params *SetEventParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	SetEvent(ctx context.Context, eventId string, body SetEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SetEvent(ctx context.Context, eventId string, params *SetEventParams, body SetEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEventAssignments request
 	ListEventAssignments(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RsvpEventWithBody request with any body
-	RsvpEventWithBody(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RsvpEventWithBody(ctx context.Context, eventId string, params *RsvpEventParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	RsvpEvent(ctx context.Context, eventId string, body RsvpEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RsvpEvent(ctx context.Context, eventId string, params *RsvpEventParams, body RsvpEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEventRsvps request
-	ListEventRsvps(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListEventRsvps(ctx context.Context, eventId string, params *ListEventRsvpsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateEventSlotWithBody request with any body
 	CreateEventSlotWithBody(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7271,56 +6964,6 @@ type ClientInterface interface {
 
 	CreateFederationDm(ctx context.Context, body CreateFederationDmJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateFederationEventWithBody request with any body
-	CreateFederationEventWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateFederationEvent(ctx context.Context, channelId string, body CreateFederationEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RsvpFederationEventWithBody request with any body
-	RsvpFederationEventWithBody(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	RsvpFederationEvent(ctx context.Context, eventId string, body RsvpFederationEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateFederationForumChannelPostWithBody request with any body
-	CreateFederationForumChannelPostWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateFederationForumChannelPost(ctx context.Context, channelId string, body CreateFederationForumChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteFederationForumChannelPostWithBody request with any body
-	DeleteFederationForumChannelPostWithBody(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	DeleteFederationForumChannelPost(ctx context.Context, channelId string, postId string, body DeleteFederationForumChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateFederationForumChannelPostReactionWithBody request with any body
-	CreateFederationForumChannelPostReactionWithBody(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateFederationForumChannelPostReaction(ctx context.Context, channelId string, postId string, body CreateFederationForumChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteFederationForumChannelPostReactionWithBody request with any body
-	DeleteFederationForumChannelPostReactionWithBody(ctx context.Context, channelId string, postId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	DeleteFederationForumChannelPostReaction(ctx context.Context, channelId string, postId string, emoji string, body DeleteFederationForumChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateFederationForumChannelPostReplyWithBody request with any body
-	CreateFederationForumChannelPostReplyWithBody(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateFederationForumChannelPostReply(ctx context.Context, channelId string, postId string, body CreateFederationForumChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteFederationForumChannelPostReplyWithBody request with any body
-	DeleteFederationForumChannelPostReplyWithBody(ctx context.Context, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	DeleteFederationForumChannelPostReply(ctx context.Context, channelId string, postId string, replyId string, body DeleteFederationForumChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateFederationForumChannelReplyReactionWithBody request with any body
-	CreateFederationForumChannelReplyReactionWithBody(ctx context.Context, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateFederationForumChannelReplyReaction(ctx context.Context, channelId string, postId string, replyId string, body CreateFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteFederationForumChannelReplyReactionWithBody request with any body
-	DeleteFederationForumChannelReplyReactionWithBody(ctx context.Context, channelId string, postId string, replyId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	DeleteFederationForumChannelReplyReaction(ctx context.Context, channelId string, postId string, replyId string, emoji string, body DeleteFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// CreateFederationFriendOpWithBody request with any body
 	CreateFederationFriendOpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -7331,18 +6974,14 @@ type ClientInterface interface {
 
 	ForwardIdentityControl(ctx context.Context, pubkey string, body ForwardIdentityControlJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// OpenAllianceLink request
+	OpenAllianceLink(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetFederationListing request
 	GetFederationListing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateFederationPollWithBody request with any body
-	CreateFederationPollWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateFederationPoll(ctx context.Context, channelId string, body CreateFederationPollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// VoteFederationPollWithBody request with any body
-	VoteFederationPollWithBody(ctx context.Context, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	VoteFederationPoll(ctx context.Context, pollId string, body VoteFederationPollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// GetMemberProfileForAlly request
+	GetMemberProfileForAlly(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FederatedRecoveryApprovalRequestWithBody request with any body
 	FederatedRecoveryApprovalRequestWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7716,9 +7355,9 @@ type ClientInterface interface {
 	ListMeEvents(ctx context.Context, params *ListMeEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReportMessageWithBody request with any body
-	ReportMessageWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ReportMessageWithBody(ctx context.Context, id string, params *ReportMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	ReportMessage(ctx context.Context, id string, body ReportMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ReportMessage(ctx context.Context, id string, params *ReportMessageParams, body ReportMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetMetrics request
 	GetMetrics(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7782,15 +7421,15 @@ type ClientInterface interface {
 	ListPermissions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeletePoll request
-	DeletePoll(ctx context.Context, pollId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeletePoll(ctx context.Context, pollId string, params *DeletePollParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPoll request
-	GetPoll(ctx context.Context, pollId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetPoll(ctx context.Context, pollId string, params *GetPollParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// VotePollWithBody request with any body
-	VotePollWithBody(ctx context.Context, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	VotePollWithBody(ctx context.Context, pollId string, params *VotePollParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	VotePoll(ctx context.Context, pollId string, body VotePollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	VotePoll(ctx context.Context, pollId string, params *VotePollParams, body VotePollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPreview request
 	GetPreview(ctx context.Context, params *GetPreviewParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -7986,7 +7625,7 @@ type ClientInterface interface {
 	ExplainUserPermissions(ctx context.Context, pubkey string, params *ExplainUserPermissionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetUserProfile request
-	GetUserProfile(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetUserProfile(ctx context.Context, pubkey string, params *GetUserProfileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListUserRoles request
 	ListUserRoles(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9688,8 +9327,8 @@ func (c *Client) DeleteAllianceChannel(ctx context.Context, allianceId string, c
 	return c.Client.Do(req)
 }
 
-func (c *Client) UploadAllianceChannelFileWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUploadAllianceChannelFileRequestWithBody(c.Server, allianceId, channelId, contentType, body)
+func (c *Client) ListAllianceEmojis(ctx context.Context, allianceId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAllianceEmojisRequest(c.Server, allianceId)
 	if err != nil {
 		return nil, err
 	}
@@ -9700,356 +9339,8 @@ func (c *Client) UploadAllianceChannelFileWithBody(ctx context.Context, alliance
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAllianceChannelEvents(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAllianceChannelEventsRequest(c.Server, allianceId, channelId, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelEventWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelEventRequestWithBody(c.Server, allianceId, channelId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelEvent(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelEventRequest(c.Server, allianceId, channelId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) RsvpAllianceChannelEventWithBody(ctx context.Context, allianceId string, channelId string, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRsvpAllianceChannelEventRequestWithBody(c.Server, allianceId, channelId, eventId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) RsvpAllianceChannelEvent(ctx context.Context, allianceId string, channelId string, eventId string, body RsvpAllianceChannelEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRsvpAllianceChannelEventRequest(c.Server, allianceId, channelId, eventId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListAllianceChannelMessages(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAllianceChannelMessagesRequest(c.Server, allianceId, channelId, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelMessageWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelMessageRequestWithBody(c.Server, allianceId, channelId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelMessage(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelMessageRequest(c.Server, allianceId, channelId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteAllianceChannelMessage(ctx context.Context, allianceId string, channelId string, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAllianceChannelMessageRequest(c.Server, allianceId, channelId, messageId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListAllianceChannelPolls(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPollsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAllianceChannelPollsRequest(c.Server, allianceId, channelId, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelPollWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelPollRequestWithBody(c.Server, allianceId, channelId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelPoll(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelPollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelPollRequest(c.Server, allianceId, channelId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) VoteAllianceChannelPollWithBody(ctx context.Context, allianceId string, channelId string, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewVoteAllianceChannelPollRequestWithBody(c.Server, allianceId, channelId, pollId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) VoteAllianceChannelPoll(ctx context.Context, allianceId string, channelId string, pollId string, body VoteAllianceChannelPollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewVoteAllianceChannelPollRequest(c.Server, allianceId, channelId, pollId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListAllianceChannelPosts(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPostsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAllianceChannelPostsRequest(c.Server, allianceId, channelId, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelPostWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelPostRequestWithBody(c.Server, allianceId, channelId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelPost(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelPostRequest(c.Server, allianceId, channelId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAllianceChannelPostRequest(c.Server, allianceId, channelId, postId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) GetAllianceChannelPost(ctx context.Context, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAllianceChannelPostRequest(c.Server, allianceId, channelId, postId, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelPostReactionWithBody(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelPostReactionRequestWithBody(c.Server, allianceId, channelId, postId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelPostReaction(ctx context.Context, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelPostReactionRequest(c.Server, allianceId, channelId, postId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteAllianceChannelPostReaction(ctx context.Context, allianceId string, channelId string, postId string, emoji string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAllianceChannelPostReactionRequest(c.Server, allianceId, channelId, postId, emoji)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelPostReplyWithBody(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelPostReplyRequestWithBody(c.Server, allianceId, channelId, postId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelPostReply(ctx context.Context, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelPostReplyRequest(c.Server, allianceId, channelId, postId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteAllianceChannelPostReply(ctx context.Context, allianceId string, channelId string, postId string, replyId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAllianceChannelPostReplyRequest(c.Server, allianceId, channelId, postId, replyId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelReplyReactionWithBody(ctx context.Context, allianceId string, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelReplyReactionRequestWithBody(c.Server, allianceId, channelId, postId, replyId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAllianceChannelReplyReaction(ctx context.Context, allianceId string, channelId string, postId string, replyId string, body CreateAllianceChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAllianceChannelReplyReactionRequest(c.Server, allianceId, channelId, postId, replyId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteAllianceChannelReplyReaction(ctx context.Context, allianceId string, channelId string, postId string, replyId string, emoji string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAllianceChannelReplyReactionRequest(c.Server, allianceId, channelId, postId, replyId, emoji)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) EnsureAllianceChannelStickerWithBody(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewEnsureAllianceChannelStickerRequestWithBody(c.Server, allianceId, channelId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) EnsureAllianceChannelSticker(ctx context.Context, allianceId string, channelId string, body EnsureAllianceChannelStickerJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewEnsureAllianceChannelStickerRequest(c.Server, allianceId, channelId, body)
+func (c *Client) GetAllianceEmojiImage(ctx context.Context, allianceId string, id string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAllianceEmojiImageRequest(c.Server, allianceId, id)
 	if err != nil {
 		return nil, err
 	}
@@ -10134,42 +9425,6 @@ func (c *Client) DeleteAllianceManager(ctx context.Context, allianceId string, r
 
 func (c *Client) SetAllianceManager(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetAllianceManagerRequest(c.Server, allianceId, roleId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListAlliancePeople(ctx context.Context, allianceId string, params *ListAlliancePeopleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAlliancePeopleRequest(c.Server, allianceId, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) SetAlliancePeopleVisibilityWithBody(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetAlliancePeopleVisibilityRequestWithBody(c.Server, allianceId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) SetAlliancePeopleVisibility(ctx context.Context, allianceId string, body SetAlliancePeopleVisibilityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetAlliancePeopleVisibilityRequest(c.Server, allianceId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10816,6 +10071,18 @@ func (c *Client) DeleteChannelBan(ctx context.Context, channelId string, pubkey 
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListChannelMembers(ctx context.Context, channelId string, params *ListChannelMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChannelMembersRequest(c.Server, channelId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListChannelMessages(ctx context.Context, channelId string, params *ListChannelMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListChannelMessagesRequest(c.Server, channelId, params)
 	if err != nil {
@@ -10854,6 +10121,18 @@ func (c *Client) CreateChannelMessage(ctx context.Context, channelId string, bod
 
 func (c *Client) DeleteChannelMessage(ctx context.Context, channelId string, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteChannelMessageRequest(c.Server, channelId, messageId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetChannelMessage(ctx context.Context, channelId string, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetChannelMessageRequest(c.Server, channelId, messageId)
 	if err != nil {
 		return nil, err
 	}
@@ -11776,8 +11055,8 @@ func (c *Client) GetHeldCrest(ctx context.Context, pubkey string, reqEditors ...
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetCachedCrestImage(ctx context.Context, hash string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetCachedCrestImageRequest(c.Server, hash)
+func (c *Client) GetCachedCrestImage(ctx context.Context, hash string, params *GetCachedCrestImageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCachedCrestImageRequest(c.Server, hash, params)
 	if err != nil {
 		return nil, err
 	}
@@ -11848,8 +11127,8 @@ func (c *Client) CreateEvent(ctx context.Context, body CreateEventJSONRequestBod
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeleteEvent(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteEventRequest(c.Server, eventId)
+func (c *Client) DeleteEvent(ctx context.Context, eventId string, params *DeleteEventParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteEventRequest(c.Server, eventId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -11860,8 +11139,8 @@ func (c *Client) DeleteEvent(ctx context.Context, eventId string, reqEditors ...
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetEvent(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetEventRequest(c.Server, eventId)
+func (c *Client) GetEvent(ctx context.Context, eventId string, params *GetEventParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEventRequest(c.Server, eventId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -11872,8 +11151,8 @@ func (c *Client) GetEvent(ctx context.Context, eventId string, reqEditors ...Req
 	return c.Client.Do(req)
 }
 
-func (c *Client) SetEventWithBody(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetEventRequestWithBody(c.Server, eventId, contentType, body)
+func (c *Client) SetEventWithBody(ctx context.Context, eventId string, params *SetEventParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetEventRequestWithBody(c.Server, eventId, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11884,8 +11163,8 @@ func (c *Client) SetEventWithBody(ctx context.Context, eventId string, contentTy
 	return c.Client.Do(req)
 }
 
-func (c *Client) SetEvent(ctx context.Context, eventId string, body SetEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSetEventRequest(c.Server, eventId, body)
+func (c *Client) SetEvent(ctx context.Context, eventId string, params *SetEventParams, body SetEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetEventRequest(c.Server, eventId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11908,8 +11187,8 @@ func (c *Client) ListEventAssignments(ctx context.Context, eventId string, reqEd
 	return c.Client.Do(req)
 }
 
-func (c *Client) RsvpEventWithBody(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRsvpEventRequestWithBody(c.Server, eventId, contentType, body)
+func (c *Client) RsvpEventWithBody(ctx context.Context, eventId string, params *RsvpEventParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRsvpEventRequestWithBody(c.Server, eventId, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11920,8 +11199,8 @@ func (c *Client) RsvpEventWithBody(ctx context.Context, eventId string, contentT
 	return c.Client.Do(req)
 }
 
-func (c *Client) RsvpEvent(ctx context.Context, eventId string, body RsvpEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRsvpEventRequest(c.Server, eventId, body)
+func (c *Client) RsvpEvent(ctx context.Context, eventId string, params *RsvpEventParams, body RsvpEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRsvpEventRequest(c.Server, eventId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11932,8 +11211,8 @@ func (c *Client) RsvpEvent(ctx context.Context, eventId string, body RsvpEventJS
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListEventRsvps(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListEventRsvpsRequest(c.Server, eventId)
+func (c *Client) ListEventRsvps(ctx context.Context, eventId string, params *ListEventRsvpsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListEventRsvpsRequest(c.Server, eventId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -12220,246 +11499,6 @@ func (c *Client) CreateFederationDm(ctx context.Context, body CreateFederationDm
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateFederationEventWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationEventRequestWithBody(c.Server, channelId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationEvent(ctx context.Context, channelId string, body CreateFederationEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationEventRequest(c.Server, channelId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) RsvpFederationEventWithBody(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRsvpFederationEventRequestWithBody(c.Server, eventId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) RsvpFederationEvent(ctx context.Context, eventId string, body RsvpFederationEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRsvpFederationEventRequest(c.Server, eventId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationForumChannelPostWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationForumChannelPostRequestWithBody(c.Server, channelId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationForumChannelPost(ctx context.Context, channelId string, body CreateFederationForumChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationForumChannelPostRequest(c.Server, channelId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteFederationForumChannelPostWithBody(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFederationForumChannelPostRequestWithBody(c.Server, channelId, postId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteFederationForumChannelPost(ctx context.Context, channelId string, postId string, body DeleteFederationForumChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFederationForumChannelPostRequest(c.Server, channelId, postId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationForumChannelPostReactionWithBody(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationForumChannelPostReactionRequestWithBody(c.Server, channelId, postId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationForumChannelPostReaction(ctx context.Context, channelId string, postId string, body CreateFederationForumChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationForumChannelPostReactionRequest(c.Server, channelId, postId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteFederationForumChannelPostReactionWithBody(ctx context.Context, channelId string, postId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFederationForumChannelPostReactionRequestWithBody(c.Server, channelId, postId, emoji, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteFederationForumChannelPostReaction(ctx context.Context, channelId string, postId string, emoji string, body DeleteFederationForumChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFederationForumChannelPostReactionRequest(c.Server, channelId, postId, emoji, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationForumChannelPostReplyWithBody(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationForumChannelPostReplyRequestWithBody(c.Server, channelId, postId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationForumChannelPostReply(ctx context.Context, channelId string, postId string, body CreateFederationForumChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationForumChannelPostReplyRequest(c.Server, channelId, postId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteFederationForumChannelPostReplyWithBody(ctx context.Context, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFederationForumChannelPostReplyRequestWithBody(c.Server, channelId, postId, replyId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteFederationForumChannelPostReply(ctx context.Context, channelId string, postId string, replyId string, body DeleteFederationForumChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFederationForumChannelPostReplyRequest(c.Server, channelId, postId, replyId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationForumChannelReplyReactionWithBody(ctx context.Context, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationForumChannelReplyReactionRequestWithBody(c.Server, channelId, postId, replyId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationForumChannelReplyReaction(ctx context.Context, channelId string, postId string, replyId string, body CreateFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationForumChannelReplyReactionRequest(c.Server, channelId, postId, replyId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteFederationForumChannelReplyReactionWithBody(ctx context.Context, channelId string, postId string, replyId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFederationForumChannelReplyReactionRequestWithBody(c.Server, channelId, postId, replyId, emoji, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteFederationForumChannelReplyReaction(ctx context.Context, channelId string, postId string, replyId string, emoji string, body DeleteFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFederationForumChannelReplyReactionRequest(c.Server, channelId, postId, replyId, emoji, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) CreateFederationFriendOpWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateFederationFriendOpRequestWithBody(c.Server, contentType, body)
 	if err != nil {
@@ -12508,6 +11547,18 @@ func (c *Client) ForwardIdentityControl(ctx context.Context, pubkey string, body
 	return c.Client.Do(req)
 }
 
+func (c *Client) OpenAllianceLink(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOpenAllianceLinkRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) GetFederationListing(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFederationListingRequest(c.Server)
 	if err != nil {
@@ -12520,44 +11571,8 @@ func (c *Client) GetFederationListing(ctx context.Context, reqEditors ...Request
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateFederationPollWithBody(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationPollRequestWithBody(c.Server, channelId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateFederationPoll(ctx context.Context, channelId string, body CreateFederationPollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFederationPollRequest(c.Server, channelId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) VoteFederationPollWithBody(ctx context.Context, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewVoteFederationPollRequestWithBody(c.Server, pollId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) VoteFederationPoll(ctx context.Context, pollId string, body VoteFederationPollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewVoteFederationPollRequest(c.Server, pollId, body)
+func (c *Client) GetMemberProfileForAlly(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMemberProfileForAllyRequest(c.Server, pubkey)
 	if err != nil {
 		return nil, err
 	}
@@ -14200,8 +13215,8 @@ func (c *Client) ListMeEvents(ctx context.Context, params *ListMeEventsParams, r
 	return c.Client.Do(req)
 }
 
-func (c *Client) ReportMessageWithBody(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReportMessageRequestWithBody(c.Server, id, contentType, body)
+func (c *Client) ReportMessageWithBody(ctx context.Context, id string, params *ReportMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportMessageRequestWithBody(c.Server, id, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14212,8 +13227,8 @@ func (c *Client) ReportMessageWithBody(ctx context.Context, id string, contentTy
 	return c.Client.Do(req)
 }
 
-func (c *Client) ReportMessage(ctx context.Context, id string, body ReportMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReportMessageRequest(c.Server, id, body)
+func (c *Client) ReportMessage(ctx context.Context, id string, params *ReportMessageParams, body ReportMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReportMessageRequest(c.Server, id, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14488,8 +13503,8 @@ func (c *Client) ListPermissions(ctx context.Context, reqEditors ...RequestEdito
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeletePoll(ctx context.Context, pollId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeletePollRequest(c.Server, pollId)
+func (c *Client) DeletePoll(ctx context.Context, pollId string, params *DeletePollParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePollRequest(c.Server, pollId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -14500,8 +13515,8 @@ func (c *Client) DeletePoll(ctx context.Context, pollId string, reqEditors ...Re
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetPoll(ctx context.Context, pollId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetPollRequest(c.Server, pollId)
+func (c *Client) GetPoll(ctx context.Context, pollId string, params *GetPollParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPollRequest(c.Server, pollId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -14512,8 +13527,8 @@ func (c *Client) GetPoll(ctx context.Context, pollId string, reqEditors ...Reque
 	return c.Client.Do(req)
 }
 
-func (c *Client) VotePollWithBody(ctx context.Context, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewVotePollRequestWithBody(c.Server, pollId, contentType, body)
+func (c *Client) VotePollWithBody(ctx context.Context, pollId string, params *VotePollParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVotePollRequestWithBody(c.Server, pollId, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14524,8 +13539,8 @@ func (c *Client) VotePollWithBody(ctx context.Context, pollId string, contentTyp
 	return c.Client.Do(req)
 }
 
-func (c *Client) VotePoll(ctx context.Context, pollId string, body VotePollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewVotePollRequest(c.Server, pollId, body)
+func (c *Client) VotePoll(ctx context.Context, pollId string, params *VotePollParams, body VotePollJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVotePollRequest(c.Server, pollId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15388,8 +14403,8 @@ func (c *Client) ExplainUserPermissions(ctx context.Context, pubkey string, para
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetUserProfile(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetUserProfileRequest(c.Server, pubkey)
+func (c *Client) GetUserProfile(ctx context.Context, pubkey string, params *GetUserProfileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUserProfileRequest(c.Server, pubkey, params)
 	if err != nil {
 		return nil, err
 	}
@@ -19527,8 +18542,8 @@ func NewDeleteAllianceChannelRequest(server string, allianceId string, channelId
 	return req, nil
 }
 
-// NewUploadAllianceChannelFileRequestWithBody generates requests for UploadAllianceChannelFile with any type of body
-func NewUploadAllianceChannelFileRequestWithBody(server string, allianceId string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
+// NewListAllianceEmojisRequest generates requests for ListAllianceEmojis
+func NewListAllianceEmojisRequest(server string, allianceId string) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -19538,19 +18553,12 @@ func NewUploadAllianceChannelFileRequestWithBody(server string, allianceId strin
 		return nil, err
 	}
 
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
 	serverURL, err := url.Parse(server)
 	if err != nil {
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/attachments", pathParam0, pathParam1)
+	operationPath := fmt.Sprintf("/alliances/%s/emojis", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -19558,87 +18566,6 @@ func NewUploadAllianceChannelFileRequestWithBody(server string, allianceId strin
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewListAllianceChannelEventsRequest generates requests for ListAllianceChannelEvents
-func NewListAllianceChannelEventsRequest(server string, allianceId string, channelId string, params *ListAllianceChannelEventsParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/events", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		queryValues := queryURL.Query()
-
-		if params.Upcoming != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "upcoming", runtime.ParamLocationQuery, *params.Upcoming); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -19649,19 +18576,8 @@ func NewListAllianceChannelEventsRequest(server string, allianceId string, chann
 	return req, nil
 }
 
-// NewCreateAllianceChannelEventRequest calls the generic CreateAllianceChannelEvent builder with application/json body
-func NewCreateAllianceChannelEventRequest(server string, allianceId string, channelId string, body CreateAllianceChannelEventJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateAllianceChannelEventRequestWithBody(server, allianceId, channelId, "application/json", bodyReader)
-}
-
-// NewCreateAllianceChannelEventRequestWithBody generates requests for CreateAllianceChannelEvent with any type of body
-func NewCreateAllianceChannelEventRequestWithBody(server string, allianceId string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
+// NewGetAllianceEmojiImageRequest generates requests for GetAllianceEmojiImage
+func NewGetAllianceEmojiImageRequest(server string, allianceId string, id string) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -19673,7 +18589,7 @@ func NewCreateAllianceChannelEventRequestWithBody(server string, allianceId stri
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "id", runtime.ParamLocationPath, id)
 	if err != nil {
 		return nil, err
 	}
@@ -19683,7 +18599,7 @@ func NewCreateAllianceChannelEventRequestWithBody(server string, allianceId stri
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/events", pathParam0, pathParam1)
+	operationPath := fmt.Sprintf("/alliances/%s/emojis/%s/image", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -19691,1149 +18607,12 @@ func NewCreateAllianceChannelEventRequestWithBody(server string, allianceId stri
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewRsvpAllianceChannelEventRequest calls the generic RsvpAllianceChannelEvent builder with application/json body
-func NewRsvpAllianceChannelEventRequest(server string, allianceId string, channelId string, eventId string, body RsvpAllianceChannelEventJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewRsvpAllianceChannelEventRequestWithBody(server, allianceId, channelId, eventId, "application/json", bodyReader)
-}
-
-// NewRsvpAllianceChannelEventRequestWithBody generates requests for RsvpAllianceChannelEvent with any type of body
-func NewRsvpAllianceChannelEventRequestWithBody(server string, allianceId string, channelId string, eventId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "event_id", runtime.ParamLocationPath, eventId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/events/%s/rsvp", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewListAllianceChannelMessagesRequest generates requests for ListAllianceChannelMessages
-func NewListAllianceChannelMessagesRequest(server string, allianceId string, channelId string, params *ListAllianceChannelMessagesParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/messages", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		queryValues := queryURL.Query()
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewCreateAllianceChannelMessageRequest calls the generic CreateAllianceChannelMessage builder with application/json body
-func NewCreateAllianceChannelMessageRequest(server string, allianceId string, channelId string, body CreateAllianceChannelMessageJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateAllianceChannelMessageRequestWithBody(server, allianceId, channelId, "application/json", bodyReader)
-}
-
-// NewCreateAllianceChannelMessageRequestWithBody generates requests for CreateAllianceChannelMessage with any type of body
-func NewCreateAllianceChannelMessageRequestWithBody(server string, allianceId string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/messages", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteAllianceChannelMessageRequest generates requests for DeleteAllianceChannelMessage
-func NewDeleteAllianceChannelMessageRequest(server string, allianceId string, channelId string, messageId string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "message_id", runtime.ParamLocationPath, messageId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/messages/%s", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewListAllianceChannelPollsRequest generates requests for ListAllianceChannelPolls
-func NewListAllianceChannelPollsRequest(server string, allianceId string, channelId string, params *ListAllianceChannelPollsParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/polls", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		queryValues := queryURL.Query()
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		queryURL.RawQuery = queryValues.Encode()
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateAllianceChannelPollRequest calls the generic CreateAllianceChannelPoll builder with application/json body
-func NewCreateAllianceChannelPollRequest(server string, allianceId string, channelId string, body CreateAllianceChannelPollJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateAllianceChannelPollRequestWithBody(server, allianceId, channelId, "application/json", bodyReader)
-}
-
-// NewCreateAllianceChannelPollRequestWithBody generates requests for CreateAllianceChannelPoll with any type of body
-func NewCreateAllianceChannelPollRequestWithBody(server string, allianceId string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/polls", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewVoteAllianceChannelPollRequest calls the generic VoteAllianceChannelPoll builder with application/json body
-func NewVoteAllianceChannelPollRequest(server string, allianceId string, channelId string, pollId string, body VoteAllianceChannelPollJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewVoteAllianceChannelPollRequestWithBody(server, allianceId, channelId, pollId, "application/json", bodyReader)
-}
-
-// NewVoteAllianceChannelPollRequestWithBody generates requests for VoteAllianceChannelPoll with any type of body
-func NewVoteAllianceChannelPollRequestWithBody(server string, allianceId string, channelId string, pollId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "poll_id", runtime.ParamLocationPath, pollId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/polls/%s/vote", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewListAllianceChannelPostsRequest generates requests for ListAllianceChannelPosts
-func NewListAllianceChannelPostsRequest(server string, allianceId string, channelId string, params *ListAllianceChannelPostsParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		queryValues := queryURL.Query()
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Tag != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "tag", runtime.ParamLocationQuery, *params.Tag); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		queryURL.RawQuery = queryValues.Encode()
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateAllianceChannelPostRequest calls the generic CreateAllianceChannelPost builder with application/json body
-func NewCreateAllianceChannelPostRequest(server string, allianceId string, channelId string, body CreateAllianceChannelPostJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateAllianceChannelPostRequestWithBody(server, allianceId, channelId, "application/json", bodyReader)
-}
-
-// NewCreateAllianceChannelPostRequestWithBody generates requests for CreateAllianceChannelPost with any type of body
-func NewCreateAllianceChannelPostRequestWithBody(server string, allianceId string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteAllianceChannelPostRequest generates requests for DeleteAllianceChannelPost
-func NewDeleteAllianceChannelPostRequest(server string, allianceId string, channelId string, postId string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts/%s", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetAllianceChannelPostRequest generates requests for GetAllianceChannelPost
-func NewGetAllianceChannelPostRequest(server string, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts/%s", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		queryValues := queryURL.Query()
-
-		if params.After != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "after", runtime.ParamLocationQuery, *params.After); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		queryURL.RawQuery = queryValues.Encode()
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateAllianceChannelPostReactionRequest calls the generic CreateAllianceChannelPostReaction builder with application/json body
-func NewCreateAllianceChannelPostReactionRequest(server string, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReactionJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateAllianceChannelPostReactionRequestWithBody(server, allianceId, channelId, postId, "application/json", bodyReader)
-}
-
-// NewCreateAllianceChannelPostReactionRequestWithBody generates requests for CreateAllianceChannelPostReaction with any type of body
-func NewCreateAllianceChannelPostReactionRequestWithBody(server string, allianceId string, channelId string, postId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts/%s/reactions", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteAllianceChannelPostReactionRequest generates requests for DeleteAllianceChannelPostReaction
-func NewDeleteAllianceChannelPostReactionRequest(server string, allianceId string, channelId string, postId string, emoji string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam3 string
-
-	pathParam3, err = runtime.StyleParamWithLocation("simple", false, "emoji", runtime.ParamLocationPath, emoji)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts/%s/reactions/%s", pathParam0, pathParam1, pathParam2, pathParam3)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateAllianceChannelPostReplyRequest calls the generic CreateAllianceChannelPostReply builder with application/json body
-func NewCreateAllianceChannelPostReplyRequest(server string, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReplyJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateAllianceChannelPostReplyRequestWithBody(server, allianceId, channelId, postId, "application/json", bodyReader)
-}
-
-// NewCreateAllianceChannelPostReplyRequestWithBody generates requests for CreateAllianceChannelPostReply with any type of body
-func NewCreateAllianceChannelPostReplyRequestWithBody(server string, allianceId string, channelId string, postId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts/%s/replies", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteAllianceChannelPostReplyRequest generates requests for DeleteAllianceChannelPostReply
-func NewDeleteAllianceChannelPostReplyRequest(server string, allianceId string, channelId string, postId string, replyId string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam3 string
-
-	pathParam3, err = runtime.StyleParamWithLocation("simple", false, "reply_id", runtime.ParamLocationPath, replyId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts/%s/replies/%s", pathParam0, pathParam1, pathParam2, pathParam3)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateAllianceChannelReplyReactionRequest calls the generic CreateAllianceChannelReplyReaction builder with application/json body
-func NewCreateAllianceChannelReplyReactionRequest(server string, allianceId string, channelId string, postId string, replyId string, body CreateAllianceChannelReplyReactionJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateAllianceChannelReplyReactionRequestWithBody(server, allianceId, channelId, postId, replyId, "application/json", bodyReader)
-}
-
-// NewCreateAllianceChannelReplyReactionRequestWithBody generates requests for CreateAllianceChannelReplyReaction with any type of body
-func NewCreateAllianceChannelReplyReactionRequestWithBody(server string, allianceId string, channelId string, postId string, replyId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam3 string
-
-	pathParam3, err = runtime.StyleParamWithLocation("simple", false, "reply_id", runtime.ParamLocationPath, replyId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts/%s/replies/%s/reactions", pathParam0, pathParam1, pathParam2, pathParam3)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteAllianceChannelReplyReactionRequest generates requests for DeleteAllianceChannelReplyReaction
-func NewDeleteAllianceChannelReplyReactionRequest(server string, allianceId string, channelId string, postId string, replyId string, emoji string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam3 string
-
-	pathParam3, err = runtime.StyleParamWithLocation("simple", false, "reply_id", runtime.ParamLocationPath, replyId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam4 string
-
-	pathParam4, err = runtime.StyleParamWithLocation("simple", false, "emoji", runtime.ParamLocationPath, emoji)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/posts/%s/replies/%s/reactions/%s", pathParam0, pathParam1, pathParam2, pathParam3, pathParam4)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewEnsureAllianceChannelStickerRequest calls the generic EnsureAllianceChannelSticker builder with application/json body
-func NewEnsureAllianceChannelStickerRequest(server string, allianceId string, channelId string, body EnsureAllianceChannelStickerJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewEnsureAllianceChannelStickerRequestWithBody(server, allianceId, channelId, "application/json", bodyReader)
-}
-
-// NewEnsureAllianceChannelStickerRequestWithBody generates requests for EnsureAllianceChannelSticker with any type of body
-func NewEnsureAllianceChannelStickerRequestWithBody(server string, allianceId string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/channels/%s/stickers", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -21065,157 +18844,6 @@ func NewSetAllianceManagerRequest(server string, allianceId string, roleId strin
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewListAlliancePeopleRequest generates requests for ListAlliancePeople
-func NewListAlliancePeopleRequest(server string, allianceId string, params *ListAlliancePeopleParams) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/people", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		queryValues := queryURL.Query()
-
-		if params.Hub != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "hub", runtime.ParamLocationQuery, *params.Hub); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Q != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "q", runtime.ParamLocationQuery, *params.Q); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
-				return nil, err
-			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
-				return nil, err
-			} else {
-				for k, v := range parsed {
-					for _, v2 := range v {
-						queryValues.Add(k, v2)
-					}
-				}
-			}
-
-		}
-
-		queryURL.RawQuery = queryValues.Encode()
-	}
-
-	req, err := http.NewRequest("GET", queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewSetAlliancePeopleVisibilityRequest calls the generic SetAlliancePeopleVisibility builder with application/json body
-func NewSetAlliancePeopleVisibilityRequest(server string, allianceId string, body SetAlliancePeopleVisibilityJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSetAlliancePeopleVisibilityRequestWithBody(server, allianceId, "application/json", bodyReader)
-}
-
-// NewSetAlliancePeopleVisibilityRequestWithBody generates requests for SetAlliancePeopleVisibility with any type of body
-func NewSetAlliancePeopleVisibilityRequestWithBody(server string, allianceId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "alliance_id", runtime.ParamLocationPath, allianceId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/alliances/%s/people-visibility", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("PUT", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -22726,6 +20354,78 @@ func NewDeleteChannelBanRequest(server string, channelId string, pubkey string) 
 	return req, nil
 }
 
+// NewListChannelMembersRequest generates requests for ListChannelMembers
+func NewListChannelMembersRequest(server string, channelId string, params *ListChannelMembersParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/channels/%s/members", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "limit", runtime.ParamLocationQuery, *params.Limit); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "cursor", runtime.ParamLocationQuery, *params.Cursor); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListChannelMessagesRequest generates requests for ListChannelMessages
 func NewListChannelMessagesRequest(server string, channelId string, params *ListChannelMessagesParams) (*http.Request, error) {
 	var err error
@@ -22911,6 +20611,47 @@ func NewDeleteChannelMessageRequest(server string, channelId string, messageId s
 	}
 
 	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetChannelMessageRequest generates requests for GetChannelMessage
+func NewGetChannelMessageRequest(server string, channelId string, messageId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "message_id", runtime.ParamLocationPath, messageId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/channels/%s/messages/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -25645,7 +23386,7 @@ func NewGetHeldCrestRequest(server string, pubkey string) (*http.Request, error)
 }
 
 // NewGetCachedCrestImageRequest generates requests for GetCachedCrestImage
-func NewGetCachedCrestImageRequest(server string, hash string) (*http.Request, error) {
+func NewGetCachedCrestImageRequest(server string, hash string, params *GetCachedCrestImageParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -25668,6 +23409,28 @@ func NewGetCachedCrestImageRequest(server string, hash string) (*http.Request, e
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "from", runtime.ParamLocationQuery, *params.From); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -25861,7 +23624,7 @@ func NewCreateEventRequestWithBody(server string, contentType string, body io.Re
 }
 
 // NewDeleteEventRequest generates requests for DeleteEvent
-func NewDeleteEventRequest(server string, eventId string) (*http.Request, error) {
+func NewDeleteEventRequest(server string, eventId string, params *DeleteEventParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -25884,6 +23647,28 @@ func NewDeleteEventRequest(server string, eventId string) (*http.Request, error)
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
@@ -25895,7 +23680,7 @@ func NewDeleteEventRequest(server string, eventId string) (*http.Request, error)
 }
 
 // NewGetEventRequest generates requests for GetEvent
-func NewGetEventRequest(server string, eventId string) (*http.Request, error) {
+func NewGetEventRequest(server string, eventId string, params *GetEventParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -25918,6 +23703,28 @@ func NewGetEventRequest(server string, eventId string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -25929,18 +23736,18 @@ func NewGetEventRequest(server string, eventId string) (*http.Request, error) {
 }
 
 // NewSetEventRequest calls the generic SetEvent builder with application/json body
-func NewSetEventRequest(server string, eventId string, body SetEventJSONRequestBody) (*http.Request, error) {
+func NewSetEventRequest(server string, eventId string, params *SetEventParams, body SetEventJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewSetEventRequestWithBody(server, eventId, "application/json", bodyReader)
+	return NewSetEventRequestWithBody(server, eventId, params, "application/json", bodyReader)
 }
 
 // NewSetEventRequestWithBody generates requests for SetEvent with any type of body
-func NewSetEventRequestWithBody(server string, eventId string, contentType string, body io.Reader) (*http.Request, error) {
+func NewSetEventRequestWithBody(server string, eventId string, params *SetEventParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -25963,6 +23770,28 @@ func NewSetEventRequestWithBody(server string, eventId string, contentType strin
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("PUT", queryURL.String(), body)
@@ -26010,18 +23839,18 @@ func NewListEventAssignmentsRequest(server string, eventId string) (*http.Reques
 }
 
 // NewRsvpEventRequest calls the generic RsvpEvent builder with application/json body
-func NewRsvpEventRequest(server string, eventId string, body RsvpEventJSONRequestBody) (*http.Request, error) {
+func NewRsvpEventRequest(server string, eventId string, params *RsvpEventParams, body RsvpEventJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewRsvpEventRequestWithBody(server, eventId, "application/json", bodyReader)
+	return NewRsvpEventRequestWithBody(server, eventId, params, "application/json", bodyReader)
 }
 
 // NewRsvpEventRequestWithBody generates requests for RsvpEvent with any type of body
-func NewRsvpEventRequestWithBody(server string, eventId string, contentType string, body io.Reader) (*http.Request, error) {
+func NewRsvpEventRequestWithBody(server string, eventId string, params *RsvpEventParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -26046,6 +23875,28 @@ func NewRsvpEventRequestWithBody(server string, eventId string, contentType stri
 		return nil, err
 	}
 
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
 	req, err := http.NewRequest("POST", queryURL.String(), body)
 	if err != nil {
 		return nil, err
@@ -26057,7 +23908,7 @@ func NewRsvpEventRequestWithBody(server string, eventId string, contentType stri
 }
 
 // NewListEventRsvpsRequest generates requests for ListEventRsvps
-func NewListEventRsvpsRequest(server string, eventId string) (*http.Request, error) {
+func NewListEventRsvpsRequest(server string, eventId string, params *ListEventRsvpsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -26080,6 +23931,28 @@ func NewListEventRsvpsRequest(server string, eventId string) (*http.Request, err
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -26674,560 +24547,6 @@ func NewCreateFederationDmRequestWithBody(server string, contentType string, bod
 	return req, nil
 }
 
-// NewCreateFederationEventRequest calls the generic CreateFederationEvent builder with application/json body
-func NewCreateFederationEventRequest(server string, channelId string, body CreateFederationEventJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateFederationEventRequestWithBody(server, channelId, "application/json", bodyReader)
-}
-
-// NewCreateFederationEventRequestWithBody generates requests for CreateFederationEvent with any type of body
-func NewCreateFederationEventRequestWithBody(server string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/events/channels/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewRsvpFederationEventRequest calls the generic RsvpFederationEvent builder with application/json body
-func NewRsvpFederationEventRequest(server string, eventId string, body RsvpFederationEventJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewRsvpFederationEventRequestWithBody(server, eventId, "application/json", bodyReader)
-}
-
-// NewRsvpFederationEventRequestWithBody generates requests for RsvpFederationEvent with any type of body
-func NewRsvpFederationEventRequestWithBody(server string, eventId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "event_id", runtime.ParamLocationPath, eventId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/events/%s/rsvp", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewCreateFederationForumChannelPostRequest calls the generic CreateFederationForumChannelPost builder with application/json body
-func NewCreateFederationForumChannelPostRequest(server string, channelId string, body CreateFederationForumChannelPostJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateFederationForumChannelPostRequestWithBody(server, channelId, "application/json", bodyReader)
-}
-
-// NewCreateFederationForumChannelPostRequestWithBody generates requests for CreateFederationForumChannelPost with any type of body
-func NewCreateFederationForumChannelPostRequestWithBody(server string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/forum/channels/%s/posts", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteFederationForumChannelPostRequest calls the generic DeleteFederationForumChannelPost builder with application/json body
-func NewDeleteFederationForumChannelPostRequest(server string, channelId string, postId string, body DeleteFederationForumChannelPostJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewDeleteFederationForumChannelPostRequestWithBody(server, channelId, postId, "application/json", bodyReader)
-}
-
-// NewDeleteFederationForumChannelPostRequestWithBody generates requests for DeleteFederationForumChannelPost with any type of body
-func NewDeleteFederationForumChannelPostRequestWithBody(server string, channelId string, postId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/forum/channels/%s/posts/%s", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewCreateFederationForumChannelPostReactionRequest calls the generic CreateFederationForumChannelPostReaction builder with application/json body
-func NewCreateFederationForumChannelPostReactionRequest(server string, channelId string, postId string, body CreateFederationForumChannelPostReactionJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateFederationForumChannelPostReactionRequestWithBody(server, channelId, postId, "application/json", bodyReader)
-}
-
-// NewCreateFederationForumChannelPostReactionRequestWithBody generates requests for CreateFederationForumChannelPostReaction with any type of body
-func NewCreateFederationForumChannelPostReactionRequestWithBody(server string, channelId string, postId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/forum/channels/%s/posts/%s/reactions", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteFederationForumChannelPostReactionRequest calls the generic DeleteFederationForumChannelPostReaction builder with application/json body
-func NewDeleteFederationForumChannelPostReactionRequest(server string, channelId string, postId string, emoji string, body DeleteFederationForumChannelPostReactionJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewDeleteFederationForumChannelPostReactionRequestWithBody(server, channelId, postId, emoji, "application/json", bodyReader)
-}
-
-// NewDeleteFederationForumChannelPostReactionRequestWithBody generates requests for DeleteFederationForumChannelPostReaction with any type of body
-func NewDeleteFederationForumChannelPostReactionRequestWithBody(server string, channelId string, postId string, emoji string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "emoji", runtime.ParamLocationPath, emoji)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/forum/channels/%s/posts/%s/reactions/%s", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewCreateFederationForumChannelPostReplyRequest calls the generic CreateFederationForumChannelPostReply builder with application/json body
-func NewCreateFederationForumChannelPostReplyRequest(server string, channelId string, postId string, body CreateFederationForumChannelPostReplyJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateFederationForumChannelPostReplyRequestWithBody(server, channelId, postId, "application/json", bodyReader)
-}
-
-// NewCreateFederationForumChannelPostReplyRequestWithBody generates requests for CreateFederationForumChannelPostReply with any type of body
-func NewCreateFederationForumChannelPostReplyRequestWithBody(server string, channelId string, postId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/forum/channels/%s/posts/%s/replies", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteFederationForumChannelPostReplyRequest calls the generic DeleteFederationForumChannelPostReply builder with application/json body
-func NewDeleteFederationForumChannelPostReplyRequest(server string, channelId string, postId string, replyId string, body DeleteFederationForumChannelPostReplyJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewDeleteFederationForumChannelPostReplyRequestWithBody(server, channelId, postId, replyId, "application/json", bodyReader)
-}
-
-// NewDeleteFederationForumChannelPostReplyRequestWithBody generates requests for DeleteFederationForumChannelPostReply with any type of body
-func NewDeleteFederationForumChannelPostReplyRequestWithBody(server string, channelId string, postId string, replyId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "reply_id", runtime.ParamLocationPath, replyId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/forum/channels/%s/posts/%s/replies/%s", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewCreateFederationForumChannelReplyReactionRequest calls the generic CreateFederationForumChannelReplyReaction builder with application/json body
-func NewCreateFederationForumChannelReplyReactionRequest(server string, channelId string, postId string, replyId string, body CreateFederationForumChannelReplyReactionJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateFederationForumChannelReplyReactionRequestWithBody(server, channelId, postId, replyId, "application/json", bodyReader)
-}
-
-// NewCreateFederationForumChannelReplyReactionRequestWithBody generates requests for CreateFederationForumChannelReplyReaction with any type of body
-func NewCreateFederationForumChannelReplyReactionRequestWithBody(server string, channelId string, postId string, replyId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "reply_id", runtime.ParamLocationPath, replyId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/forum/channels/%s/posts/%s/replies/%s/reactions", pathParam0, pathParam1, pathParam2)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteFederationForumChannelReplyReactionRequest calls the generic DeleteFederationForumChannelReplyReaction builder with application/json body
-func NewDeleteFederationForumChannelReplyReactionRequest(server string, channelId string, postId string, replyId string, emoji string, body DeleteFederationForumChannelReplyReactionJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewDeleteFederationForumChannelReplyReactionRequestWithBody(server, channelId, postId, replyId, emoji, "application/json", bodyReader)
-}
-
-// NewDeleteFederationForumChannelReplyReactionRequestWithBody generates requests for DeleteFederationForumChannelReplyReaction with any type of body
-func NewDeleteFederationForumChannelReplyReactionRequestWithBody(server string, channelId string, postId string, replyId string, emoji string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "post_id", runtime.ParamLocationPath, postId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam2 string
-
-	pathParam2, err = runtime.StyleParamWithLocation("simple", false, "reply_id", runtime.ParamLocationPath, replyId)
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam3 string
-
-	pathParam3, err = runtime.StyleParamWithLocation("simple", false, "emoji", runtime.ParamLocationPath, emoji)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/forum/channels/%s/posts/%s/replies/%s/reactions/%s", pathParam0, pathParam1, pathParam2, pathParam3)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("DELETE", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewCreateFederationFriendOpRequest calls the generic CreateFederationFriendOp builder with application/json body
 func NewCreateFederationFriendOpRequest(server string, body CreateFederationFriendOpJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27315,6 +24634,33 @@ func NewForwardIdentityControlRequestWithBody(server string, pubkey string, cont
 	return req, nil
 }
 
+// NewOpenAllianceLinkRequest generates requests for OpenAllianceLink
+func NewOpenAllianceLinkRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/federation/link")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetFederationListingRequest generates requests for GetFederationListing
 func NewGetFederationListingRequest(server string) (*http.Request, error) {
 	var err error
@@ -27342,24 +24688,13 @@ func NewGetFederationListingRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewCreateFederationPollRequest calls the generic CreateFederationPoll builder with application/json body
-func NewCreateFederationPollRequest(server string, channelId string, body CreateFederationPollJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateFederationPollRequestWithBody(server, channelId, "application/json", bodyReader)
-}
-
-// NewCreateFederationPollRequestWithBody generates requests for CreateFederationPoll with any type of body
-func NewCreateFederationPollRequestWithBody(server string, channelId string, contentType string, body io.Reader) (*http.Request, error) {
+// NewGetMemberProfileForAllyRequest generates requests for GetMemberProfileForAlly
+func NewGetMemberProfileForAllyRequest(server string, pubkey string) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "channel_id", runtime.ParamLocationPath, channelId)
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
 	if err != nil {
 		return nil, err
 	}
@@ -27369,7 +24704,7 @@ func NewCreateFederationPollRequestWithBody(server string, channelId string, con
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/federation/polls/channels/%s", pathParam0)
+	operationPath := fmt.Sprintf("/federation/members/%s/profile", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -27379,59 +24714,10 @@ func NewCreateFederationPollRequestWithBody(server string, channelId string, con
 		return nil, err
 	}
 
-	req, err := http.NewRequest("POST", queryURL.String(), body)
+	req, err := http.NewRequest("GET", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewVoteFederationPollRequest calls the generic VoteFederationPoll builder with application/json body
-func NewVoteFederationPollRequest(server string, pollId string, body VoteFederationPollJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewVoteFederationPollRequestWithBody(server, pollId, "application/json", bodyReader)
-}
-
-// NewVoteFederationPollRequestWithBody generates requests for VoteFederationPoll with any type of body
-func NewVoteFederationPollRequestWithBody(server string, pollId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "poll_id", runtime.ParamLocationPath, pollId)
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/federation/polls/%s/vote", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest("POST", queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -31304,18 +28590,18 @@ func NewListMeEventsRequest(server string, params *ListMeEventsParams) (*http.Re
 }
 
 // NewReportMessageRequest calls the generic ReportMessage builder with application/json body
-func NewReportMessageRequest(server string, id string, body ReportMessageJSONRequestBody) (*http.Request, error) {
+func NewReportMessageRequest(server string, id string, params *ReportMessageParams, body ReportMessageJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewReportMessageRequestWithBody(server, id, "application/json", bodyReader)
+	return NewReportMessageRequestWithBody(server, id, params, "application/json", bodyReader)
 }
 
 // NewReportMessageRequestWithBody generates requests for ReportMessage with any type of body
-func NewReportMessageRequestWithBody(server string, id string, contentType string, body io.Reader) (*http.Request, error) {
+func NewReportMessageRequestWithBody(server string, id string, params *ReportMessageParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31338,6 +28624,28 @@ func NewReportMessageRequestWithBody(server string, id string, contentType strin
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("POST", queryURL.String(), body)
@@ -32094,7 +29402,7 @@ func NewListPermissionsRequest(server string) (*http.Request, error) {
 }
 
 // NewDeletePollRequest generates requests for DeletePoll
-func NewDeletePollRequest(server string, pollId string) (*http.Request, error) {
+func NewDeletePollRequest(server string, pollId string, params *DeletePollParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -32117,6 +29425,28 @@ func NewDeletePollRequest(server string, pollId string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
@@ -32128,7 +29458,7 @@ func NewDeletePollRequest(server string, pollId string) (*http.Request, error) {
 }
 
 // NewGetPollRequest generates requests for GetPoll
-func NewGetPollRequest(server string, pollId string) (*http.Request, error) {
+func NewGetPollRequest(server string, pollId string, params *GetPollParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -32153,6 +29483,28 @@ func NewGetPollRequest(server string, pollId string) (*http.Request, error) {
 		return nil, err
 	}
 
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
+	}
+
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
@@ -32162,18 +29514,18 @@ func NewGetPollRequest(server string, pollId string) (*http.Request, error) {
 }
 
 // NewVotePollRequest calls the generic VotePoll builder with application/json body
-func NewVotePollRequest(server string, pollId string, body VotePollJSONRequestBody) (*http.Request, error) {
+func NewVotePollRequest(server string, pollId string, params *VotePollParams, body VotePollJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewVotePollRequestWithBody(server, pollId, "application/json", bodyReader)
+	return NewVotePollRequestWithBody(server, pollId, params, "application/json", bodyReader)
 }
 
 // NewVotePollRequestWithBody generates requests for VotePoll with any type of body
-func NewVotePollRequestWithBody(server string, pollId string, contentType string, body io.Reader) (*http.Request, error) {
+func NewVotePollRequestWithBody(server string, pollId string, params *VotePollParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -32196,6 +29548,28 @@ func NewVotePollRequestWithBody(server string, pollId string, contentType string
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("POST", queryURL.String(), body)
@@ -34229,7 +31603,7 @@ func NewExplainUserPermissionsRequest(server string, pubkey string, params *Expl
 }
 
 // NewGetUserProfileRequest generates requests for GetUserProfile
-func NewGetUserProfileRequest(server string, pubkey string) (*http.Request, error) {
+func NewGetUserProfileRequest(server string, pubkey string, params *GetUserProfileParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -34252,6 +31626,28 @@ func NewGetUserProfileRequest(server string, pubkey string) (*http.Request, erro
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		queryValues := queryURL.Query()
+
+		if params.ChannelId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithLocation("form", true, "channel_id", runtime.ParamLocationQuery, *params.ChannelId); err != nil {
+				return nil, err
+			} else if parsed, err := url.ParseQuery(queryFrag); err != nil {
+				return nil, err
+			} else {
+				for k, v := range parsed {
+					for _, v2 := range v {
+						queryValues.Add(k, v2)
+					}
+				}
+			}
+
+		}
+
+		queryURL.RawQuery = queryValues.Encode()
 	}
 
 	req, err := http.NewRequest("GET", queryURL.String(), nil)
@@ -35042,88 +32438,11 @@ type ClientWithResponsesInterface interface {
 	// DeleteAllianceChannelWithResponse request
 	DeleteAllianceChannelWithResponse(ctx context.Context, allianceId string, channelId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelResponse, error)
 
-	// UploadAllianceChannelFileWithBodyWithResponse request with any body
-	UploadAllianceChannelFileWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadAllianceChannelFileResponse, error)
+	// ListAllianceEmojisWithResponse request
+	ListAllianceEmojisWithResponse(ctx context.Context, allianceId string, reqEditors ...RequestEditorFn) (*ListAllianceEmojisResponse, error)
 
-	// ListAllianceChannelEventsWithResponse request
-	ListAllianceChannelEventsWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelEventsParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelEventsResponse, error)
-
-	// CreateAllianceChannelEventWithBodyWithResponse request with any body
-	CreateAllianceChannelEventWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelEventResponse, error)
-
-	CreateAllianceChannelEventWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelEventJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelEventResponse, error)
-
-	// RsvpAllianceChannelEventWithBodyWithResponse request with any body
-	RsvpAllianceChannelEventWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RsvpAllianceChannelEventResponse, error)
-
-	RsvpAllianceChannelEventWithResponse(ctx context.Context, allianceId string, channelId string, eventId string, body RsvpAllianceChannelEventJSONRequestBody, reqEditors ...RequestEditorFn) (*RsvpAllianceChannelEventResponse, error)
-
-	// ListAllianceChannelMessagesWithResponse request
-	ListAllianceChannelMessagesWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelMessagesParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelMessagesResponse, error)
-
-	// CreateAllianceChannelMessageWithBodyWithResponse request with any body
-	CreateAllianceChannelMessageWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelMessageResponse, error)
-
-	CreateAllianceChannelMessageWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelMessageResponse, error)
-
-	// DeleteAllianceChannelMessageWithResponse request
-	DeleteAllianceChannelMessageWithResponse(ctx context.Context, allianceId string, channelId string, messageId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelMessageResponse, error)
-
-	// ListAllianceChannelPollsWithResponse request
-	ListAllianceChannelPollsWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPollsParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelPollsResponse, error)
-
-	// CreateAllianceChannelPollWithBodyWithResponse request with any body
-	CreateAllianceChannelPollWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPollResponse, error)
-
-	CreateAllianceChannelPollWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelPollJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPollResponse, error)
-
-	// VoteAllianceChannelPollWithBodyWithResponse request with any body
-	VoteAllianceChannelPollWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VoteAllianceChannelPollResponse, error)
-
-	VoteAllianceChannelPollWithResponse(ctx context.Context, allianceId string, channelId string, pollId string, body VoteAllianceChannelPollJSONRequestBody, reqEditors ...RequestEditorFn) (*VoteAllianceChannelPollResponse, error)
-
-	// ListAllianceChannelPostsWithResponse request
-	ListAllianceChannelPostsWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPostsParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelPostsResponse, error)
-
-	// CreateAllianceChannelPostWithBodyWithResponse request with any body
-	CreateAllianceChannelPostWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostResponse, error)
-
-	CreateAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostResponse, error)
-
-	// DeleteAllianceChannelPostWithResponse request
-	DeleteAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelPostResponse, error)
-
-	// GetAllianceChannelPostWithResponse request
-	GetAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams, reqEditors ...RequestEditorFn) (*GetAllianceChannelPostResponse, error)
-
-	// CreateAllianceChannelPostReactionWithBodyWithResponse request with any body
-	CreateAllianceChannelPostReactionWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReactionResponse, error)
-
-	CreateAllianceChannelPostReactionWithResponse(ctx context.Context, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReactionResponse, error)
-
-	// DeleteAllianceChannelPostReactionWithResponse request
-	DeleteAllianceChannelPostReactionWithResponse(ctx context.Context, allianceId string, channelId string, postId string, emoji string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelPostReactionResponse, error)
-
-	// CreateAllianceChannelPostReplyWithBodyWithResponse request with any body
-	CreateAllianceChannelPostReplyWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReplyResponse, error)
-
-	CreateAllianceChannelPostReplyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReplyResponse, error)
-
-	// DeleteAllianceChannelPostReplyWithResponse request
-	DeleteAllianceChannelPostReplyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, replyId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelPostReplyResponse, error)
-
-	// CreateAllianceChannelReplyReactionWithBodyWithResponse request with any body
-	CreateAllianceChannelReplyReactionWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelReplyReactionResponse, error)
-
-	CreateAllianceChannelReplyReactionWithResponse(ctx context.Context, allianceId string, channelId string, postId string, replyId string, body CreateAllianceChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelReplyReactionResponse, error)
-
-	// DeleteAllianceChannelReplyReactionWithResponse request
-	DeleteAllianceChannelReplyReactionWithResponse(ctx context.Context, allianceId string, channelId string, postId string, replyId string, emoji string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelReplyReactionResponse, error)
-
-	// EnsureAllianceChannelStickerWithBodyWithResponse request with any body
-	EnsureAllianceChannelStickerWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnsureAllianceChannelStickerResponse, error)
-
-	EnsureAllianceChannelStickerWithResponse(ctx context.Context, allianceId string, channelId string, body EnsureAllianceChannelStickerJSONRequestBody, reqEditors ...RequestEditorFn) (*EnsureAllianceChannelStickerResponse, error)
+	// GetAllianceEmojiImageWithResponse request
+	GetAllianceEmojiImageWithResponse(ctx context.Context, allianceId string, id string, reqEditors ...RequestEditorFn) (*GetAllianceEmojiImageResponse, error)
 
 	// InviteToAllianceWithResponse request
 	InviteToAllianceWithResponse(ctx context.Context, allianceId string, reqEditors ...RequestEditorFn) (*InviteToAllianceResponse, error)
@@ -35144,14 +32463,6 @@ type ClientWithResponsesInterface interface {
 
 	// SetAllianceManagerWithResponse request
 	SetAllianceManagerWithResponse(ctx context.Context, allianceId string, roleId string, reqEditors ...RequestEditorFn) (*SetAllianceManagerResponse, error)
-
-	// ListAlliancePeopleWithResponse request
-	ListAlliancePeopleWithResponse(ctx context.Context, allianceId string, params *ListAlliancePeopleParams, reqEditors ...RequestEditorFn) (*ListAlliancePeopleResponse, error)
-
-	// SetAlliancePeopleVisibilityWithBodyWithResponse request with any body
-	SetAlliancePeopleVisibilityWithBodyWithResponse(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAlliancePeopleVisibilityResponse, error)
-
-	SetAlliancePeopleVisibilityWithResponse(ctx context.Context, allianceId string, body SetAlliancePeopleVisibilityJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAlliancePeopleVisibilityResponse, error)
 
 	// CreateAlliancePushInviteWithBodyWithResponse request with any body
 	CreateAlliancePushInviteWithBodyWithResponse(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAlliancePushInviteResponse, error)
@@ -35298,6 +32609,9 @@ type ClientWithResponsesInterface interface {
 	// DeleteChannelBanWithResponse request
 	DeleteChannelBanWithResponse(ctx context.Context, channelId string, pubkey string, reqEditors ...RequestEditorFn) (*DeleteChannelBanResponse, error)
 
+	// ListChannelMembersWithResponse request
+	ListChannelMembersWithResponse(ctx context.Context, channelId string, params *ListChannelMembersParams, reqEditors ...RequestEditorFn) (*ListChannelMembersResponse, error)
+
 	// ListChannelMessagesWithResponse request
 	ListChannelMessagesWithResponse(ctx context.Context, channelId string, params *ListChannelMessagesParams, reqEditors ...RequestEditorFn) (*ListChannelMessagesResponse, error)
 
@@ -35308,6 +32622,9 @@ type ClientWithResponsesInterface interface {
 
 	// DeleteChannelMessageWithResponse request
 	DeleteChannelMessageWithResponse(ctx context.Context, channelId string, messageId string, reqEditors ...RequestEditorFn) (*DeleteChannelMessageResponse, error)
+
+	// GetChannelMessageWithResponse request
+	GetChannelMessageWithResponse(ctx context.Context, channelId string, messageId string, reqEditors ...RequestEditorFn) (*GetChannelMessageResponse, error)
 
 	// UpdateChannelMessageWithBodyWithResponse request with any body
 	UpdateChannelMessageWithBodyWithResponse(ctx context.Context, channelId string, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateChannelMessageResponse, error)
@@ -35520,7 +32837,7 @@ type ClientWithResponsesInterface interface {
 	GetHeldCrestWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetHeldCrestResponse, error)
 
 	// GetCachedCrestImageWithResponse request
-	GetCachedCrestImageWithResponse(ctx context.Context, hash string, reqEditors ...RequestEditorFn) (*GetCachedCrestImageResponse, error)
+	GetCachedCrestImageWithResponse(ctx context.Context, hash string, params *GetCachedCrestImageParams, reqEditors ...RequestEditorFn) (*GetCachedCrestImageResponse, error)
 
 	// ListEmojisWithResponse request
 	ListEmojisWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListEmojisResponse, error)
@@ -35537,26 +32854,26 @@ type ClientWithResponsesInterface interface {
 	CreateEventWithResponse(ctx context.Context, body CreateEventJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateEventResponse, error)
 
 	// DeleteEventWithResponse request
-	DeleteEventWithResponse(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*DeleteEventResponse, error)
+	DeleteEventWithResponse(ctx context.Context, eventId string, params *DeleteEventParams, reqEditors ...RequestEditorFn) (*DeleteEventResponse, error)
 
 	// GetEventWithResponse request
-	GetEventWithResponse(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*GetEventResponse, error)
+	GetEventWithResponse(ctx context.Context, eventId string, params *GetEventParams, reqEditors ...RequestEditorFn) (*GetEventResponse, error)
 
 	// SetEventWithBodyWithResponse request with any body
-	SetEventWithBodyWithResponse(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEventResponse, error)
+	SetEventWithBodyWithResponse(ctx context.Context, eventId string, params *SetEventParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEventResponse, error)
 
-	SetEventWithResponse(ctx context.Context, eventId string, body SetEventJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEventResponse, error)
+	SetEventWithResponse(ctx context.Context, eventId string, params *SetEventParams, body SetEventJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEventResponse, error)
 
 	// ListEventAssignmentsWithResponse request
 	ListEventAssignmentsWithResponse(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*ListEventAssignmentsResponse, error)
 
 	// RsvpEventWithBodyWithResponse request with any body
-	RsvpEventWithBodyWithResponse(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RsvpEventResponse, error)
+	RsvpEventWithBodyWithResponse(ctx context.Context, eventId string, params *RsvpEventParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RsvpEventResponse, error)
 
-	RsvpEventWithResponse(ctx context.Context, eventId string, body RsvpEventJSONRequestBody, reqEditors ...RequestEditorFn) (*RsvpEventResponse, error)
+	RsvpEventWithResponse(ctx context.Context, eventId string, params *RsvpEventParams, body RsvpEventJSONRequestBody, reqEditors ...RequestEditorFn) (*RsvpEventResponse, error)
 
 	// ListEventRsvpsWithResponse request
-	ListEventRsvpsWithResponse(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*ListEventRsvpsResponse, error)
+	ListEventRsvpsWithResponse(ctx context.Context, eventId string, params *ListEventRsvpsParams, reqEditors ...RequestEditorFn) (*ListEventRsvpsResponse, error)
 
 	// CreateEventSlotWithBodyWithResponse request with any body
 	CreateEventSlotWithBodyWithResponse(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateEventSlotResponse, error)
@@ -35618,56 +32935,6 @@ type ClientWithResponsesInterface interface {
 
 	CreateFederationDmWithResponse(ctx context.Context, body CreateFederationDmJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationDmResponse, error)
 
-	// CreateFederationEventWithBodyWithResponse request with any body
-	CreateFederationEventWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationEventResponse, error)
-
-	CreateFederationEventWithResponse(ctx context.Context, channelId string, body CreateFederationEventJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationEventResponse, error)
-
-	// RsvpFederationEventWithBodyWithResponse request with any body
-	RsvpFederationEventWithBodyWithResponse(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RsvpFederationEventResponse, error)
-
-	RsvpFederationEventWithResponse(ctx context.Context, eventId string, body RsvpFederationEventJSONRequestBody, reqEditors ...RequestEditorFn) (*RsvpFederationEventResponse, error)
-
-	// CreateFederationForumChannelPostWithBodyWithResponse request with any body
-	CreateFederationForumChannelPostWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostResponse, error)
-
-	CreateFederationForumChannelPostWithResponse(ctx context.Context, channelId string, body CreateFederationForumChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostResponse, error)
-
-	// DeleteFederationForumChannelPostWithBodyWithResponse request with any body
-	DeleteFederationForumChannelPostWithBodyWithResponse(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostResponse, error)
-
-	DeleteFederationForumChannelPostWithResponse(ctx context.Context, channelId string, postId string, body DeleteFederationForumChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostResponse, error)
-
-	// CreateFederationForumChannelPostReactionWithBodyWithResponse request with any body
-	CreateFederationForumChannelPostReactionWithBodyWithResponse(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostReactionResponse, error)
-
-	CreateFederationForumChannelPostReactionWithResponse(ctx context.Context, channelId string, postId string, body CreateFederationForumChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostReactionResponse, error)
-
-	// DeleteFederationForumChannelPostReactionWithBodyWithResponse request with any body
-	DeleteFederationForumChannelPostReactionWithBodyWithResponse(ctx context.Context, channelId string, postId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostReactionResponse, error)
-
-	DeleteFederationForumChannelPostReactionWithResponse(ctx context.Context, channelId string, postId string, emoji string, body DeleteFederationForumChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostReactionResponse, error)
-
-	// CreateFederationForumChannelPostReplyWithBodyWithResponse request with any body
-	CreateFederationForumChannelPostReplyWithBodyWithResponse(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostReplyResponse, error)
-
-	CreateFederationForumChannelPostReplyWithResponse(ctx context.Context, channelId string, postId string, body CreateFederationForumChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostReplyResponse, error)
-
-	// DeleteFederationForumChannelPostReplyWithBodyWithResponse request with any body
-	DeleteFederationForumChannelPostReplyWithBodyWithResponse(ctx context.Context, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostReplyResponse, error)
-
-	DeleteFederationForumChannelPostReplyWithResponse(ctx context.Context, channelId string, postId string, replyId string, body DeleteFederationForumChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostReplyResponse, error)
-
-	// CreateFederationForumChannelReplyReactionWithBodyWithResponse request with any body
-	CreateFederationForumChannelReplyReactionWithBodyWithResponse(ctx context.Context, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelReplyReactionResponse, error)
-
-	CreateFederationForumChannelReplyReactionWithResponse(ctx context.Context, channelId string, postId string, replyId string, body CreateFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelReplyReactionResponse, error)
-
-	// DeleteFederationForumChannelReplyReactionWithBodyWithResponse request with any body
-	DeleteFederationForumChannelReplyReactionWithBodyWithResponse(ctx context.Context, channelId string, postId string, replyId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelReplyReactionResponse, error)
-
-	DeleteFederationForumChannelReplyReactionWithResponse(ctx context.Context, channelId string, postId string, replyId string, emoji string, body DeleteFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelReplyReactionResponse, error)
-
 	// CreateFederationFriendOpWithBodyWithResponse request with any body
 	CreateFederationFriendOpWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationFriendOpResponse, error)
 
@@ -35678,18 +32945,14 @@ type ClientWithResponsesInterface interface {
 
 	ForwardIdentityControlWithResponse(ctx context.Context, pubkey string, body ForwardIdentityControlJSONRequestBody, reqEditors ...RequestEditorFn) (*ForwardIdentityControlResponse, error)
 
+	// OpenAllianceLinkWithResponse request
+	OpenAllianceLinkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*OpenAllianceLinkResponse, error)
+
 	// GetFederationListingWithResponse request
 	GetFederationListingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFederationListingResponse, error)
 
-	// CreateFederationPollWithBodyWithResponse request with any body
-	CreateFederationPollWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationPollResponse, error)
-
-	CreateFederationPollWithResponse(ctx context.Context, channelId string, body CreateFederationPollJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationPollResponse, error)
-
-	// VoteFederationPollWithBodyWithResponse request with any body
-	VoteFederationPollWithBodyWithResponse(ctx context.Context, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VoteFederationPollResponse, error)
-
-	VoteFederationPollWithResponse(ctx context.Context, pollId string, body VoteFederationPollJSONRequestBody, reqEditors ...RequestEditorFn) (*VoteFederationPollResponse, error)
+	// GetMemberProfileForAllyWithResponse request
+	GetMemberProfileForAllyWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetMemberProfileForAllyResponse, error)
 
 	// FederatedRecoveryApprovalRequestWithBodyWithResponse request with any body
 	FederatedRecoveryApprovalRequestWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FederatedRecoveryApprovalRequestResponse, error)
@@ -36063,9 +33326,9 @@ type ClientWithResponsesInterface interface {
 	ListMeEventsWithResponse(ctx context.Context, params *ListMeEventsParams, reqEditors ...RequestEditorFn) (*ListMeEventsResponse, error)
 
 	// ReportMessageWithBodyWithResponse request with any body
-	ReportMessageWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMessageResponse, error)
+	ReportMessageWithBodyWithResponse(ctx context.Context, id string, params *ReportMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMessageResponse, error)
 
-	ReportMessageWithResponse(ctx context.Context, id string, body ReportMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMessageResponse, error)
+	ReportMessageWithResponse(ctx context.Context, id string, params *ReportMessageParams, body ReportMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMessageResponse, error)
 
 	// GetMetricsWithResponse request
 	GetMetricsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetMetricsResponse, error)
@@ -36129,15 +33392,15 @@ type ClientWithResponsesInterface interface {
 	ListPermissionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPermissionsResponse, error)
 
 	// DeletePollWithResponse request
-	DeletePollWithResponse(ctx context.Context, pollId string, reqEditors ...RequestEditorFn) (*DeletePollResponse, error)
+	DeletePollWithResponse(ctx context.Context, pollId string, params *DeletePollParams, reqEditors ...RequestEditorFn) (*DeletePollResponse, error)
 
 	// GetPollWithResponse request
-	GetPollWithResponse(ctx context.Context, pollId string, reqEditors ...RequestEditorFn) (*GetPollResponse, error)
+	GetPollWithResponse(ctx context.Context, pollId string, params *GetPollParams, reqEditors ...RequestEditorFn) (*GetPollResponse, error)
 
 	// VotePollWithBodyWithResponse request with any body
-	VotePollWithBodyWithResponse(ctx context.Context, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VotePollResponse, error)
+	VotePollWithBodyWithResponse(ctx context.Context, pollId string, params *VotePollParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VotePollResponse, error)
 
-	VotePollWithResponse(ctx context.Context, pollId string, body VotePollJSONRequestBody, reqEditors ...RequestEditorFn) (*VotePollResponse, error)
+	VotePollWithResponse(ctx context.Context, pollId string, params *VotePollParams, body VotePollJSONRequestBody, reqEditors ...RequestEditorFn) (*VotePollResponse, error)
 
 	// GetPreviewWithResponse request
 	GetPreviewWithResponse(ctx context.Context, params *GetPreviewParams, reqEditors ...RequestEditorFn) (*GetPreviewResponse, error)
@@ -36333,7 +33596,7 @@ type ClientWithResponsesInterface interface {
 	ExplainUserPermissionsWithResponse(ctx context.Context, pubkey string, params *ExplainUserPermissionsParams, reqEditors ...RequestEditorFn) (*ExplainUserPermissionsResponse, error)
 
 	// GetUserProfileWithResponse request
-	GetUserProfileWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetUserProfileResponse, error)
+	GetUserProfileWithResponse(ctx context.Context, pubkey string, params *GetUserProfileParams, reqEditors ...RequestEditorFn) (*GetUserProfileResponse, error)
 
 	// ListUserRolesWithResponse request
 	ListUserRolesWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*ListUserRolesResponse, error)
@@ -38462,14 +35725,14 @@ func (r DeleteAllianceChannelResponse) StatusCode() int {
 	return 0
 }
 
-type UploadAllianceChannelFileResponse struct {
+type ListAllianceEmojisResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *AttachmentRef
+	JSON200      *[]AllianceEmoji
 }
 
 // Status returns HTTPResponse.Status
-func (r UploadAllianceChannelFileResponse) Status() string {
+func (r ListAllianceEmojisResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -38477,21 +35740,20 @@ func (r UploadAllianceChannelFileResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r UploadAllianceChannelFileResponse) StatusCode() int {
+func (r ListAllianceEmojisResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
 	return 0
 }
 
-type ListAllianceChannelEventsResponse struct {
+type GetAllianceEmojiImageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *[]EventDetail
 }
 
 // Status returns HTTPResponse.Status
-func (r ListAllianceChannelEventsResponse) Status() string {
+func (r GetAllianceEmojiImageResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -38499,417 +35761,7 @@ func (r ListAllianceChannelEventsResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r ListAllianceChannelEventsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateAllianceChannelEventResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *Event
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateAllianceChannelEventResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateAllianceChannelEventResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type RsvpAllianceChannelEventResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r RsvpAllianceChannelEventResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RsvpAllianceChannelEventResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type ListAllianceChannelMessagesResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *[]Message
-}
-
-// Status returns HTTPResponse.Status
-func (r ListAllianceChannelMessagesResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListAllianceChannelMessagesResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateAllianceChannelMessageResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *Message
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateAllianceChannelMessageResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateAllianceChannelMessageResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteAllianceChannelMessageResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteAllianceChannelMessageResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteAllianceChannelMessageResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type ListAllianceChannelPollsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *[]PollListItem
-}
-
-// Status returns HTTPResponse.Status
-func (r ListAllianceChannelPollsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListAllianceChannelPollsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateAllianceChannelPollResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *Poll
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateAllianceChannelPollResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateAllianceChannelPollResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type VoteAllianceChannelPollResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r VoteAllianceChannelPollResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r VoteAllianceChannelPollResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type ListAllianceChannelPostsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *[]PostSummary
-}
-
-// Status returns HTTPResponse.Status
-func (r ListAllianceChannelPostsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListAllianceChannelPostsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateAllianceChannelPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *PostDetail
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateAllianceChannelPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateAllianceChannelPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteAllianceChannelPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteAllianceChannelPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteAllianceChannelPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type GetAllianceChannelPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *PostDetail
-}
-
-// Status returns HTTPResponse.Status
-func (r GetAllianceChannelPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetAllianceChannelPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateAllianceChannelPostReactionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateAllianceChannelPostReactionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateAllianceChannelPostReactionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteAllianceChannelPostReactionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteAllianceChannelPostReactionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteAllianceChannelPostReactionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateAllianceChannelPostReplyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *ReplyView
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateAllianceChannelPostReplyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateAllianceChannelPostReplyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteAllianceChannelPostReplyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteAllianceChannelPostReplyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteAllianceChannelPostReplyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateAllianceChannelReplyReactionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateAllianceChannelReplyReactionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateAllianceChannelReplyReactionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteAllianceChannelReplyReactionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteAllianceChannelReplyReactionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteAllianceChannelReplyReactionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type EnsureAllianceChannelStickerResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *Sticker
-	JSON201      *Sticker
-}
-
-// Status returns HTTPResponse.Status
-func (r EnsureAllianceChannelStickerResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r EnsureAllianceChannelStickerResponse) StatusCode() int {
+func (r GetAllianceEmojiImageResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -39041,49 +35893,6 @@ func (r SetAllianceManagerResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r SetAllianceManagerResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type ListAlliancePeopleResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *[]AlliancePerson
-}
-
-// Status returns HTTPResponse.Status
-func (r ListAlliancePeopleResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListAlliancePeopleResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type SetAlliancePeopleVisibilityResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r SetAlliancePeopleVisibilityResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SetAlliancePeopleVisibilityResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -39958,6 +36767,28 @@ func (r DeleteChannelBanResponse) StatusCode() int {
 	return 0
 }
 
+type ListChannelMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *[]ChannelMember
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChannelMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChannelMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ListChannelMessagesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40018,6 +36849,28 @@ func (r DeleteChannelMessageResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r DeleteChannelMessageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type GetChannelMessageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Message
+}
+
+// Status returns HTTPResponse.Status
+func (r GetChannelMessageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetChannelMessageResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -41845,219 +38698,6 @@ func (r CreateFederationDmResponse) StatusCode() int {
 	return 0
 }
 
-type CreateFederationEventResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *Event
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateFederationEventResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateFederationEventResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type RsvpFederationEventResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r RsvpFederationEventResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RsvpFederationEventResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateFederationForumChannelPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *PostDetail
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateFederationForumChannelPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateFederationForumChannelPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteFederationForumChannelPostResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteFederationForumChannelPostResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteFederationForumChannelPostResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateFederationForumChannelPostReactionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateFederationForumChannelPostReactionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateFederationForumChannelPostReactionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteFederationForumChannelPostReactionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteFederationForumChannelPostReactionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteFederationForumChannelPostReactionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateFederationForumChannelPostReplyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *ReplyView
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateFederationForumChannelPostReplyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateFederationForumChannelPostReplyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteFederationForumChannelPostReplyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteFederationForumChannelPostReplyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteFederationForumChannelPostReplyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type CreateFederationForumChannelReplyReactionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateFederationForumChannelReplyReactionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateFederationForumChannelReplyReactionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type DeleteFederationForumChannelReplyReactionResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteFederationForumChannelReplyReactionResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteFederationForumChannelReplyReactionResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
 type CreateFederationFriendOpResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42101,6 +38741,27 @@ func (r ForwardIdentityControlResponse) StatusCode() int {
 	return 0
 }
 
+type OpenAllianceLinkResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r OpenAllianceLinkResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OpenAllianceLinkResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type GetFederationListingResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42123,14 +38784,14 @@ func (r GetFederationListingResponse) StatusCode() int {
 	return 0
 }
 
-type CreateFederationPollResponse struct {
+type GetMemberProfileForAllyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *Poll
+	JSON200      *UserProfile
 }
 
 // Status returns HTTPResponse.Status
-func (r CreateFederationPollResponse) Status() string {
+func (r GetMemberProfileForAllyResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -42138,28 +38799,7 @@ func (r CreateFederationPollResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r CreateFederationPollResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-type VoteFederationPollResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-}
-
-// Status returns HTTPResponse.Status
-func (r VoteFederationPollResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r VoteFederationPollResponse) StatusCode() int {
+func (r GetMemberProfileForAllyResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -47322,273 +43962,22 @@ func (c *ClientWithResponses) DeleteAllianceChannelWithResponse(ctx context.Cont
 	return ParseDeleteAllianceChannelResponse(rsp)
 }
 
-// UploadAllianceChannelFileWithBodyWithResponse request with arbitrary body returning *UploadAllianceChannelFileResponse
-func (c *ClientWithResponses) UploadAllianceChannelFileWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadAllianceChannelFileResponse, error) {
-	rsp, err := c.UploadAllianceChannelFileWithBody(ctx, allianceId, channelId, contentType, body, reqEditors...)
+// ListAllianceEmojisWithResponse request returning *ListAllianceEmojisResponse
+func (c *ClientWithResponses) ListAllianceEmojisWithResponse(ctx context.Context, allianceId string, reqEditors ...RequestEditorFn) (*ListAllianceEmojisResponse, error) {
+	rsp, err := c.ListAllianceEmojis(ctx, allianceId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseUploadAllianceChannelFileResponse(rsp)
+	return ParseListAllianceEmojisResponse(rsp)
 }
 
-// ListAllianceChannelEventsWithResponse request returning *ListAllianceChannelEventsResponse
-func (c *ClientWithResponses) ListAllianceChannelEventsWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelEventsParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelEventsResponse, error) {
-	rsp, err := c.ListAllianceChannelEvents(ctx, allianceId, channelId, params, reqEditors...)
+// GetAllianceEmojiImageWithResponse request returning *GetAllianceEmojiImageResponse
+func (c *ClientWithResponses) GetAllianceEmojiImageWithResponse(ctx context.Context, allianceId string, id string, reqEditors ...RequestEditorFn) (*GetAllianceEmojiImageResponse, error) {
+	rsp, err := c.GetAllianceEmojiImage(ctx, allianceId, id, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseListAllianceChannelEventsResponse(rsp)
-}
-
-// CreateAllianceChannelEventWithBodyWithResponse request with arbitrary body returning *CreateAllianceChannelEventResponse
-func (c *ClientWithResponses) CreateAllianceChannelEventWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelEventResponse, error) {
-	rsp, err := c.CreateAllianceChannelEventWithBody(ctx, allianceId, channelId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelEventResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateAllianceChannelEventWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelEventJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelEventResponse, error) {
-	rsp, err := c.CreateAllianceChannelEvent(ctx, allianceId, channelId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelEventResponse(rsp)
-}
-
-// RsvpAllianceChannelEventWithBodyWithResponse request with arbitrary body returning *RsvpAllianceChannelEventResponse
-func (c *ClientWithResponses) RsvpAllianceChannelEventWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RsvpAllianceChannelEventResponse, error) {
-	rsp, err := c.RsvpAllianceChannelEventWithBody(ctx, allianceId, channelId, eventId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRsvpAllianceChannelEventResponse(rsp)
-}
-
-func (c *ClientWithResponses) RsvpAllianceChannelEventWithResponse(ctx context.Context, allianceId string, channelId string, eventId string, body RsvpAllianceChannelEventJSONRequestBody, reqEditors ...RequestEditorFn) (*RsvpAllianceChannelEventResponse, error) {
-	rsp, err := c.RsvpAllianceChannelEvent(ctx, allianceId, channelId, eventId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRsvpAllianceChannelEventResponse(rsp)
-}
-
-// ListAllianceChannelMessagesWithResponse request returning *ListAllianceChannelMessagesResponse
-func (c *ClientWithResponses) ListAllianceChannelMessagesWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelMessagesParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelMessagesResponse, error) {
-	rsp, err := c.ListAllianceChannelMessages(ctx, allianceId, channelId, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListAllianceChannelMessagesResponse(rsp)
-}
-
-// CreateAllianceChannelMessageWithBodyWithResponse request with arbitrary body returning *CreateAllianceChannelMessageResponse
-func (c *ClientWithResponses) CreateAllianceChannelMessageWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelMessageResponse, error) {
-	rsp, err := c.CreateAllianceChannelMessageWithBody(ctx, allianceId, channelId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelMessageResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateAllianceChannelMessageWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelMessageResponse, error) {
-	rsp, err := c.CreateAllianceChannelMessage(ctx, allianceId, channelId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelMessageResponse(rsp)
-}
-
-// DeleteAllianceChannelMessageWithResponse request returning *DeleteAllianceChannelMessageResponse
-func (c *ClientWithResponses) DeleteAllianceChannelMessageWithResponse(ctx context.Context, allianceId string, channelId string, messageId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelMessageResponse, error) {
-	rsp, err := c.DeleteAllianceChannelMessage(ctx, allianceId, channelId, messageId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteAllianceChannelMessageResponse(rsp)
-}
-
-// ListAllianceChannelPollsWithResponse request returning *ListAllianceChannelPollsResponse
-func (c *ClientWithResponses) ListAllianceChannelPollsWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPollsParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelPollsResponse, error) {
-	rsp, err := c.ListAllianceChannelPolls(ctx, allianceId, channelId, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListAllianceChannelPollsResponse(rsp)
-}
-
-// CreateAllianceChannelPollWithBodyWithResponse request with arbitrary body returning *CreateAllianceChannelPollResponse
-func (c *ClientWithResponses) CreateAllianceChannelPollWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPollResponse, error) {
-	rsp, err := c.CreateAllianceChannelPollWithBody(ctx, allianceId, channelId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelPollResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateAllianceChannelPollWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelPollJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPollResponse, error) {
-	rsp, err := c.CreateAllianceChannelPoll(ctx, allianceId, channelId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelPollResponse(rsp)
-}
-
-// VoteAllianceChannelPollWithBodyWithResponse request with arbitrary body returning *VoteAllianceChannelPollResponse
-func (c *ClientWithResponses) VoteAllianceChannelPollWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VoteAllianceChannelPollResponse, error) {
-	rsp, err := c.VoteAllianceChannelPollWithBody(ctx, allianceId, channelId, pollId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseVoteAllianceChannelPollResponse(rsp)
-}
-
-func (c *ClientWithResponses) VoteAllianceChannelPollWithResponse(ctx context.Context, allianceId string, channelId string, pollId string, body VoteAllianceChannelPollJSONRequestBody, reqEditors ...RequestEditorFn) (*VoteAllianceChannelPollResponse, error) {
-	rsp, err := c.VoteAllianceChannelPoll(ctx, allianceId, channelId, pollId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseVoteAllianceChannelPollResponse(rsp)
-}
-
-// ListAllianceChannelPostsWithResponse request returning *ListAllianceChannelPostsResponse
-func (c *ClientWithResponses) ListAllianceChannelPostsWithResponse(ctx context.Context, allianceId string, channelId string, params *ListAllianceChannelPostsParams, reqEditors ...RequestEditorFn) (*ListAllianceChannelPostsResponse, error) {
-	rsp, err := c.ListAllianceChannelPosts(ctx, allianceId, channelId, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListAllianceChannelPostsResponse(rsp)
-}
-
-// CreateAllianceChannelPostWithBodyWithResponse request with arbitrary body returning *CreateAllianceChannelPostResponse
-func (c *ClientWithResponses) CreateAllianceChannelPostWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostResponse, error) {
-	rsp, err := c.CreateAllianceChannelPostWithBody(ctx, allianceId, channelId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelPostResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, body CreateAllianceChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostResponse, error) {
-	rsp, err := c.CreateAllianceChannelPost(ctx, allianceId, channelId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelPostResponse(rsp)
-}
-
-// DeleteAllianceChannelPostWithResponse request returning *DeleteAllianceChannelPostResponse
-func (c *ClientWithResponses) DeleteAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelPostResponse, error) {
-	rsp, err := c.DeleteAllianceChannelPost(ctx, allianceId, channelId, postId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteAllianceChannelPostResponse(rsp)
-}
-
-// GetAllianceChannelPostWithResponse request returning *GetAllianceChannelPostResponse
-func (c *ClientWithResponses) GetAllianceChannelPostWithResponse(ctx context.Context, allianceId string, channelId string, postId string, params *GetAllianceChannelPostParams, reqEditors ...RequestEditorFn) (*GetAllianceChannelPostResponse, error) {
-	rsp, err := c.GetAllianceChannelPost(ctx, allianceId, channelId, postId, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetAllianceChannelPostResponse(rsp)
-}
-
-// CreateAllianceChannelPostReactionWithBodyWithResponse request with arbitrary body returning *CreateAllianceChannelPostReactionResponse
-func (c *ClientWithResponses) CreateAllianceChannelPostReactionWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReactionResponse, error) {
-	rsp, err := c.CreateAllianceChannelPostReactionWithBody(ctx, allianceId, channelId, postId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelPostReactionResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateAllianceChannelPostReactionWithResponse(ctx context.Context, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReactionResponse, error) {
-	rsp, err := c.CreateAllianceChannelPostReaction(ctx, allianceId, channelId, postId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelPostReactionResponse(rsp)
-}
-
-// DeleteAllianceChannelPostReactionWithResponse request returning *DeleteAllianceChannelPostReactionResponse
-func (c *ClientWithResponses) DeleteAllianceChannelPostReactionWithResponse(ctx context.Context, allianceId string, channelId string, postId string, emoji string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelPostReactionResponse, error) {
-	rsp, err := c.DeleteAllianceChannelPostReaction(ctx, allianceId, channelId, postId, emoji, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteAllianceChannelPostReactionResponse(rsp)
-}
-
-// CreateAllianceChannelPostReplyWithBodyWithResponse request with arbitrary body returning *CreateAllianceChannelPostReplyResponse
-func (c *ClientWithResponses) CreateAllianceChannelPostReplyWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReplyResponse, error) {
-	rsp, err := c.CreateAllianceChannelPostReplyWithBody(ctx, allianceId, channelId, postId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelPostReplyResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateAllianceChannelPostReplyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, body CreateAllianceChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelPostReplyResponse, error) {
-	rsp, err := c.CreateAllianceChannelPostReply(ctx, allianceId, channelId, postId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelPostReplyResponse(rsp)
-}
-
-// DeleteAllianceChannelPostReplyWithResponse request returning *DeleteAllianceChannelPostReplyResponse
-func (c *ClientWithResponses) DeleteAllianceChannelPostReplyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, replyId string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelPostReplyResponse, error) {
-	rsp, err := c.DeleteAllianceChannelPostReply(ctx, allianceId, channelId, postId, replyId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteAllianceChannelPostReplyResponse(rsp)
-}
-
-// CreateAllianceChannelReplyReactionWithBodyWithResponse request with arbitrary body returning *CreateAllianceChannelReplyReactionResponse
-func (c *ClientWithResponses) CreateAllianceChannelReplyReactionWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAllianceChannelReplyReactionResponse, error) {
-	rsp, err := c.CreateAllianceChannelReplyReactionWithBody(ctx, allianceId, channelId, postId, replyId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelReplyReactionResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateAllianceChannelReplyReactionWithResponse(ctx context.Context, allianceId string, channelId string, postId string, replyId string, body CreateAllianceChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAllianceChannelReplyReactionResponse, error) {
-	rsp, err := c.CreateAllianceChannelReplyReaction(ctx, allianceId, channelId, postId, replyId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAllianceChannelReplyReactionResponse(rsp)
-}
-
-// DeleteAllianceChannelReplyReactionWithResponse request returning *DeleteAllianceChannelReplyReactionResponse
-func (c *ClientWithResponses) DeleteAllianceChannelReplyReactionWithResponse(ctx context.Context, allianceId string, channelId string, postId string, replyId string, emoji string, reqEditors ...RequestEditorFn) (*DeleteAllianceChannelReplyReactionResponse, error) {
-	rsp, err := c.DeleteAllianceChannelReplyReaction(ctx, allianceId, channelId, postId, replyId, emoji, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteAllianceChannelReplyReactionResponse(rsp)
-}
-
-// EnsureAllianceChannelStickerWithBodyWithResponse request with arbitrary body returning *EnsureAllianceChannelStickerResponse
-func (c *ClientWithResponses) EnsureAllianceChannelStickerWithBodyWithResponse(ctx context.Context, allianceId string, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*EnsureAllianceChannelStickerResponse, error) {
-	rsp, err := c.EnsureAllianceChannelStickerWithBody(ctx, allianceId, channelId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseEnsureAllianceChannelStickerResponse(rsp)
-}
-
-func (c *ClientWithResponses) EnsureAllianceChannelStickerWithResponse(ctx context.Context, allianceId string, channelId string, body EnsureAllianceChannelStickerJSONRequestBody, reqEditors ...RequestEditorFn) (*EnsureAllianceChannelStickerResponse, error) {
-	rsp, err := c.EnsureAllianceChannelSticker(ctx, allianceId, channelId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseEnsureAllianceChannelStickerResponse(rsp)
+	return ParseGetAllianceEmojiImageResponse(rsp)
 }
 
 // InviteToAllianceWithResponse request returning *InviteToAllianceResponse
@@ -47651,32 +44040,6 @@ func (c *ClientWithResponses) SetAllianceManagerWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseSetAllianceManagerResponse(rsp)
-}
-
-// ListAlliancePeopleWithResponse request returning *ListAlliancePeopleResponse
-func (c *ClientWithResponses) ListAlliancePeopleWithResponse(ctx context.Context, allianceId string, params *ListAlliancePeopleParams, reqEditors ...RequestEditorFn) (*ListAlliancePeopleResponse, error) {
-	rsp, err := c.ListAlliancePeople(ctx, allianceId, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListAlliancePeopleResponse(rsp)
-}
-
-// SetAlliancePeopleVisibilityWithBodyWithResponse request with arbitrary body returning *SetAlliancePeopleVisibilityResponse
-func (c *ClientWithResponses) SetAlliancePeopleVisibilityWithBodyWithResponse(ctx context.Context, allianceId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetAlliancePeopleVisibilityResponse, error) {
-	rsp, err := c.SetAlliancePeopleVisibilityWithBody(ctx, allianceId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetAlliancePeopleVisibilityResponse(rsp)
-}
-
-func (c *ClientWithResponses) SetAlliancePeopleVisibilityWithResponse(ctx context.Context, allianceId string, body SetAlliancePeopleVisibilityJSONRequestBody, reqEditors ...RequestEditorFn) (*SetAlliancePeopleVisibilityResponse, error) {
-	rsp, err := c.SetAlliancePeopleVisibility(ctx, allianceId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSetAlliancePeopleVisibilityResponse(rsp)
 }
 
 // CreateAlliancePushInviteWithBodyWithResponse request with arbitrary body returning *CreateAlliancePushInviteResponse
@@ -48142,6 +44505,15 @@ func (c *ClientWithResponses) DeleteChannelBanWithResponse(ctx context.Context, 
 	return ParseDeleteChannelBanResponse(rsp)
 }
 
+// ListChannelMembersWithResponse request returning *ListChannelMembersResponse
+func (c *ClientWithResponses) ListChannelMembersWithResponse(ctx context.Context, channelId string, params *ListChannelMembersParams, reqEditors ...RequestEditorFn) (*ListChannelMembersResponse, error) {
+	rsp, err := c.ListChannelMembers(ctx, channelId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChannelMembersResponse(rsp)
+}
+
 // ListChannelMessagesWithResponse request returning *ListChannelMessagesResponse
 func (c *ClientWithResponses) ListChannelMessagesWithResponse(ctx context.Context, channelId string, params *ListChannelMessagesParams, reqEditors ...RequestEditorFn) (*ListChannelMessagesResponse, error) {
 	rsp, err := c.ListChannelMessages(ctx, channelId, params, reqEditors...)
@@ -48175,6 +44547,15 @@ func (c *ClientWithResponses) DeleteChannelMessageWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseDeleteChannelMessageResponse(rsp)
+}
+
+// GetChannelMessageWithResponse request returning *GetChannelMessageResponse
+func (c *ClientWithResponses) GetChannelMessageWithResponse(ctx context.Context, channelId string, messageId string, reqEditors ...RequestEditorFn) (*GetChannelMessageResponse, error) {
+	rsp, err := c.GetChannelMessage(ctx, channelId, messageId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetChannelMessageResponse(rsp)
 }
 
 // UpdateChannelMessageWithBodyWithResponse request with arbitrary body returning *UpdateChannelMessageResponse
@@ -48844,8 +45225,8 @@ func (c *ClientWithResponses) GetHeldCrestWithResponse(ctx context.Context, pubk
 }
 
 // GetCachedCrestImageWithResponse request returning *GetCachedCrestImageResponse
-func (c *ClientWithResponses) GetCachedCrestImageWithResponse(ctx context.Context, hash string, reqEditors ...RequestEditorFn) (*GetCachedCrestImageResponse, error) {
-	rsp, err := c.GetCachedCrestImage(ctx, hash, reqEditors...)
+func (c *ClientWithResponses) GetCachedCrestImageWithResponse(ctx context.Context, hash string, params *GetCachedCrestImageParams, reqEditors ...RequestEditorFn) (*GetCachedCrestImageResponse, error) {
+	rsp, err := c.GetCachedCrestImage(ctx, hash, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -48897,8 +45278,8 @@ func (c *ClientWithResponses) CreateEventWithResponse(ctx context.Context, body 
 }
 
 // DeleteEventWithResponse request returning *DeleteEventResponse
-func (c *ClientWithResponses) DeleteEventWithResponse(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*DeleteEventResponse, error) {
-	rsp, err := c.DeleteEvent(ctx, eventId, reqEditors...)
+func (c *ClientWithResponses) DeleteEventWithResponse(ctx context.Context, eventId string, params *DeleteEventParams, reqEditors ...RequestEditorFn) (*DeleteEventResponse, error) {
+	rsp, err := c.DeleteEvent(ctx, eventId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -48906,8 +45287,8 @@ func (c *ClientWithResponses) DeleteEventWithResponse(ctx context.Context, event
 }
 
 // GetEventWithResponse request returning *GetEventResponse
-func (c *ClientWithResponses) GetEventWithResponse(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*GetEventResponse, error) {
-	rsp, err := c.GetEvent(ctx, eventId, reqEditors...)
+func (c *ClientWithResponses) GetEventWithResponse(ctx context.Context, eventId string, params *GetEventParams, reqEditors ...RequestEditorFn) (*GetEventResponse, error) {
+	rsp, err := c.GetEvent(ctx, eventId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -48915,16 +45296,16 @@ func (c *ClientWithResponses) GetEventWithResponse(ctx context.Context, eventId 
 }
 
 // SetEventWithBodyWithResponse request with arbitrary body returning *SetEventResponse
-func (c *ClientWithResponses) SetEventWithBodyWithResponse(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEventResponse, error) {
-	rsp, err := c.SetEventWithBody(ctx, eventId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) SetEventWithBodyWithResponse(ctx context.Context, eventId string, params *SetEventParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEventResponse, error) {
+	rsp, err := c.SetEventWithBody(ctx, eventId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseSetEventResponse(rsp)
 }
 
-func (c *ClientWithResponses) SetEventWithResponse(ctx context.Context, eventId string, body SetEventJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEventResponse, error) {
-	rsp, err := c.SetEvent(ctx, eventId, body, reqEditors...)
+func (c *ClientWithResponses) SetEventWithResponse(ctx context.Context, eventId string, params *SetEventParams, body SetEventJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEventResponse, error) {
+	rsp, err := c.SetEvent(ctx, eventId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -48941,16 +45322,16 @@ func (c *ClientWithResponses) ListEventAssignmentsWithResponse(ctx context.Conte
 }
 
 // RsvpEventWithBodyWithResponse request with arbitrary body returning *RsvpEventResponse
-func (c *ClientWithResponses) RsvpEventWithBodyWithResponse(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RsvpEventResponse, error) {
-	rsp, err := c.RsvpEventWithBody(ctx, eventId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) RsvpEventWithBodyWithResponse(ctx context.Context, eventId string, params *RsvpEventParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RsvpEventResponse, error) {
+	rsp, err := c.RsvpEventWithBody(ctx, eventId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseRsvpEventResponse(rsp)
 }
 
-func (c *ClientWithResponses) RsvpEventWithResponse(ctx context.Context, eventId string, body RsvpEventJSONRequestBody, reqEditors ...RequestEditorFn) (*RsvpEventResponse, error) {
-	rsp, err := c.RsvpEvent(ctx, eventId, body, reqEditors...)
+func (c *ClientWithResponses) RsvpEventWithResponse(ctx context.Context, eventId string, params *RsvpEventParams, body RsvpEventJSONRequestBody, reqEditors ...RequestEditorFn) (*RsvpEventResponse, error) {
+	rsp, err := c.RsvpEvent(ctx, eventId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -48958,8 +45339,8 @@ func (c *ClientWithResponses) RsvpEventWithResponse(ctx context.Context, eventId
 }
 
 // ListEventRsvpsWithResponse request returning *ListEventRsvpsResponse
-func (c *ClientWithResponses) ListEventRsvpsWithResponse(ctx context.Context, eventId string, reqEditors ...RequestEditorFn) (*ListEventRsvpsResponse, error) {
-	rsp, err := c.ListEventRsvps(ctx, eventId, reqEditors...)
+func (c *ClientWithResponses) ListEventRsvpsWithResponse(ctx context.Context, eventId string, params *ListEventRsvpsParams, reqEditors ...RequestEditorFn) (*ListEventRsvpsResponse, error) {
+	rsp, err := c.ListEventRsvps(ctx, eventId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -49164,176 +45545,6 @@ func (c *ClientWithResponses) CreateFederationDmWithResponse(ctx context.Context
 	return ParseCreateFederationDmResponse(rsp)
 }
 
-// CreateFederationEventWithBodyWithResponse request with arbitrary body returning *CreateFederationEventResponse
-func (c *ClientWithResponses) CreateFederationEventWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationEventResponse, error) {
-	rsp, err := c.CreateFederationEventWithBody(ctx, channelId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationEventResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateFederationEventWithResponse(ctx context.Context, channelId string, body CreateFederationEventJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationEventResponse, error) {
-	rsp, err := c.CreateFederationEvent(ctx, channelId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationEventResponse(rsp)
-}
-
-// RsvpFederationEventWithBodyWithResponse request with arbitrary body returning *RsvpFederationEventResponse
-func (c *ClientWithResponses) RsvpFederationEventWithBodyWithResponse(ctx context.Context, eventId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RsvpFederationEventResponse, error) {
-	rsp, err := c.RsvpFederationEventWithBody(ctx, eventId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRsvpFederationEventResponse(rsp)
-}
-
-func (c *ClientWithResponses) RsvpFederationEventWithResponse(ctx context.Context, eventId string, body RsvpFederationEventJSONRequestBody, reqEditors ...RequestEditorFn) (*RsvpFederationEventResponse, error) {
-	rsp, err := c.RsvpFederationEvent(ctx, eventId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRsvpFederationEventResponse(rsp)
-}
-
-// CreateFederationForumChannelPostWithBodyWithResponse request with arbitrary body returning *CreateFederationForumChannelPostResponse
-func (c *ClientWithResponses) CreateFederationForumChannelPostWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostResponse, error) {
-	rsp, err := c.CreateFederationForumChannelPostWithBody(ctx, channelId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationForumChannelPostResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateFederationForumChannelPostWithResponse(ctx context.Context, channelId string, body CreateFederationForumChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostResponse, error) {
-	rsp, err := c.CreateFederationForumChannelPost(ctx, channelId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationForumChannelPostResponse(rsp)
-}
-
-// DeleteFederationForumChannelPostWithBodyWithResponse request with arbitrary body returning *DeleteFederationForumChannelPostResponse
-func (c *ClientWithResponses) DeleteFederationForumChannelPostWithBodyWithResponse(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostResponse, error) {
-	rsp, err := c.DeleteFederationForumChannelPostWithBody(ctx, channelId, postId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteFederationForumChannelPostResponse(rsp)
-}
-
-func (c *ClientWithResponses) DeleteFederationForumChannelPostWithResponse(ctx context.Context, channelId string, postId string, body DeleteFederationForumChannelPostJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostResponse, error) {
-	rsp, err := c.DeleteFederationForumChannelPost(ctx, channelId, postId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteFederationForumChannelPostResponse(rsp)
-}
-
-// CreateFederationForumChannelPostReactionWithBodyWithResponse request with arbitrary body returning *CreateFederationForumChannelPostReactionResponse
-func (c *ClientWithResponses) CreateFederationForumChannelPostReactionWithBodyWithResponse(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostReactionResponse, error) {
-	rsp, err := c.CreateFederationForumChannelPostReactionWithBody(ctx, channelId, postId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationForumChannelPostReactionResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateFederationForumChannelPostReactionWithResponse(ctx context.Context, channelId string, postId string, body CreateFederationForumChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostReactionResponse, error) {
-	rsp, err := c.CreateFederationForumChannelPostReaction(ctx, channelId, postId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationForumChannelPostReactionResponse(rsp)
-}
-
-// DeleteFederationForumChannelPostReactionWithBodyWithResponse request with arbitrary body returning *DeleteFederationForumChannelPostReactionResponse
-func (c *ClientWithResponses) DeleteFederationForumChannelPostReactionWithBodyWithResponse(ctx context.Context, channelId string, postId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostReactionResponse, error) {
-	rsp, err := c.DeleteFederationForumChannelPostReactionWithBody(ctx, channelId, postId, emoji, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteFederationForumChannelPostReactionResponse(rsp)
-}
-
-func (c *ClientWithResponses) DeleteFederationForumChannelPostReactionWithResponse(ctx context.Context, channelId string, postId string, emoji string, body DeleteFederationForumChannelPostReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostReactionResponse, error) {
-	rsp, err := c.DeleteFederationForumChannelPostReaction(ctx, channelId, postId, emoji, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteFederationForumChannelPostReactionResponse(rsp)
-}
-
-// CreateFederationForumChannelPostReplyWithBodyWithResponse request with arbitrary body returning *CreateFederationForumChannelPostReplyResponse
-func (c *ClientWithResponses) CreateFederationForumChannelPostReplyWithBodyWithResponse(ctx context.Context, channelId string, postId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostReplyResponse, error) {
-	rsp, err := c.CreateFederationForumChannelPostReplyWithBody(ctx, channelId, postId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationForumChannelPostReplyResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateFederationForumChannelPostReplyWithResponse(ctx context.Context, channelId string, postId string, body CreateFederationForumChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelPostReplyResponse, error) {
-	rsp, err := c.CreateFederationForumChannelPostReply(ctx, channelId, postId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationForumChannelPostReplyResponse(rsp)
-}
-
-// DeleteFederationForumChannelPostReplyWithBodyWithResponse request with arbitrary body returning *DeleteFederationForumChannelPostReplyResponse
-func (c *ClientWithResponses) DeleteFederationForumChannelPostReplyWithBodyWithResponse(ctx context.Context, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostReplyResponse, error) {
-	rsp, err := c.DeleteFederationForumChannelPostReplyWithBody(ctx, channelId, postId, replyId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteFederationForumChannelPostReplyResponse(rsp)
-}
-
-func (c *ClientWithResponses) DeleteFederationForumChannelPostReplyWithResponse(ctx context.Context, channelId string, postId string, replyId string, body DeleteFederationForumChannelPostReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelPostReplyResponse, error) {
-	rsp, err := c.DeleteFederationForumChannelPostReply(ctx, channelId, postId, replyId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteFederationForumChannelPostReplyResponse(rsp)
-}
-
-// CreateFederationForumChannelReplyReactionWithBodyWithResponse request with arbitrary body returning *CreateFederationForumChannelReplyReactionResponse
-func (c *ClientWithResponses) CreateFederationForumChannelReplyReactionWithBodyWithResponse(ctx context.Context, channelId string, postId string, replyId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelReplyReactionResponse, error) {
-	rsp, err := c.CreateFederationForumChannelReplyReactionWithBody(ctx, channelId, postId, replyId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationForumChannelReplyReactionResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateFederationForumChannelReplyReactionWithResponse(ctx context.Context, channelId string, postId string, replyId string, body CreateFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationForumChannelReplyReactionResponse, error) {
-	rsp, err := c.CreateFederationForumChannelReplyReaction(ctx, channelId, postId, replyId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationForumChannelReplyReactionResponse(rsp)
-}
-
-// DeleteFederationForumChannelReplyReactionWithBodyWithResponse request with arbitrary body returning *DeleteFederationForumChannelReplyReactionResponse
-func (c *ClientWithResponses) DeleteFederationForumChannelReplyReactionWithBodyWithResponse(ctx context.Context, channelId string, postId string, replyId string, emoji string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelReplyReactionResponse, error) {
-	rsp, err := c.DeleteFederationForumChannelReplyReactionWithBody(ctx, channelId, postId, replyId, emoji, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteFederationForumChannelReplyReactionResponse(rsp)
-}
-
-func (c *ClientWithResponses) DeleteFederationForumChannelReplyReactionWithResponse(ctx context.Context, channelId string, postId string, replyId string, emoji string, body DeleteFederationForumChannelReplyReactionJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFederationForumChannelReplyReactionResponse, error) {
-	rsp, err := c.DeleteFederationForumChannelReplyReaction(ctx, channelId, postId, replyId, emoji, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteFederationForumChannelReplyReactionResponse(rsp)
-}
-
 // CreateFederationFriendOpWithBodyWithResponse request with arbitrary body returning *CreateFederationFriendOpResponse
 func (c *ClientWithResponses) CreateFederationFriendOpWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationFriendOpResponse, error) {
 	rsp, err := c.CreateFederationFriendOpWithBody(ctx, contentType, body, reqEditors...)
@@ -49368,6 +45579,15 @@ func (c *ClientWithResponses) ForwardIdentityControlWithResponse(ctx context.Con
 	return ParseForwardIdentityControlResponse(rsp)
 }
 
+// OpenAllianceLinkWithResponse request returning *OpenAllianceLinkResponse
+func (c *ClientWithResponses) OpenAllianceLinkWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*OpenAllianceLinkResponse, error) {
+	rsp, err := c.OpenAllianceLink(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOpenAllianceLinkResponse(rsp)
+}
+
 // GetFederationListingWithResponse request returning *GetFederationListingResponse
 func (c *ClientWithResponses) GetFederationListingWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetFederationListingResponse, error) {
 	rsp, err := c.GetFederationListing(ctx, reqEditors...)
@@ -49377,38 +45597,13 @@ func (c *ClientWithResponses) GetFederationListingWithResponse(ctx context.Conte
 	return ParseGetFederationListingResponse(rsp)
 }
 
-// CreateFederationPollWithBodyWithResponse request with arbitrary body returning *CreateFederationPollResponse
-func (c *ClientWithResponses) CreateFederationPollWithBodyWithResponse(ctx context.Context, channelId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFederationPollResponse, error) {
-	rsp, err := c.CreateFederationPollWithBody(ctx, channelId, contentType, body, reqEditors...)
+// GetMemberProfileForAllyWithResponse request returning *GetMemberProfileForAllyResponse
+func (c *ClientWithResponses) GetMemberProfileForAllyWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetMemberProfileForAllyResponse, error) {
+	rsp, err := c.GetMemberProfileForAlly(ctx, pubkey, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseCreateFederationPollResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateFederationPollWithResponse(ctx context.Context, channelId string, body CreateFederationPollJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFederationPollResponse, error) {
-	rsp, err := c.CreateFederationPoll(ctx, channelId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateFederationPollResponse(rsp)
-}
-
-// VoteFederationPollWithBodyWithResponse request with arbitrary body returning *VoteFederationPollResponse
-func (c *ClientWithResponses) VoteFederationPollWithBodyWithResponse(ctx context.Context, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VoteFederationPollResponse, error) {
-	rsp, err := c.VoteFederationPollWithBody(ctx, pollId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseVoteFederationPollResponse(rsp)
-}
-
-func (c *ClientWithResponses) VoteFederationPollWithResponse(ctx context.Context, pollId string, body VoteFederationPollJSONRequestBody, reqEditors ...RequestEditorFn) (*VoteFederationPollResponse, error) {
-	rsp, err := c.VoteFederationPoll(ctx, pollId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseVoteFederationPollResponse(rsp)
+	return ParseGetMemberProfileForAllyResponse(rsp)
 }
 
 // FederatedRecoveryApprovalRequestWithBodyWithResponse request with arbitrary body returning *FederatedRecoveryApprovalRequestResponse
@@ -50599,16 +46794,16 @@ func (c *ClientWithResponses) ListMeEventsWithResponse(ctx context.Context, para
 }
 
 // ReportMessageWithBodyWithResponse request with arbitrary body returning *ReportMessageResponse
-func (c *ClientWithResponses) ReportMessageWithBodyWithResponse(ctx context.Context, id string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMessageResponse, error) {
-	rsp, err := c.ReportMessageWithBody(ctx, id, contentType, body, reqEditors...)
+func (c *ClientWithResponses) ReportMessageWithBodyWithResponse(ctx context.Context, id string, params *ReportMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReportMessageResponse, error) {
+	rsp, err := c.ReportMessageWithBody(ctx, id, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseReportMessageResponse(rsp)
 }
 
-func (c *ClientWithResponses) ReportMessageWithResponse(ctx context.Context, id string, body ReportMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMessageResponse, error) {
-	rsp, err := c.ReportMessage(ctx, id, body, reqEditors...)
+func (c *ClientWithResponses) ReportMessageWithResponse(ctx context.Context, id string, params *ReportMessageParams, body ReportMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*ReportMessageResponse, error) {
+	rsp, err := c.ReportMessage(ctx, id, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -50809,8 +47004,8 @@ func (c *ClientWithResponses) ListPermissionsWithResponse(ctx context.Context, r
 }
 
 // DeletePollWithResponse request returning *DeletePollResponse
-func (c *ClientWithResponses) DeletePollWithResponse(ctx context.Context, pollId string, reqEditors ...RequestEditorFn) (*DeletePollResponse, error) {
-	rsp, err := c.DeletePoll(ctx, pollId, reqEditors...)
+func (c *ClientWithResponses) DeletePollWithResponse(ctx context.Context, pollId string, params *DeletePollParams, reqEditors ...RequestEditorFn) (*DeletePollResponse, error) {
+	rsp, err := c.DeletePoll(ctx, pollId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -50818,8 +47013,8 @@ func (c *ClientWithResponses) DeletePollWithResponse(ctx context.Context, pollId
 }
 
 // GetPollWithResponse request returning *GetPollResponse
-func (c *ClientWithResponses) GetPollWithResponse(ctx context.Context, pollId string, reqEditors ...RequestEditorFn) (*GetPollResponse, error) {
-	rsp, err := c.GetPoll(ctx, pollId, reqEditors...)
+func (c *ClientWithResponses) GetPollWithResponse(ctx context.Context, pollId string, params *GetPollParams, reqEditors ...RequestEditorFn) (*GetPollResponse, error) {
+	rsp, err := c.GetPoll(ctx, pollId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -50827,16 +47022,16 @@ func (c *ClientWithResponses) GetPollWithResponse(ctx context.Context, pollId st
 }
 
 // VotePollWithBodyWithResponse request with arbitrary body returning *VotePollResponse
-func (c *ClientWithResponses) VotePollWithBodyWithResponse(ctx context.Context, pollId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VotePollResponse, error) {
-	rsp, err := c.VotePollWithBody(ctx, pollId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) VotePollWithBodyWithResponse(ctx context.Context, pollId string, params *VotePollParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*VotePollResponse, error) {
+	rsp, err := c.VotePollWithBody(ctx, pollId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseVotePollResponse(rsp)
 }
 
-func (c *ClientWithResponses) VotePollWithResponse(ctx context.Context, pollId string, body VotePollJSONRequestBody, reqEditors ...RequestEditorFn) (*VotePollResponse, error) {
-	rsp, err := c.VotePoll(ctx, pollId, body, reqEditors...)
+func (c *ClientWithResponses) VotePollWithResponse(ctx context.Context, pollId string, params *VotePollParams, body VotePollJSONRequestBody, reqEditors ...RequestEditorFn) (*VotePollResponse, error) {
+	rsp, err := c.VotePoll(ctx, pollId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -51463,8 +47658,8 @@ func (c *ClientWithResponses) ExplainUserPermissionsWithResponse(ctx context.Con
 }
 
 // GetUserProfileWithResponse request returning *GetUserProfileResponse
-func (c *ClientWithResponses) GetUserProfileWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*GetUserProfileResponse, error) {
-	rsp, err := c.GetUserProfile(ctx, pubkey, reqEditors...)
+func (c *ClientWithResponses) GetUserProfileWithResponse(ctx context.Context, pubkey string, params *GetUserProfileParams, reqEditors ...RequestEditorFn) (*GetUserProfileResponse, error) {
+	rsp, err := c.GetUserProfile(ctx, pubkey, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -53749,48 +49944,22 @@ func ParseDeleteAllianceChannelResponse(rsp *http.Response) (*DeleteAllianceChan
 	return response, nil
 }
 
-// ParseUploadAllianceChannelFileResponse parses an HTTP response from a UploadAllianceChannelFileWithResponse call
-func ParseUploadAllianceChannelFileResponse(rsp *http.Response) (*UploadAllianceChannelFileResponse, error) {
+// ParseListAllianceEmojisResponse parses an HTTP response from a ListAllianceEmojisWithResponse call
+func ParseListAllianceEmojisResponse(rsp *http.Response) (*ListAllianceEmojisResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &UploadAllianceChannelFileResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest AttachmentRef
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListAllianceChannelEventsResponse parses an HTTP response from a ListAllianceChannelEventsWithResponse call
-func ParseListAllianceChannelEventsResponse(rsp *http.Response) (*ListAllianceChannelEventsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListAllianceChannelEventsResponse{
+	response := &ListAllianceEmojisResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []EventDetail
+		var dest []AllianceEmoji
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -53801,412 +49970,17 @@ func ParseListAllianceChannelEventsResponse(rsp *http.Response) (*ListAllianceCh
 	return response, nil
 }
 
-// ParseCreateAllianceChannelEventResponse parses an HTTP response from a CreateAllianceChannelEventWithResponse call
-func ParseCreateAllianceChannelEventResponse(rsp *http.Response) (*CreateAllianceChannelEventResponse, error) {
+// ParseGetAllianceEmojiImageResponse parses an HTTP response from a GetAllianceEmojiImageWithResponse call
+func ParseGetAllianceEmojiImageResponse(rsp *http.Response) (*GetAllianceEmojiImageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &CreateAllianceChannelEventResponse{
+	response := &GetAllianceEmojiImageResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Event
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRsvpAllianceChannelEventResponse parses an HTTP response from a RsvpAllianceChannelEventWithResponse call
-func ParseRsvpAllianceChannelEventResponse(rsp *http.Response) (*RsvpAllianceChannelEventResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RsvpAllianceChannelEventResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseListAllianceChannelMessagesResponse parses an HTTP response from a ListAllianceChannelMessagesWithResponse call
-func ParseListAllianceChannelMessagesResponse(rsp *http.Response) (*ListAllianceChannelMessagesResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListAllianceChannelMessagesResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []Message
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCreateAllianceChannelMessageResponse parses an HTTP response from a CreateAllianceChannelMessageWithResponse call
-func ParseCreateAllianceChannelMessageResponse(rsp *http.Response) (*CreateAllianceChannelMessageResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateAllianceChannelMessageResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Message
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDeleteAllianceChannelMessageResponse parses an HTTP response from a DeleteAllianceChannelMessageWithResponse call
-func ParseDeleteAllianceChannelMessageResponse(rsp *http.Response) (*DeleteAllianceChannelMessageResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteAllianceChannelMessageResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseListAllianceChannelPollsResponse parses an HTTP response from a ListAllianceChannelPollsWithResponse call
-func ParseListAllianceChannelPollsResponse(rsp *http.Response) (*ListAllianceChannelPollsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListAllianceChannelPollsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []PollListItem
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCreateAllianceChannelPollResponse parses an HTTP response from a CreateAllianceChannelPollWithResponse call
-func ParseCreateAllianceChannelPollResponse(rsp *http.Response) (*CreateAllianceChannelPollResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateAllianceChannelPollResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Poll
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseVoteAllianceChannelPollResponse parses an HTTP response from a VoteAllianceChannelPollWithResponse call
-func ParseVoteAllianceChannelPollResponse(rsp *http.Response) (*VoteAllianceChannelPollResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &VoteAllianceChannelPollResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseListAllianceChannelPostsResponse parses an HTTP response from a ListAllianceChannelPostsWithResponse call
-func ParseListAllianceChannelPostsResponse(rsp *http.Response) (*ListAllianceChannelPostsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListAllianceChannelPostsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []PostSummary
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCreateAllianceChannelPostResponse parses an HTTP response from a CreateAllianceChannelPostWithResponse call
-func ParseCreateAllianceChannelPostResponse(rsp *http.Response) (*CreateAllianceChannelPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateAllianceChannelPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest PostDetail
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDeleteAllianceChannelPostResponse parses an HTTP response from a DeleteAllianceChannelPostWithResponse call
-func ParseDeleteAllianceChannelPostResponse(rsp *http.Response) (*DeleteAllianceChannelPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteAllianceChannelPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseGetAllianceChannelPostResponse parses an HTTP response from a GetAllianceChannelPostWithResponse call
-func ParseGetAllianceChannelPostResponse(rsp *http.Response) (*GetAllianceChannelPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetAllianceChannelPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest PostDetail
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCreateAllianceChannelPostReactionResponse parses an HTTP response from a CreateAllianceChannelPostReactionWithResponse call
-func ParseCreateAllianceChannelPostReactionResponse(rsp *http.Response) (*CreateAllianceChannelPostReactionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateAllianceChannelPostReactionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseDeleteAllianceChannelPostReactionResponse parses an HTTP response from a DeleteAllianceChannelPostReactionWithResponse call
-func ParseDeleteAllianceChannelPostReactionResponse(rsp *http.Response) (*DeleteAllianceChannelPostReactionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteAllianceChannelPostReactionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseCreateAllianceChannelPostReplyResponse parses an HTTP response from a CreateAllianceChannelPostReplyWithResponse call
-func ParseCreateAllianceChannelPostReplyResponse(rsp *http.Response) (*CreateAllianceChannelPostReplyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateAllianceChannelPostReplyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ReplyView
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDeleteAllianceChannelPostReplyResponse parses an HTTP response from a DeleteAllianceChannelPostReplyWithResponse call
-func ParseDeleteAllianceChannelPostReplyResponse(rsp *http.Response) (*DeleteAllianceChannelPostReplyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteAllianceChannelPostReplyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseCreateAllianceChannelReplyReactionResponse parses an HTTP response from a CreateAllianceChannelReplyReactionWithResponse call
-func ParseCreateAllianceChannelReplyReactionResponse(rsp *http.Response) (*CreateAllianceChannelReplyReactionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateAllianceChannelReplyReactionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseDeleteAllianceChannelReplyReactionResponse parses an HTTP response from a DeleteAllianceChannelReplyReactionWithResponse call
-func ParseDeleteAllianceChannelReplyReactionResponse(rsp *http.Response) (*DeleteAllianceChannelReplyReactionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteAllianceChannelReplyReactionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseEnsureAllianceChannelStickerResponse parses an HTTP response from a EnsureAllianceChannelStickerWithResponse call
-func ParseEnsureAllianceChannelStickerResponse(rsp *http.Response) (*EnsureAllianceChannelStickerResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &EnsureAllianceChannelStickerResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Sticker
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Sticker
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
 	}
 
 	return response, nil
@@ -54333,48 +50107,6 @@ func ParseSetAllianceManagerResponse(rsp *http.Response) (*SetAllianceManagerRes
 	}
 
 	response := &SetAllianceManagerResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseListAlliancePeopleResponse parses an HTTP response from a ListAlliancePeopleWithResponse call
-func ParseListAlliancePeopleResponse(rsp *http.Response) (*ListAlliancePeopleResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListAlliancePeopleResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest []AlliancePerson
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSetAlliancePeopleVisibilityResponse parses an HTTP response from a SetAlliancePeopleVisibilityWithResponse call
-func ParseSetAlliancePeopleVisibilityResponse(rsp *http.Response) (*SetAlliancePeopleVisibilityResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SetAlliancePeopleVisibilityResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -55253,6 +50985,32 @@ func ParseDeleteChannelBanResponse(rsp *http.Response) (*DeleteChannelBanRespons
 	return response, nil
 }
 
+// ParseListChannelMembersResponse parses an HTTP response from a ListChannelMembersWithResponse call
+func ParseListChannelMembersResponse(rsp *http.Response) (*ListChannelMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChannelMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest []ChannelMember
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListChannelMessagesResponse parses an HTTP response from a ListChannelMessagesWithResponse call
 func ParseListChannelMessagesResponse(rsp *http.Response) (*ListChannelMessagesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -55323,6 +51081,32 @@ func ParseDeleteChannelMessageResponse(rsp *http.Response) (*DeleteChannelMessag
 	response := &DeleteChannelMessageResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
+// ParseGetChannelMessageResponse parses an HTTP response from a GetChannelMessageWithResponse call
+func ParseGetChannelMessageResponse(rsp *http.Response) (*GetChannelMessageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetChannelMessageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Message
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	}
 
 	return response, nil
@@ -57160,196 +52944,6 @@ func ParseCreateFederationDmResponse(rsp *http.Response) (*CreateFederationDmRes
 	return response, nil
 }
 
-// ParseCreateFederationEventResponse parses an HTTP response from a CreateFederationEventWithResponse call
-func ParseCreateFederationEventResponse(rsp *http.Response) (*CreateFederationEventResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateFederationEventResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Event
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRsvpFederationEventResponse parses an HTTP response from a RsvpFederationEventWithResponse call
-func ParseRsvpFederationEventResponse(rsp *http.Response) (*RsvpFederationEventResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RsvpFederationEventResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseCreateFederationForumChannelPostResponse parses an HTTP response from a CreateFederationForumChannelPostWithResponse call
-func ParseCreateFederationForumChannelPostResponse(rsp *http.Response) (*CreateFederationForumChannelPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateFederationForumChannelPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest PostDetail
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDeleteFederationForumChannelPostResponse parses an HTTP response from a DeleteFederationForumChannelPostWithResponse call
-func ParseDeleteFederationForumChannelPostResponse(rsp *http.Response) (*DeleteFederationForumChannelPostResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteFederationForumChannelPostResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseCreateFederationForumChannelPostReactionResponse parses an HTTP response from a CreateFederationForumChannelPostReactionWithResponse call
-func ParseCreateFederationForumChannelPostReactionResponse(rsp *http.Response) (*CreateFederationForumChannelPostReactionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateFederationForumChannelPostReactionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseDeleteFederationForumChannelPostReactionResponse parses an HTTP response from a DeleteFederationForumChannelPostReactionWithResponse call
-func ParseDeleteFederationForumChannelPostReactionResponse(rsp *http.Response) (*DeleteFederationForumChannelPostReactionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteFederationForumChannelPostReactionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseCreateFederationForumChannelPostReplyResponse parses an HTTP response from a CreateFederationForumChannelPostReplyWithResponse call
-func ParseCreateFederationForumChannelPostReplyResponse(rsp *http.Response) (*CreateFederationForumChannelPostReplyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateFederationForumChannelPostReplyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest ReplyView
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDeleteFederationForumChannelPostReplyResponse parses an HTTP response from a DeleteFederationForumChannelPostReplyWithResponse call
-func ParseDeleteFederationForumChannelPostReplyResponse(rsp *http.Response) (*DeleteFederationForumChannelPostReplyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteFederationForumChannelPostReplyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseCreateFederationForumChannelReplyReactionResponse parses an HTTP response from a CreateFederationForumChannelReplyReactionWithResponse call
-func ParseCreateFederationForumChannelReplyReactionResponse(rsp *http.Response) (*CreateFederationForumChannelReplyReactionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateFederationForumChannelReplyReactionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
-// ParseDeleteFederationForumChannelReplyReactionResponse parses an HTTP response from a DeleteFederationForumChannelReplyReactionWithResponse call
-func ParseDeleteFederationForumChannelReplyReactionResponse(rsp *http.Response) (*DeleteFederationForumChannelReplyReactionResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteFederationForumChannelReplyReactionResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	return response, nil
-}
-
 // ParseCreateFederationFriendOpResponse parses an HTTP response from a CreateFederationFriendOpWithResponse call
 func ParseCreateFederationFriendOpResponse(rsp *http.Response) (*CreateFederationFriendOpResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -57392,6 +52986,22 @@ func ParseForwardIdentityControlResponse(rsp *http.Response) (*ForwardIdentityCo
 	return response, nil
 }
 
+// ParseOpenAllianceLinkResponse parses an HTTP response from a OpenAllianceLinkWithResponse call
+func ParseOpenAllianceLinkResponse(rsp *http.Response) (*OpenAllianceLinkResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OpenAllianceLinkResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseGetFederationListingResponse parses an HTTP response from a GetFederationListingWithResponse call
 func ParseGetFederationListingResponse(rsp *http.Response) (*GetFederationListingResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -57418,43 +53028,27 @@ func ParseGetFederationListingResponse(rsp *http.Response) (*GetFederationListin
 	return response, nil
 }
 
-// ParseCreateFederationPollResponse parses an HTTP response from a CreateFederationPollWithResponse call
-func ParseCreateFederationPollResponse(rsp *http.Response) (*CreateFederationPollResponse, error) {
+// ParseGetMemberProfileForAllyResponse parses an HTTP response from a GetMemberProfileForAllyWithResponse call
+func ParseGetMemberProfileForAllyResponse(rsp *http.Response) (*GetMemberProfileForAllyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &CreateFederationPollResponse{
+	response := &GetMemberProfileForAllyResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Poll
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserProfile
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
-		response.JSON201 = &dest
+		response.JSON200 = &dest
 
-	}
-
-	return response, nil
-}
-
-// ParseVoteFederationPollResponse parses an HTTP response from a VoteFederationPollWithResponse call
-func ParseVoteFederationPollResponse(rsp *http.Response) (*VoteFederationPollResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &VoteFederationPollResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
 	}
 
 	return response, nil
