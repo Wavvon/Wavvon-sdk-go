@@ -116,15 +116,15 @@ func (p *RecoveryPolicy) hasHub(pub string) bool {
 	return false
 }
 
-// Validate applies the rules every hub applies: at least 2 guardians, a
-// threshold in 2..guardians, a wait of at least a day, well-formed guardian
-// data, and no single home hub able to reach the threshold alone.
+// Validate applies the rules every hub applies: at least 1 guardian, a
+// threshold in 1..guardians, a wait of at least a day and well-formed guardian
+// data.
 func (p *RecoveryPolicy) Validate() error {
-	if len(p.Factors) < 2 {
-		return chainErr("a policy needs at least 2 guardians")
+	if len(p.Factors) == 0 {
+		return chainErr("a policy needs at least 1 guardian")
 	}
-	if p.Threshold < 2 || int(p.Threshold) > len(p.Factors) {
-		return chainErr("the threshold must be between 2 and the number of guardians")
+	if p.Threshold < 1 || int(p.Threshold) > len(p.Factors) {
+		return chainErr("the threshold must be between 1 and the number of guardians")
 	}
 	if p.WaitSeconds < MinRecoveryWaitSeconds {
 		return chainErr("the waiting period is at least one day")
@@ -140,7 +140,6 @@ func (p *RecoveryPolicy) Validate() error {
 		hubs[h.HubPubkey] = true
 	}
 	ids := map[string]bool{}
-	totp := 0
 	for i := range p.Factors {
 		f := &p.Factors[i]
 		if f.FactorID == "" || ids[f.FactorID] {
@@ -149,20 +148,6 @@ func (p *RecoveryPolicy) Validate() error {
 		ids[f.FactorID] = true
 		if err := p.validateFactor(f); err != nil {
 			return err
-		}
-		if f.Kind == FactorTOTP {
-			totp++
-		}
-	}
-	for _, h := range p.HomeHubs {
-		own := 0
-		for _, f := range p.Factors {
-			if f.Kind == FactorAdmin && f.AdminHub != nil && *f.AdminHub == h.HubPubkey {
-				own++
-			}
-		}
-		if totp+own >= int(p.Threshold) {
-			return chainErr("home hub %s could reach the threshold alone", h.URL)
 		}
 	}
 	return nil
