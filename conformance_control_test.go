@@ -239,10 +239,28 @@ func TestConformanceControl(t *testing.T) {
 		reordered := p
 		reordered.Factors = []Factor{p.Factors[2], p.Factors[0], p.Factors[1]}
 		same(t, "signing bytes, factors in another order", reordered.SigningBytes(), v.s("signing_bytes"))
-		weak := p
-		weak.Threshold = 1
-		if weak.Validate() == nil {
-			t.Fatal("a threshold of 1 validated")
+	})
+
+	t.Run("recovery_policy_rules", func(t *testing.T) {
+		cases := vec("recovery_policy_rules").list("cases")
+		if len(cases) == 0 {
+			t.Fatal("no cases")
+		}
+		for _, c := range cases {
+			p := vectorPolicy(t, vec)
+			p.Threshold = uint32(c.u("threshold"))
+			p.Factors = nil
+			for _, f := range c.list("factors") {
+				factor := Factor{FactorID: f.s("factor_id"), Kind: FactorKind(f.s("kind")), PublicData: f.strs("public_data")}
+				if _, ok := f["admin_hub"]; ok {
+					hub := f.s("admin_hub")
+					factor.AdminHub = &hub
+				}
+				p.Factors = append(p.Factors, factor)
+			}
+			if err := p.Validate(); (err == nil) != c["valid"].(bool) {
+				t.Errorf("%s: %v", c.s("name"), err)
+			}
 		}
 	})
 
