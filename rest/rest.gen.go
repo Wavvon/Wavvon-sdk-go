@@ -2864,6 +2864,9 @@ type RecoveryRequest struct {
 
 // RecoveryRequestView defines model for RecoveryRequestView.
 type RecoveryRequestView struct {
+	// Cancellable The master may still cancel it (capability `recovery.simple`). Absent on older hubs, where it is neither `locked` nor `earlier`.
+	Cancellable *bool `json:"cancellable,omitempty"`
+
 	// ClockStartedAt Null until the running hub has announced the request.
 	ClockStartedAt *int64 `json:"clock_started_at"`
 
@@ -2874,7 +2877,7 @@ type RecoveryRequestView struct {
 	ExpiresAt   *int64 `json:"expires_at"`
 	FactorCount int    `json:"factor_count"`
 
-	// Locked Every guardian is proven: nobody can cancel it any more.
+	// Locked Every guardian is proven: nobody can cancel it any more. Never true for a policy with one guardian, or one whose guardians a single home hub could all prove.
 	Locked bool `json:"locked"`
 
 	// Proofs What the recovering device puts in its recovery record's evidence. Present once vouched.
@@ -4736,6 +4739,11 @@ type FederatedRecoveryApprovalRequestJSONBody = map[string]interface{}
 // CopyRecoveryTotpJSONBody defines parameters for CopyRecoveryTotp.
 type CopyRecoveryTotpJSONBody = map[string]interface{}
 
+// DropRecoveryTotpJSONBody defines parameters for DropRecoveryTotp.
+type DropRecoveryTotpJSONBody struct {
+	FromUrl string `json:"from_url"`
+}
+
 // CreateFriendJSONBody defines parameters for CreateFriend.
 type CreateFriendJSONBody struct {
 	DisplayName *string `json:"display_name,omitempty"`
@@ -4988,7 +4996,7 @@ type CreateInviteJSONBody struct {
 	// ExpiresInSeconds Lifetime in seconds from now. Omitted means no expiry, except as noted under `grant_role_id`. Below 1, or large enough to overflow the expiry timestamp, is a 400.
 	ExpiresInSeconds *int64 `json:"expires_in_seconds"`
 
-	// GrantRoleId Role granted to the joining member besides the everyone role. Must exist, and the creator must be able to grant every permission it carries. A role that amounts to a takeover caps the invite to one use and a short expiry.
+	// GrantRoleId Role granted to the joining member besides the everyone role. Must exist, and the creator must hold `roles.manage` and be able to grant every permission it carries; the first is checked again when the invite is used. A role that amounts to a takeover caps the invite to one use and a short expiry.
 	GrantRoleId *string `json:"grant_role_id"`
 
 	// MaxUses Omitted means unlimited. Below 1 is a 400.
@@ -5723,6 +5731,9 @@ type FederatedRecoveryApprovalRequestJSONRequestBody = FederatedRecoveryApproval
 
 // CopyRecoveryTotpJSONRequestBody defines body for CopyRecoveryTotp for application/json ContentType.
 type CopyRecoveryTotpJSONRequestBody = CopyRecoveryTotpJSONBody
+
+// DropRecoveryTotpJSONRequestBody defines body for DropRecoveryTotp for application/json ContentType.
+type DropRecoveryTotpJSONRequestBody DropRecoveryTotpJSONBody
 
 // ForwardRecoveryCancelJSONRequestBody defines body for ForwardRecoveryCancel for application/json ContentType.
 type ForwardRecoveryCancelJSONRequestBody = RecoveryCancel
@@ -6993,6 +7004,11 @@ type ClientInterface interface {
 
 	CopyRecoveryTotp(ctx context.Context, pubkey string, body CopyRecoveryTotpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// DropRecoveryTotpWithBody request with any body
+	DropRecoveryTotpWithBody(ctx context.Context, pubkey string, factorId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DropRecoveryTotp(ctx context.Context, pubkey string, factorId string, body DropRecoveryTotpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ForwardRecoveryCancelWithBody request with any body
 	ForwardRecoveryCancelWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -7271,6 +7287,9 @@ type ClientInterface interface {
 
 	// EnrolRecoveryTotp request
 	EnrolRecoveryTotp(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRecoveryTotp request
+	DeleteRecoveryTotp(ctx context.Context, pubkey string, factorId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ConfirmRecoveryTotpWithBody request with any body
 	ConfirmRecoveryTotpWithBody(ctx context.Context, pubkey string, factorId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11631,6 +11650,30 @@ func (c *Client) CopyRecoveryTotp(ctx context.Context, pubkey string, body CopyR
 	return c.Client.Do(req)
 }
 
+func (c *Client) DropRecoveryTotpWithBody(ctx context.Context, pubkey string, factorId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDropRecoveryTotpRequestWithBody(c.Server, pubkey, factorId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DropRecoveryTotp(ctx context.Context, pubkey string, factorId string, body DropRecoveryTotpJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDropRecoveryTotpRequest(c.Server, pubkey, factorId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ForwardRecoveryCancelWithBody(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewForwardRecoveryCancelRequestWithBody(c.Server, pubkey, contentType, body)
 	if err != nil {
@@ -12845,6 +12888,18 @@ func (c *Client) SubmitRecoveryTotpCode(ctx context.Context, pubkey string, requ
 
 func (c *Client) EnrolRecoveryTotp(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewEnrolRecoveryTotpRequest(c.Server, pubkey)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteRecoveryTotp(ctx context.Context, pubkey string, factorId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRecoveryTotpRequest(c.Server, pubkey, factorId)
 	if err != nil {
 		return nil, err
 	}
@@ -24809,6 +24864,60 @@ func NewCopyRecoveryTotpRequestWithBody(server string, pubkey string, contentTyp
 	return req, nil
 }
 
+// NewDropRecoveryTotpRequest calls the generic DropRecoveryTotp builder with application/json body
+func NewDropRecoveryTotpRequest(server string, pubkey string, factorId string, body DropRecoveryTotpJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDropRecoveryTotpRequestWithBody(server, pubkey, factorId, "application/json", bodyReader)
+}
+
+// NewDropRecoveryTotpRequestWithBody generates requests for DropRecoveryTotp with any type of body
+func NewDropRecoveryTotpRequestWithBody(server string, pubkey string, factorId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "factor_id", runtime.ParamLocationPath, factorId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/federation/recovery-totp/%s/%s/drop", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewForwardRecoveryCancelRequest calls the generic ForwardRecoveryCancel builder with application/json body
 func NewForwardRecoveryCancelRequest(server string, pubkey string, body ForwardRecoveryCancelJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27729,6 +27838,47 @@ func NewEnrolRecoveryTotpRequest(server string, pubkey string) (*http.Request, e
 	}
 
 	req, err := http.NewRequest("POST", queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteRecoveryTotpRequest generates requests for DeleteRecoveryTotp
+func NewDeleteRecoveryTotpRequest(server string, pubkey string, factorId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithLocation("simple", false, "pubkey", runtime.ParamLocationPath, pubkey)
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithLocation("simple", false, "factor_id", runtime.ParamLocationPath, factorId)
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/identity/%s/recovery/totp/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("DELETE", queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -32964,6 +33114,11 @@ type ClientWithResponsesInterface interface {
 
 	CopyRecoveryTotpWithResponse(ctx context.Context, pubkey string, body CopyRecoveryTotpJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyRecoveryTotpResponse, error)
 
+	// DropRecoveryTotpWithBodyWithResponse request with any body
+	DropRecoveryTotpWithBodyWithResponse(ctx context.Context, pubkey string, factorId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DropRecoveryTotpResponse, error)
+
+	DropRecoveryTotpWithResponse(ctx context.Context, pubkey string, factorId string, body DropRecoveryTotpJSONRequestBody, reqEditors ...RequestEditorFn) (*DropRecoveryTotpResponse, error)
+
 	// ForwardRecoveryCancelWithBodyWithResponse request with any body
 	ForwardRecoveryCancelWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ForwardRecoveryCancelResponse, error)
 
@@ -33242,6 +33397,9 @@ type ClientWithResponsesInterface interface {
 
 	// EnrolRecoveryTotpWithResponse request
 	EnrolRecoveryTotpWithResponse(ctx context.Context, pubkey string, reqEditors ...RequestEditorFn) (*EnrolRecoveryTotpResponse, error)
+
+	// DeleteRecoveryTotpWithResponse request
+	DeleteRecoveryTotpWithResponse(ctx context.Context, pubkey string, factorId string, reqEditors ...RequestEditorFn) (*DeleteRecoveryTotpResponse, error)
 
 	// ConfirmRecoveryTotpWithBodyWithResponse request with any body
 	ConfirmRecoveryTotpWithBodyWithResponse(ctx context.Context, pubkey string, factorId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmRecoveryTotpResponse, error)
@@ -38849,6 +39007,27 @@ func (r CopyRecoveryTotpResponse) StatusCode() int {
 	return 0
 }
 
+type DropRecoveryTotpResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DropRecoveryTotpResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DropRecoveryTotpResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
 type ForwardRecoveryCancelResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40470,6 +40649,27 @@ func (r EnrolRecoveryTotpResponse) Status() string {
 
 // StatusCode returns HTTPResponse.StatusCode
 func (r EnrolRecoveryTotpResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+type DeleteRecoveryTotpResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteRecoveryTotpResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteRecoveryTotpResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -45640,6 +45840,23 @@ func (c *ClientWithResponses) CopyRecoveryTotpWithResponse(ctx context.Context, 
 	return ParseCopyRecoveryTotpResponse(rsp)
 }
 
+// DropRecoveryTotpWithBodyWithResponse request with arbitrary body returning *DropRecoveryTotpResponse
+func (c *ClientWithResponses) DropRecoveryTotpWithBodyWithResponse(ctx context.Context, pubkey string, factorId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DropRecoveryTotpResponse, error) {
+	rsp, err := c.DropRecoveryTotpWithBody(ctx, pubkey, factorId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDropRecoveryTotpResponse(rsp)
+}
+
+func (c *ClientWithResponses) DropRecoveryTotpWithResponse(ctx context.Context, pubkey string, factorId string, body DropRecoveryTotpJSONRequestBody, reqEditors ...RequestEditorFn) (*DropRecoveryTotpResponse, error) {
+	rsp, err := c.DropRecoveryTotp(ctx, pubkey, factorId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDropRecoveryTotpResponse(rsp)
+}
+
 // ForwardRecoveryCancelWithBodyWithResponse request with arbitrary body returning *ForwardRecoveryCancelResponse
 func (c *ClientWithResponses) ForwardRecoveryCancelWithBodyWithResponse(ctx context.Context, pubkey string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ForwardRecoveryCancelResponse, error) {
 	rsp, err := c.ForwardRecoveryCancelWithBody(ctx, pubkey, contentType, body, reqEditors...)
@@ -46529,6 +46746,15 @@ func (c *ClientWithResponses) EnrolRecoveryTotpWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseEnrolRecoveryTotpResponse(rsp)
+}
+
+// DeleteRecoveryTotpWithResponse request returning *DeleteRecoveryTotpResponse
+func (c *ClientWithResponses) DeleteRecoveryTotpWithResponse(ctx context.Context, pubkey string, factorId string, reqEditors ...RequestEditorFn) (*DeleteRecoveryTotpResponse, error) {
+	rsp, err := c.DeleteRecoveryTotp(ctx, pubkey, factorId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRecoveryTotpResponse(rsp)
 }
 
 // ConfirmRecoveryTotpWithBodyWithResponse request with arbitrary body returning *ConfirmRecoveryTotpResponse
@@ -53096,6 +53322,22 @@ func ParseCopyRecoveryTotpResponse(rsp *http.Response) (*CopyRecoveryTotpRespons
 	return response, nil
 }
 
+// ParseDropRecoveryTotpResponse parses an HTTP response from a DropRecoveryTotpWithResponse call
+func ParseDropRecoveryTotpResponse(rsp *http.Response) (*DropRecoveryTotpResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DropRecoveryTotpResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	return response, nil
+}
+
 // ParseForwardRecoveryCancelResponse parses an HTTP response from a ForwardRecoveryCancelWithResponse call
 func ParseForwardRecoveryCancelResponse(rsp *http.Response) (*ForwardRecoveryCancelResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -54721,6 +54963,22 @@ func ParseEnrolRecoveryTotpResponse(rsp *http.Response) (*EnrolRecoveryTotpRespo
 		}
 		response.JSON200 = &dest
 
+	}
+
+	return response, nil
+}
+
+// ParseDeleteRecoveryTotpResponse parses an HTTP response from a DeleteRecoveryTotpWithResponse call
+func ParseDeleteRecoveryTotpResponse(rsp *http.Response) (*DeleteRecoveryTotpResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteRecoveryTotpResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
 	}
 
 	return response, nil
